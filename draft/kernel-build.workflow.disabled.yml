@@ -1,0 +1,21 @@
+# REVIEW-ONLY. Keep outside .github/workflows.
+name: Rosemary 7.4.0 kernel - disabled draft
+on:
+  workflow_dispatch:
+    inputs:
+      review_confirmed:
+        description: Future maintainer acknowledgement after independent review
+        type: boolean
+        required: true
+        default: false
+permissions: {}
+jobs:
+  review-gate:
+    if: ${{ false && inputs.review_confirmed }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Document the blocked contract
+        shell: bash
+        run: |
+          printf '%s\n' 'Blocked: source provenance, configuration, toolchain and build authorization.'
