@@ -1,0 +1,26 @@
+# Local build outputs
+/out/
+/O/
+/build/
+/.config
+*.o
+*.ko
+*.qcow2
+*.vhdx
+*.img
+*.sqfs
+*.tar
+*.tar.gz
+*.zip
+
+# Local logs, backups and credentials
+/logs/
+/backups/
+/firmware/
+/private/
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
