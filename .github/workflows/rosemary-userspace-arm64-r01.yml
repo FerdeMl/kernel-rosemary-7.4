@@ -1,4 +1,4 @@
-name: Rosemary userspace ARM64 build-only R01
+name: Rosemary userspace ARM64 build-only R02
 on:
   workflow_dispatch:
     inputs:
@@ -41,14 +41,14 @@ jobs:
           recipe="$GITHUB_WORKSPACE/ci/userspace-arm64-r01"
           stage="$RUNNER_TEMP/rosemary-userspace-r01"
           test -f "$stage/ACQUISITION-RECEIPT.json" && test -f "$stage/sources/SOURCE-RECEIPT.json"
-          mkdir "$stage/target" "$stage/output"
-          # Authenticated public bootstrap helper only; build root created by full local ALPM transaction.
+          mkdir "$stage/output"
+          python3 -c 'import json,pathlib,sys; j=json.loads(pathlib.Path(sys.argv[1]).read_text()); assert len(j["packages"])==714; pathlib.Path(sys.argv[2]).write_text("".join(r["name"]+"\t"+r["version"]+"\t"+r["arch"]+"\n" for r in j["packages"]))' "$recipe/current-buildonly-lock.json" "$stage/EXPECTED-PACKAGES.tsv"
+          # Authenticated public bootstrap base; exact root created directly by full isolated ALPM transaction.
           docker import --platform linux/arm64 "$stage/bootstrap.tar.gz" rosemary-userspace-r01:verified-helper
           test "$(docker image inspect rosemary-userspace-r01:verified-helper --format '{{.Architecture}}')" = arm64
-          docker run --rm --network none --security-opt no-new-privileges --pids-limit 1024 --platform linux/arm64 \
+          docker run --rm --network none --security-opt no-new-privileges --pids-limit 1024 --platform linux/arm64 --tmpfs /run:rw,nosuid,nodev,mode=0755,size=64m \
             --mount "type=bind,source=$recipe,target=/recipe,readonly" \
             --mount "type=bind,source=$stage,target=/acquisition,readonly" \
-            --mount "type=bind,source=$stage/target,target=/target" \
             --mount "type=bind,source=$stage/output,target=/out" \
             -e ROSEMARY_ISOLATED_BUILD=1 --entrypoint /bin/bash rosemary-userspace-r01:verified-helper /recipe/runner_install_and_build.sh
           cd "$stage/output"
@@ -61,7 +61,7 @@ jobs:
       - name: Upload verified userspace outputs only
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: rosemary-userspace-arm64-r01-buildonly
+          name: rosemary-userspace-arm64-r02-buildonly
           path: ${{ runner.temp }}/rosemary-userspace-r01/output/
           if-no-files-found: error
           retention-days: 3

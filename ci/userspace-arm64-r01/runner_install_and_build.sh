@@ -1,12 +1,20 @@
 #!/bin/bash
-# Runs inside authenticated disposable ALARM bootstrap container, network disabled.
+# R02: operate directly in the authenticated disposable native ARM64 container.
+# No nested chroot; the OCI runtime supplies its own /proc and standard /dev.
 set -euo pipefail
-export LC_ALL=C.UTF-8 LANG=C.UTF-8
-[[ "$(uname -m)" = aarch64 && "$EUID" = 0 && "${ROSEMARY_ISOLATED_BUILD:-}" = 1 ]]
+export LC_ALL=C.UTF-8 LANG=C.UTF-8 SYSTEMD_OFFLINE=1
+[[ "$(uname -m)" = aarch64 && "$EUID" = 0 && "${ROSEMARY_ISOLATED_BUILD:-}" = 1 && -f /.dockerenv ]]
 [[ -f /acquisition/ACQUISITION-RECEIPT.json && -f /acquisition/sources/SOURCE-RECEIPT.json ]]
-[[ -d /target && -d /out && -d /recipe && -z "$(ls -A /target)" && -z "$(ls -A /out)" ]]
-# The helper is a different root; the exact 714-package build root starts empty.
-mkdir -p /target/var/lib/pacman /target/var/cache/pacman/pkg /tmp/rosemary-provider-gpg
+[[ -f /acquisition/EXPECTED-PACKAGES.tsv && -d /out && -d /recipe && -z "$(ls -A /out)" ]]
+# Fail before package installation if the normal isolated runtime is absent or live systemd is booted.
+[[ -r /proc/self/stat && -r /proc/self/mountinfo && -c /dev/null && -w /dev/null ]]
+awk '$5=="/proc" && / - proc / {p=1} END{exit !p}' /proc/self/mountinfo
+[[ "$(cat /proc/1/comm)" != systemd && -x /usr/bin/systemd-notify ]]
+if systemd-notify --booted; then echo 'HOLD: live service manager'; exit 1; else [[ "$?" = 1 ]] || { echo 'HOLD systemd boot-state probe failed'; exit 1; }; fi
+[[ -x /usr/bin/vercmp && -x /usr/bin/pacman ]]
+[[ "$(df -Pk / | awk 'NR==2{print $4}')" -ge 5767168 ]] || { echo 'HOLD root disk margin'; exit 1; }
+printf 'OCI_RUNTIME_PROC_DEV_AND_EXISTING_VERCMP_PASS\n'
+mkdir -p /tmp/rosemary-provider-gpg /tmp/rosemary-provider-cache
 chmod 700 /tmp/rosemary-provider-gpg
 cat > /tmp/rosemary-pacman.conf <<'CONF'
 [options]
@@ -16,27 +24,65 @@ LocalFileSigLevel = Required TrustedOnly
 RemoteFileSigLevel = Required TrustedOnly
 CheckSpace
 CONF
-# Isolated keyring only; normal documented official package signer pinned by acquisition.
 pacman-key --gpgdir /tmp/rosemary-provider-gpg --init
 pacman-key --gpgdir /tmp/rosemary-provider-gpg --populate archlinuxarm
 pacman-key --gpgdir /tmp/rosemary-provider-gpg --finger 68B3537F39A313B3E574D06777193F152BDBE6A6
 mapfile -t packages < <(find /acquisition/packages -maxdepth 1 -type f \( -name '*.pkg.tar.xz' -o -name '*.pkg.tar.zst' \) | LC_ALL=C sort)
 [[ "${#packages[@]}" = 714 ]]
 for p in "${packages[@]}"; do [[ -f "$p.sig" && ! -L "$p" && ! -L "$p.sig" ]]; done
-p=(pacman --root /target --dbpath /target/var/lib/pacman --cachedir /target/var/cache/pacman/pkg --gpgdir /tmp/rosemary-provider-gpg --config /tmp/rosemary-pacman.conf)
-[[ "$(df -Pk /target | awk 'NR==2{print $4}')" -ge 5767168 ]] || { echo "HOLD root disk margin"; exit 1; }
-"${p[@]}" -U --noconfirm -- "${packages[@]}"
+# These lists only describe the imported, signed bootstrap container, not any user OS.
+cut -f1 /acquisition/EXPECTED-PACKAGES.tsv | LC_ALL=C sort > /tmp/rosemary-expected.names
+[[ "$(wc -l < /tmp/rosemary-expected.names)" = 714 && -z "$(uniq -d /tmp/rosemary-expected.names)" ]]
+pacman -Qq | LC_ALL=C sort > /tmp/rosemary-bootstrap.names
+cp /tmp/rosemary-bootstrap.names /out/BOOTSTRAP-PACKAGES.names
+p=(pacman --cachedir /tmp/rosemary-provider-cache --gpgdir /tmp/rosemary-provider-gpg --config /tmp/rosemary-pacman.conf)
+# ALPM sometimes logs post-install error while returning 0; inspect the complete saved operation log.
+assert_clean_alpm_log(){
+    local log=$1 rc
+    [[ -r "$log" ]] || { echo 'HOLD: ALPM log unavailable'; return 1; }
+    if grep -Ei '(^error:|^fatal:|command failed to execute correctly|arithmetic syntax error|command not found|failed to update catalog|failed to (create|open|import)|/proc/ is not mounted|bad file descriptor|permission denied)' "$log"; then
+        echo 'HOLD: ALPM scriptlet or hook error'; return 1
+    else
+        rc=$?; [[ "$rc" = 1 ]] || { echo 'HOLD: cannot inspect ALPM log'; return 1; }
+    fi
+}
+# One normal authenticated transaction, no --nodeps/--overwrite or forced package removal.
+"${p[@]}" -U --noconfirm -- "${packages[@]}" 2>&1 | tee /tmp/rosemary-install.log
+assert_clean_alpm_log /tmp/rosemary-install.log
+pacman -Qq | LC_ALL=C sort > /tmp/rosemary-after.names
+# Every wanted package must already exist, no newly introduced unexpected package.
+classify_extras(){
+    local wanted=$1 actual=$2 bootstrap=$3 output=$4 missing unexpected
+    LC_ALL=C sort -cu "$wanted" && LC_ALL=C sort -cu "$actual" && LC_ALL=C sort -cu "$bootstrap" || return 1
+    missing=$(comm -23 "$wanted" "$actual") || return 1
+    [[ -z "$missing" ]] || { echo 'HOLD: wanted package missing'; return 1; }
+    comm -23 "$actual" "$wanted" > "$output" || return 1
+    unexpected=$(comm -23 "$output" "$bootstrap") || return 1
+    [[ -z "$unexpected" ]] || { echo 'HOLD: unexpected package introduced'; return 1; }
+}
+classify_extras /tmp/rosemary-expected.names /tmp/rosemary-after.names /tmp/rosemary-bootstrap.names /tmp/rosemary-extras.names
+mapfile -t extras < /tmp/rosemary-extras.names
+printf 'BOOTSTRAP_EXTRAS_COUNT=%s\n' "${#extras[@]}"
+cp /tmp/rosemary-extras.names /out/REMOVED-BOOTSTRAP-EXTRAS.names
+if (( ${#extras[@]} )); then
+    # Only extras from the authenticated disposable base; normal dependency solver must permit them.
+    "${p[@]}" -R --noconfirm -- "${extras[@]}" 2>&1 | tee /tmp/rosemary-remove.log
+    assert_clean_alpm_log /tmp/rosemary-remove.log
+fi
 "${p[@]}" -Dk
-"${p[@]}" -Q > /out/installed-build-root.tsv
-# Reconcile exact expected set and version/arch using native python from target.
-mkdir -p /target/opt/rosemary-ci
-cp /recipe/current-buildonly-lock.json /target/opt/rosemary-ci/lock.json
-cp /recipe/verify_alpm_root.py /target/opt/rosemary-ci/verify.py
-cp /out/installed-build-root.tsv /target/opt/rosemary-ci/observed.tsv
-chroot /target /usr/bin/python /opt/rosemary-ci/verify.py /opt/rosemary-ci/lock.json /opt/rosemary-ci/observed.tsv > /out/ALPM-RECEIPT.json
-# Establish private unprivileged build workspace, no daemon/host/phone access.
-chroot /target /usr/sbin/useradd -m -u 1700 -s /bin/bash rosemary-build
-b=/target/home/rosemary-build
+pacman -Q > /out/installed-build-root.tsv
+python /recipe/verify_alpm_root.py /recipe/current-buildonly-lock.json /out/installed-build-root.tsv > /out/ALPM-RECEIPT.json
+# Recheck the paths and two post-install operations that were broken in R01, without bypass.
+[[ -x /usr/bin/vercmp && -f /usr/lib/systemd/catalog/dbus-broker-launch.catalog ]]
+pacman -Qk dbus-broker fontconfig
+systemd-tmpfiles --create 2>&1 | tee /tmp/rosemary-tmpfiles.log
+assert_clean_alpm_log /tmp/rosemary-tmpfiles.log
+journalctl --update-catalog 2>&1 | tee /tmp/rosemary-catalog.log
+assert_clean_alpm_log /tmp/rosemary-catalog.log
+printf 'ALPM_EXACT_714_AND_POST_INSTALL_HOOKS_PASS\n'
+if getent passwd rosemary-build >/dev/null || getent passwd 1700 >/dev/null; then echo 'HOLD build UID collision'; exit 1; fi
+useradd -m -u 1700 -s /bin/bash rosemary-build
+b=/home/rosemary-build
 mkdir -p "$b/work" "$b/out" "$b/gnupg"
 chmod 700 "$b/gnupg"
 for x in mobile settings greeter launcher; do cp -a "/recipe/$x" "$b/work/$x"; done
@@ -45,9 +91,10 @@ cp /acquisition/sources/plasma-mobile-6.8.4.tar.xz{,.sig} "$b/work/mobile/"
 cp /acquisition/sources/plasma-settings-26.12.0.tar.xz{,.sig} "$b/work/settings/"
 cp /acquisition/sources/plasma-login-manager-6.8.4.tar.xz{,.sig} "$b/work/greeter/"
 cp /recipe/keys/kde-*.asc "$b/work/"
-cp /target/opt/rosemary-ci/lock.json "$b/work/current-buildonly-lock.json"
+cp /recipe/current-buildonly-lock.json "$b/work/current-buildonly-lock.json"
 chown -R 1700:1700 "$b/work" "$b/out" "$b/gnupg"
-chroot /target /usr/bin/runuser -u rosemary-build -- /usr/bin/env -i HOME=/home/rosemary-build USER=rosemary-build LOGNAME=rosemary-build PATH=/usr/bin:/bin LANG=C.UTF-8 LC_ALL=C.UTF-8 GNUPGHOME=/home/rosemary-build/gnupg MAKEFLAGS=-j2 CMAKE_BUILD_PARALLEL_LEVEL=2 /bin/bash /home/rosemary-build/work/build_targets.sh
-# Only named verified package/binary/QML bundle+receipts. No rootfs or logs are exported.
+runuser -u rosemary-build -- /bin/sh -ec 'test "$(id -u)" = 1700; test -c /dev/null; test -w /dev/null; test -r /proc/self/stat; printf "" >/dev/null; test -w /home/rosemary-build/gnupg'
+printf 'OCI_NONROOT_PROC_DEV_HOME_PASS\n'
+runuser -u rosemary-build -- /usr/bin/env -i HOME=/home/rosemary-build USER=rosemary-build LOGNAME=rosemary-build PATH=/usr/bin:/bin LANG=C.UTF-8 LC_ALL=C.UTF-8 GNUPGHOME=/home/rosemary-build/gnupg MAKEFLAGS=-j2 CMAKE_BUILD_PARALLEL_LEVEL=2 /bin/bash /home/rosemary-build/work/build_targets.sh
 [[ -f "$b/out/BUILD-RECEIPT.json" && -f "$b/out/SHA256SUMS" ]]
 cp -a "$b/out/." /out/
