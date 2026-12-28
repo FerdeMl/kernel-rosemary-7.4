@@ -102,3 +102,42 @@ CONFIG_IKCONFIG_PROC=y
 # CONFIG_SCSI_UFSHCD is not set
 # CONFIG_SCSI_UFS_MEDIATEK is not set
 # CONFIG_LOCALVERSION_AUTO is not set
+
+# Existing sealed Plasma SquashFS 4.0 ZSTD + systemd baseline; no phone changes.
+CONFIG_INOTIFY_USER=y
+CONFIG_MISC_FILESYSTEMS=y
+CONFIG_SQUASHFS=y
+CONFIG_SQUASHFS_ZSTD=y
+CONFIG_SQUASHFS_XATTR=y
+# CONFIG_SQUASHFS_ZLIB is not set
+
+# Standard image-file mounting; existing EXT4_FS=y and OVERLAY_FS=m preserved.
+CONFIG_BLK_DEV_LOOP=m
+
+# Alternative to legacy, not combined. Require explicit reviewed native nft backend.
+CONFIG_BRIDGE=m
+CONFIG_VETH=m
+CONFIG_NETFILTER=y
+CONFIG_NETFILTER_ADVANCED=y
+CONFIG_NF_CONNTRACK=m
+CONFIG_NF_NAT=m
+CONFIG_NF_TABLES=m
+CONFIG_NF_TABLES_INET=y
+CONFIG_NFT_NAT=m
+CONFIG_NFT_MASQ=m
+
+# Only when QEMU explicitly supplies a supported virtio-sound device/backend.
+CONFIG_SOUND=m
+CONFIG_SND=m
+CONFIG_SND_VIRTIO=m
+
+# Do not add alternate codecs, iptables compatibility, or tunnel/firewall hot-path extras.
+# CONFIG_SQUASHFS_LZ4 is not set
+# CONFIG_SQUASHFS_LZO is not set
+# CONFIG_SQUASHFS_XZ is not set
+# CONFIG_BLK_DEV_ZONED_LOOP is not set
+# CONFIG_NETFILTER_XTABLES is not set
+# CONFIG_NETFILTER_XTABLES_LEGACY is not set
+# CONFIG_NFT_COMPAT is not set
+# CONFIG_BRIDGE_NETFILTER is not set
+# CONFIG_TUN is not set
