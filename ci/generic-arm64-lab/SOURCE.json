@@ -1,0 +1,19 @@
+{
+  "schema": "upstream-arm64-generic-lab-v1",
+  "release": "7.4.0",
+  "kernelrelease": "7.4.0-generic-arm64-lab",
+  "commit": "87b69755cfd30f028f8f8822a7f1ea88036f7d88",
+  "tree": "99d355a6289c2ad894a93a6032151a67367693b0",
+  "url": "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.4.tar.xz",
+  "archive_bytes": 164871804,
+  "archive_sha256": "59e4a4492710120c2bbbb4308a230137d40e5c3addfda656ef443153f02c5db6",
+  "prior_signature_receipt_sha256": "3d14de6d436c2bc26101a33209b472d10532b72f5fa31c8ee84e0e00f899d32e",
+  "release_signer": "647F28654894E3BD457199BE38DBBDC86092693E",
+  "sig_sha256": "ff4e3ca3ca6b76bd2179479ee11d69a4b73f74ba8355f6c52050fa3310ddbfd8",
+  "source_epoch": 1797799096,
+  "previous_ephemeral_toolchain_run": "52222498584",
+  "previous_ephemeral_toolchain_job": "161491482569",
+  "previous_ephemeral_toolchain_commit": "106454725a89344546d9af933d7c795ab46cbb8c",
+  "previous_toolchain_manifest_sha256": "3c91e8442aa42d1c5069f1b591ce356fca3df98e2c2eb69b308033f00f805893",
+  "target_machine": "QEMU arm64 virt, emulator-generated DTB"
+}
