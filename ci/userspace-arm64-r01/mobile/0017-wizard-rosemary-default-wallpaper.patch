@@ -1,0 +1,27 @@
+--- a/initialstart/qml/LandingComponent.qml
++++ b/initialstart/qml/LandingComponent.qml
+@@ -42,8 +42,15 @@
+         anchors.fill: parent
+ 
+         readonly property bool isLandscape: width >= height
++        readonly property string rosemaryWallpaperUrl: StandardPaths.locate(
++            StandardPaths.GenericDataLocation, "wallpapers/RosemaryBlue/contents/images/1600x1600.png")
+ 
+         source: {
++            // Use the same admitted default as the greeter/home for first run.
++            // If not installed, preserve native light/dark Breeze fallback.
++            if (rosemaryWallpaperUrl) {
++                return rosemaryWallpaperUrl;
++            }
+             // Default wallpaper background
+             // Needs to be in-sync with breeze/wallpapers/Next/contents/images
+             const imgFile = isLandscape ? '5120x2880.png' : '1440x2960.png';
+@@ -85,7 +92,7 @@
+         // darken image slightly
+         Rectangle {
+             anchors.fill: parent
+-            color: Qt.rgba(0, 0, 0, 0.3)
++            color: Qt.rgba(0, 0, 0, backgroundImage.rosemaryWallpaperUrl ? 0 : 0.3)
+         }
+     }
+ 

@@ -8,7 +8,7 @@ v=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(v)
 files=(B/'STOCK-FILES.txt').read_text().splitlines()
 elf=b'\x7fELF\x02\x01'+b'\0'*12+b'\xb7\x00'+b'\0'*40
-def fake(index, symlink=False, machine=183, version=b'26.12.0-1.3'):
+def fake(index, symlink=False, machine=183, version=b'26.12.0-1.4'):
     def run(tool,*args):
         assert tool=='bsdtar'
         if args[0]=='-tf':

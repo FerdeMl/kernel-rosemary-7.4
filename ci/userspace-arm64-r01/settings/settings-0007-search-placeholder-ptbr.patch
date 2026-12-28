@@ -1,0 +1,13 @@
+diff --git a/src/qml/SidebarCategoriesPage.qml b/src/qml/SidebarCategoriesPage.qml
+index 6a68ee6..41dc4cd 100644
+--- a/src/qml/SidebarCategoriesPage.qml
++++ b/src/qml/SidebarCategoriesPage.qml
+@@ -58,7 +58,7 @@ Kirigami.ScrollablePage {
+                 Layout.fillWidth: true
+                 Layout.minimumHeight: Material.minimumTarget
+                 autoAccept: true
+-                placeholderText: i18n("Search.")
++                placeholderText: i18n("Search…")
+                 onAccepted: SettingsApp.filterString = searchField.text
+                 color: root.darkPalette ? Material.textDark : Kirigami.Theme.textColor
+                 placeholderTextColor: root.darkPalette ? Material.textSubtleDark : Kirigami.Theme.disabledTextColor

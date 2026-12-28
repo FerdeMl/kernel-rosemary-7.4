@@ -1,0 +1,207 @@
+diff --git a/po/pt_BR/mobile.plasmasettings.po b/po/pt_BR/mobile.plasmasettings.po
+index c3767fd..1d9ecc4 100644
+--- a/po/pt_BR/mobile.plasmasettings.po
++++ b/po/pt_BR/mobile.plasmasettings.po
+@@ -205,6 +205,72 @@ msgctxt "mobile battery status"
+ msgid "Estimated charge: %1%"
+ msgstr "Carga estimada: %1%"
+ 
++
++#, kde-format
++msgctxt "mobile power profiles"
++msgid "Power profiles"
++msgstr "Perfis de energia"
++
++
++#, kde-format
++msgctxt "mobile power profiles"
++msgid "Power profiles are unavailable."
++msgstr "Perfis de energia indisponíveis."
++
++
++#, kde-format
++msgctxt "mobile power profiles"
++msgid "Power Save"
++msgstr "Economia de energia"
++
++
++#, kde-format
++msgctxt "mobile power profiles"
++msgid "Balanced"
++msgstr "Equilibrado"
++
++
++#, kde-format
++msgctxt "mobile power profiles"
++msgid "Performance"
++msgstr "Desempenho"
++
++
++#, kde-format
++msgctxt "mobile power profiles"
++msgid "Unavailable"
++msgstr "Indisponível"
++
++
++#, kde-format
++msgctxt "mobile power profiles"
++msgid "Supported: %1"
++msgstr "Compatíveis: %1"
++
++
++#, kde-format
++msgctxt "mobile power profiles"
++msgid "Configured profile: %1"
++msgstr "Perfil configurado: %1"
++
++
++#, kde-format
++msgctxt "mobile power profiles"
++msgid "Current system-reported profile: %1"
++msgstr "Perfil atual informado pelo sistema: %1"
++
++
++#, kde-format
++msgctxt "mobile power profiles"
++msgid "The system reports a temporary performance limit."
++msgstr "O sistema informa uma limitação temporária de desempenho."
++
++
++#, kde-format
++msgctxt "mobile power profiles"
++msgid "Open Energy below to change supported profiles."
++msgstr "Abra Energia abaixo para alterar os perfis compatíveis."
++
+ msgctxt "mobile settings group"
+ msgid "Connections"
+ msgstr "Conexões"
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 74d1a76..f315803 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -15,6 +15,7 @@ ecm_add_qml_module(plasma-settings GENERATE_PLUGIN_SOURCE URI org.kde.plasma.set
+ qt_target_qml_sources(plasma-settings
+     QML_FILES
+         qml/BatterySummary.qml
++        qml/PowerProfilesStatus.qml
+         qml/DefaultPage.qml
+         qml/KCMContainer.qml
+         qml/KCMPageContainer.qml
+diff --git a/src/qml/PowerProfilesStatus.qml b/src/qml/PowerProfilesStatus.qml
+new file mode 100644
+index 0000000..4ae2654
+--- /dev/null
++++ b/src/qml/PowerProfilesStatus.qml
+@@ -0,0 +1,88 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++import QtQuick
++import QtQuick.Layouts
++import QtQuick.Controls as QQC2
++import org.kde.kirigami as Kirigami
++import org.kde.plasma.private.batterymonitor as Power
++
++ColumnLayout {
++    id: root
++    spacing: Kirigami.Units.smallSpacing
++
++    // Native PowerDevil proxy. This summary never writes a profile, never
++    // polls hardware and doesn't create a second power service.
++    readonly property Power.PowerProfilesControl provider: Power.PowerProfilesControl {}
++    readonly property var supportedProfiles: {
++        const reported = provider.profiles;
++        return ["power-saver", "balanced", "performance"].filter(profile => reported.indexOf(profile) !== -1);
++    }
++    readonly property bool profilesAvailable: provider.isPowerProfileDaemonInstalled && supportedProfiles.length > 0
++
++    function profileName(profile) {
++        if (profile === "power-saver") return i18nc("mobile power profiles", "Power Save");
++        if (profile === "balanced") return i18nc("mobile power profiles", "Balanced");
++        if (profile === "performance") return i18nc("mobile power profiles", "Performance");
++        return i18nc("mobile power profiles", "Unavailable");
++    }
++
++    Kirigami.Heading {
++        Layout.fillWidth: true
++        Layout.leftMargin: Kirigami.Units.largeSpacing
++        Layout.rightMargin: Kirigami.Units.largeSpacing
++        level: 3
++        text: i18nc("mobile power profiles", "Power profiles")
++        Accessible.role: Accessible.Heading
++    }
++
++    QQC2.Label {
++        Layout.fillWidth: true
++        Layout.leftMargin: Kirigami.Units.largeSpacing
++        Layout.rightMargin: Kirigami.Units.largeSpacing
++        wrapMode: Text.WordWrap
++        text: !root.profilesAvailable ? i18nc("mobile power profiles", "Power profiles are unavailable.")
++            : i18nc("mobile power profiles", "Supported: %1", root.supportedProfiles.map(profile => root.profileName(profile)).join(", "))
++    }
++
++    QQC2.Label {
++        Layout.fillWidth: true
++        Layout.leftMargin: Kirigami.Units.largeSpacing
++        Layout.rightMargin: Kirigami.Units.largeSpacing
++        visible: root.profilesAvailable
++        wrapMode: Text.WordWrap
++        text: i18nc("mobile power profiles", "Configured profile: %1",
++            root.supportedProfiles.indexOf(root.provider.configuredProfile) >= 0
++                ? root.profileName(root.provider.configuredProfile)
++                : root.profileName(""))
++    }
++
++    QQC2.Label {
++        Layout.fillWidth: true
++        Layout.leftMargin: Kirigami.Units.largeSpacing
++        Layout.rightMargin: Kirigami.Units.largeSpacing
++        visible: root.profilesAvailable
++        wrapMode: Text.WordWrap
++        text: i18nc("mobile power profiles", "Current system-reported profile: %1",
++            root.supportedProfiles.indexOf(root.provider.activeProfile) >= 0
++                ? root.profileName(root.provider.activeProfile)
++                : root.profileName(""))
++    }
++
++    QQC2.Label {
++        Layout.fillWidth: true
++        Layout.leftMargin: Kirigami.Units.largeSpacing
++        Layout.rightMargin: Kirigami.Units.largeSpacing
++        visible: root.profilesAvailable && (!!root.provider.inhibitionReason || !!root.provider.degradationReason)
++        wrapMode: Text.WordWrap
++        text: i18nc("mobile power profiles", "The system reports a temporary performance limit.")
++    }
++
++    QQC2.Label {
++        Layout.fillWidth: true
++        Layout.leftMargin: Kirigami.Units.largeSpacing
++        Layout.rightMargin: Kirigami.Units.largeSpacing
++        Layout.bottomMargin: Kirigami.Units.largeSpacing
++        visible: root.profilesAvailable
++        wrapMode: Text.WordWrap
++        text: i18nc("mobile power profiles", "Open Energy below to change supported profiles.")
++    }
++}
+diff --git a/src/qml/SidebarSubCategoryPage.qml b/src/qml/SidebarSubCategoryPage.qml
+index 00f6efc..2a73795 100644
+--- a/src/qml/SidebarSubCategoryPage.qml
++++ b/src/qml/SidebarSubCategoryPage.qml
+@@ -99,6 +99,19 @@ Kirigami.ScrollablePage {
+                 active: parent.visible
+                 source: active ? Qt.resolvedUrl("BatterySummary.qml") : ""
+             }
++            Loader {
++                id: powerProfilesLoader
++                width: parent.width
++                active: parent.visible
++                source: active ? Qt.resolvedUrl("PowerProfilesStatus.qml") : ""
++            }
++            QQC2.Label {
++                width: parent.width
++                visible: powerProfilesLoader.status === Loader.Error
++                padding: Kirigami.Units.largeSpacing
++                wrapMode: Text.WordWrap
++                text: i18nc("mobile power profiles", "Power profiles are unavailable.")
++            }
+             QQC2.Label {
+                 width: parent.width
+                 visible: batteryLoader.status === Loader.Error

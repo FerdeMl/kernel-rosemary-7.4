@@ -7,11 +7,11 @@
     },
     "po/pt_BR/mobile.plasmasettings.po": {
       "preimage": "e90e5961155f9bb632300dd8ef9bec52868dbe1e235dd90a7acb7cde69051530",
-      "patchedSourceSha256": "c5cfc4412396e3a5e4f6021e29f89cc02525e53882468f5ccd67d1928caadf45"
+      "patchedSourceSha256": "3df964037a7acda095698abd8f12e25af5ea4589948763c431200ca490523f25"
     },
     "src/CMakeLists.txt": {
       "preimage": "6585975cd79e3041f8b7fea80741fdbc9e2eee9f9fdb7b6b2c0657e52bb7f17e",
-      "patchedSourceSha256": "7cd2c9e0d9a64a043912af22afbb18ac8572b5b2fb0add68a187256748b06e9e"
+      "patchedSourceSha256": "e36383bc80a3d26e190fc11a6b92f1b2c2a712255ee4f06abc43246b9da71353"
     },
     "src/main.cpp": {
       "preimage": "a274fe4214e939b671eb4b64893c424950c08aa826adc4d259d7cf45d12d649e",
@@ -43,7 +43,7 @@
     },
     "src/qml/BatterySummary.qml": {
       "preimage": null,
-      "patchedSourceSha256": "842bd1f5325487493030d2e62fe0740866575f05f450132577311ebe940c3e32"
+      "patchedSourceSha256": "58212c96891391e7cd36ed499ef123640e6190ea7596ec947a6efef03ad07c5d"
     },
     "src/qml/KCMContainer.qml": {
       "preimage": "170ec4d5deb49321c2c8e5e4fa6df00296818737a288707268eed3c938b1ed75",
@@ -55,11 +55,15 @@
     },
     "src/qml/Main.qml": {
       "preimage": "913fe0d8b83ab3a01c62d293c6058bc0c22b48585e942713ce8b385fe0958a54",
-      "patchedSourceSha256": "a0b3b947bd1e450712d6d1518fd71f3b806d466babcd755f21095ab2b92945b3"
+      "patchedSourceSha256": "f0f2dde51f885b1f5253def9600bce012b7ba749e9be57b57b236a9af4064700"
     },
     "src/qml/MaterialTokens.js": {
       "preimage": null,
       "patchedSourceSha256": "e834fa92572f2ff5c92e47cb55501a9867c1cc8628088069855182a56c3c0b8b"
+    },
+    "src/qml/PowerProfilesStatus.qml": {
+      "preimage": null,
+      "patchedSourceSha256": "47eca85c706e179ef0700dc2faa64350ce4ce8362da7f97fcb10eecd3ea631e6"
     },
     "src/qml/Sidebar.qml": {
       "preimage": "7a88fa9d8fb547b49c5c565d65747ece1884e943b8aa110ec37594664478339c",
@@ -67,7 +71,7 @@
     },
     "src/qml/SidebarCategoriesPage.qml": {
       "preimage": "458e4d317f3ded82f2ac2fc03a29311b9f0daf060351178ecd090d0da1373dc7",
-      "patchedSourceSha256": "ec87b7c31c330a7197cd289b67e3fe696c21a90055ddfe645167428a19f09624"
+      "patchedSourceSha256": "87fb0ef38e6c87044ad27be5c111ca977a791e585b6d70db6a1a78edafdf088b"
     },
     "src/qml/SidebarDelegate.qml": {
       "preimage": "52da2e56b5838e14883c33d5261ce1c8b09a756ef4747d134ecb5a23815cdf23",
@@ -75,7 +79,7 @@
     },
     "src/qml/SidebarSubCategoryPage.qml": {
       "preimage": "dac5ae2eca20730650060317f02e5096757818d67154a2f06f008ead894d3d62",
-      "patchedSourceSha256": "6053b1d0b0b453102074be72d10b5c0a5ba75e6b5ab784ec22e92a067918dd70"
+      "patchedSourceSha256": "7557ba0e2d1fe1c72cc7a362faa216f7ce0285cac7ba89ead3108ce4f271df47"
     },
     "src/qml/components/PageHeader.qml": {
       "preimage": "5bb6a417f5b4eb91002fdb4207e15695cf23dc74c3d7b8d40f32dcf6043c37f3",
@@ -87,7 +91,7 @@
     },
     "src/settingsapp.cpp": {
       "preimage": "8a2e89428c8eca423baa7f81cbb3a84659e22869581cd0c625450b4c3cb2fa1f",
-      "patchedSourceSha256": "d383fe881c0c5e02ec609defd8959a6b8c53cb622ed91f75c513ec4bb3e7d6d4"
+      "patchedSourceSha256": "7bed4f3c16121cf982c10ecd3bab97f8190a598f59e0e1c54c67e9d3a7e6eb90"
     },
     "src/settingsapp.h": {
       "preimage": "55bdca6264c42b7060353206f2198bb00490c8e7ffbeb8569b6261239e8f7da4",

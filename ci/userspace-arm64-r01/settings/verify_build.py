@@ -49,7 +49,7 @@ def pkg(path, expected):
     fail(META.issubset(names),'package metadata absent')
     pinfo=run('bsdtar','-xOf',str(path),raw[names.index('.PKGINFO')]).decode()
     fields=dict(line.split(' = ',1) for line in pinfo.splitlines() if ' = ' in line and not line.startswith('#'))
-    for key,value in {'pkgname':'plasma-settings','pkgver':'26.12.0-1.3','arch':'aarch64'}.items():
+    for key,value in {'pkgname':'plasma-settings','pkgver':'26.12.0-1.4','arch':'aarch64'}.items():
         fail(fields.get(key)==value,'wrong package '+key)
     fail(not re.search(r'^(backup|conflict|replaces|install) =',pinfo,re.M),'unexpected package side effects')
     binary=run('bsdtar','-xOf',str(path),raw[names.index(EXE)])

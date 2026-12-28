@@ -42,6 +42,7 @@ python settings/verify_build.py env CURRENT-EXPECTED.tsv
  cd kclock-26.12.0
  python ../../verify_source_patchset.py "$PWD" ../PATCHED-SOURCE-MANIFEST.json before
  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../kclock-0001-native-back-capability.patch
+ patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../kclock-0002-back-overlay-guard.patch
  python ../../verify_source_patchset.py "$PWD" ../PATCHED-SOURCE-MANIFEST.json after
  cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_SKIP_INSTALL_RPATH=ON -DBUILD_PLASMOID=ON -DKCLOCK_BUILD_SHELL_OVERLAY=ON -DBUILD_TESTING=OFF
  grep -Fx 'KCLOCK_BUILD_SHELL_OVERLAY:BOOL=ON' build/CMakeCache.txt
@@ -87,9 +88,12 @@ python settings/verify_build.py env CURRENT-EXPECTED.tsv
  cd greeter
  tar -xJf plasma-login-manager-6.8.4.tar.xz
  cd plasma-login-manager-6.8.4
+ python ../../verify_source_patchset.py "$PWD" ../PATCHED-SOURCE-MANIFEST.json before
  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../0001-rosemary-portrait-login-cover.patch
  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../0002-rosemary-cover-feedback-swipe-only.patch
  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../0003-rosemary-responsive-lockscreen-layout.patch
+ patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../0004-rosemary-compact-auth-clock.patch
+ python ../../verify_source_patchset.py "$PWD" ../PATCHED-SOURCE-MANIFEST.json after
  cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib -DINSTALL_PAM_CONFIGURATION=OFF -DBUILD_TESTING=OFF
  cmake --build build --target plasma-login-greeter --parallel 2
  mapfile -t greeters < <(find build -type f -name plasma-login-greeter)

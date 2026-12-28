@@ -133,7 +133,7 @@ runuser -u rosemary-build -- /usr/bin/env -i HOME=/home/rosemary-build USER=rose
 # directory ownership or permissions on the host runner's bind destination.
 export_verified_build_outputs(){
     local src=$1 dest=$2 before after name mode
-    local -a payload=(BUILD-RECEIPT.json KCLOCK-PROTOCOL-RECEIPT.json MERKURO-ALPM-RECEIPT.json ROSEMARY-LAB-PACKAGE-PUBLIC.asc SETTINGS-PACKAGE-RECEIPT.json kclock merkuro-26.12.0-1.2-aarch64.pkg.tar.xz merkuro-26.12.0-1.2-aarch64.pkg.tar.xz.sig plasma-login-greeter plasma-mobile-6.8.4-1.4-aarch64.pkg.tar.xz plasma-settings-26.12.0-1.3-aarch64.pkg.tar.xz rosemary-games-arm64.tar.gz)
+    local -a payload=(BUILD-RECEIPT.json KCLOCK-PROTOCOL-RECEIPT.json MERKURO-ALPM-RECEIPT.json ROSEMARY-LAB-PACKAGE-PUBLIC.asc SETTINGS-PACKAGE-RECEIPT.json kclock merkuro-26.12.0-1.2-aarch64.pkg.tar.xz merkuro-26.12.0-1.2-aarch64.pkg.tar.xz.sig plasma-login-greeter plasma-mobile-6.8.4-1.5-aarch64.pkg.tar.xz plasma-settings-26.12.0-1.4-aarch64.pkg.tar.xz rosemary-games-arm64.tar.gz)
     [[ -d "$src" && ! -L "$src" && -d "$dest" && ! -L "$dest" ]] || return 1
     before=$(stat -c '%u:%g:%a' "$dest") || return 1
     ( printf '%s\n' "${payload[@]}" SHA256SUMS | LC_ALL=C sort ) | cmp -s - <(find "$src" -mindepth 1 -maxdepth 1 -printf '%f\n' | LC_ALL=C sort) || { echo 'HOLD: source artifact set differs'; return 1; }

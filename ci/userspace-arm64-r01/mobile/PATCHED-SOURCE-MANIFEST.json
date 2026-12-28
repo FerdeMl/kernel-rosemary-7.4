@@ -13,6 +13,10 @@
       "preimage": "04efb09e0ed16082294c4c2d7c1c32cc93d4bdab3ffec9b30d0bffa8cbaa8b40",
       "patchedSourceSha256": "72162a2a655e48ddcc5b9f7532a65d53ffc063c0e7a29fa42b705554cf21f43c"
     },
+    "components/mobileshell/qml/actiondrawer/private/QuickSettingsDelegate.qml": {
+      "preimage": "1d9c0952e1ef06c0534dadcc7c063d3cc1834c68bf8048ae4410ea64fe88b0df",
+      "patchedSourceSha256": "756a2c03f8922766ae300b11d4852351afcf2a448a41c028a19217b454d82fac"
+    },
     "components/mobileshell/qml/actiondrawer/private/QuickSettingsFullDelegate.qml": {
       "preimage": "eeafba79ee4c92e3bc01b95d14d80223d51f447a2f9b82cf217dc7381e5a6bcf",
       "patchedSourceSha256": "ca42a78d0e692f21a4b8550a2633b2c10e0db2e827b4224706b5d5593d3539cd"
@@ -27,7 +31,11 @@
     },
     "components/mobileshell/qml/components/StartupFeedbackWindows.qml": {
       "preimage": "7d8833571c96243ef9e1241d5e6d0eb20e9171782f10d26f7cc62ce88e39f5f1",
-      "patchedSourceSha256": "a6fcffe38bfb16e08b3547e53396d66772f8b35c8443f5a8169307625ab26318"
+      "patchedSourceSha256": "d6408a9a22987b99b295d2fd98564c066824511fb5468aa40c17d38a97d68177"
+    },
+    "components/mobileshell/qml/dataproviders/BatteryInfo.qml": {
+      "preimage": "47fbdd0e63f073c8696bde7da5dd196d6658b4ff96e34b00d1bdd4b6ecc43a35",
+      "patchedSourceSha256": "b9b7cfceb829601e78ffe17613087e8b2a28682193792d62e95d0443235bbac7"
     },
     "components/mobileshell/qml/navigationpanel/GesturePanel.qml": {
       "preimage": "08320c2505d6526a2132c987466f4bd9490bff693d16da8bdac22b22bdbaf958",
@@ -71,7 +79,7 @@
     },
     "components/windowplugin/windowutil.cpp": {
       "preimage": "03ef28171880a5faa783ecf8e1b7ebf10b9280ec65bc10fbc9932e1ef802c183",
-      "patchedSourceSha256": "8534d81530123dd453e98f680256a81448411d6849dd7fbf2bc909f9120d5c9d"
+      "patchedSourceSha256": "22baf895f94781ce25944dd1e3be31fe3e7a5aee435bc11bfaf53fd681a18de4"
     },
     "components/windowplugin/windowutil.h": {
       "preimage": "93390205f272a18fe4c772db982c6de99f23c66d77a29f753d4a1857b871248d",
@@ -115,7 +123,7 @@
     },
     "containments/taskpanel/qml/NavigationPanelComponent.qml": {
       "preimage": "a013b9ff0eb1b232fb8ce443daad7035ddcae54a4e17c79b44148c2ccbbbdd91",
-      "patchedSourceSha256": "02b9d7bd5d03c536a71667f5758712ea3c6e365bfc328365c6c92ab60d94c9c1"
+      "patchedSourceSha256": "d5c9f55d57edecd0ec06fd923adfc86e4e7170085dc063a8101bf9727dc5526a"
     },
     "containments/taskpanel/qml/ResponsiveDesktopTaskBar.qml": {
       "preimage": null,
@@ -127,7 +135,11 @@
     },
     "initialstart/modules/prepare/package/contents/ui/main.qml": {
       "preimage": "b2d98666281a0ce40e3f53f08b7464ed6f49649d3f5150c9ead1d85d52f76485",
-      "patchedSourceSha256": "3fa759aec2150b382fd170d74e703e6fc0e8b5008ee159c3ddec77002dae6834"
+      "patchedSourceSha256": "5d910763f1cdf814ebe1d07d66b7e60ebd19f50ecdd0e0261655049e8a9482e5"
+    },
+    "initialstart/qml/LandingComponent.qml": {
+      "preimage": "1bbf5b9c26ff977dbfa00dd7ba01ba883222b11f3870a2d75c209a0230fad62b",
+      "patchedSourceSha256": "ed9fd770f0809f9b84489fc892af499155a94bb58b6fff8e60faaabf624e5e8b"
     },
     "kcms/mobileshell/ui/DesktopModeForm.qml": {
       "preimage": null,
@@ -175,23 +187,31 @@
     },
     "po/pt_BR/plasma_org.kde.plasma.mobileinitialstart.po": {
       "preimage": "1ffe26cfc7e479ac747092416715e8335cfd0131147221e22abf054a27a056b5",
-      "patchedSourceSha256": "56a8a4ff62a80932a63840c5652749e4184e19929fc1be9b4e3ce54fc33b6113"
+      "patchedSourceSha256": "b10b15d7f0fae65dcda2ae0b60e7d96a09d6bc7d1e99b1bf3077c303772afc66"
     },
     "po/pt_BR/plasma_org.kde.plasma.private.mobileshell.po": {
       "preimage": "df8de2098e46ebc62bd0748765fdc4b7c35d2d0ed4fe89822d3d1a6e0bdeb130",
-      "patchedSourceSha256": "40d13ae42060d5d061be671b247d9dfa997c906ed4d40da9e9c2c4ec881e3431"
+      "patchedSourceSha256": "174a76662fd033e00c987bfe90ba40fc5de6d73f9c1309c542fb1b1de2e454aa"
+    },
+    "po/pt_BR/plasma_org.kde.plasma.quicksetting.battery.po": {
+      "preimage": "c01cf15e9ff70e53a5d1624668b2013b0cbf3d5730bd98d709e4dec66d32e584",
+      "patchedSourceSha256": "778bb7491a9a0ff2896b26993824bdb5b1e2529070bce97ccf45f7595ffc696e"
     },
     "po/pt_BR/plasma_org.kde.plasma.quicksetting.darkmode.po": {
       "preimage": "2fcec9750aa66d363b8dbe1ec07a5d8a0aaa59e7690dc50e682b3753b1e564b4",
-      "patchedSourceSha256": "bff0d160fc096400bbc7029cde34ed4cf5f78389023e1dd25dc09b708f6c1def"
+      "patchedSourceSha256": "fe0f1b7e34fb5a222f484485830da46ed214a5dff1b1cc37b5ba6e3dc780263b"
     },
     "po/pt_BR/plasma_org.kde.plasma.quicksetting.docked.po": {
       "preimage": "5d45957b5605a5432022fe736be59bb443533f8f3777634f6ad7f1c88fe9a09a",
       "patchedSourceSha256": "28fb66b30309b0e473d97f955209b925fbfb18fb8194961193f426ac00d4f97a"
     },
+    "quicksettings/battery/contents/ui/main.qml": {
+      "preimage": "047c40b14be2464b5917c1398da32bcddc096fdb0556d78d7882d1f75e2a5cc7",
+      "patchedSourceSha256": "97456029ec6501558135aa62bc3b8c5a3e4a69b1c7b81563288537efc1eb0714"
+    },
     "quicksettings/darkmode/contents/ui/main.qml": {
       "preimage": "8f7f62eea806960ebe58b9b716ac0e01df068da73e976da6636f3d3e9e3bf01a",
-      "patchedSourceSha256": "f42d2b8ef30497542212f3a581dfdcabac713b39e2e9891d6d04729c246df52d"
+      "patchedSourceSha256": "09d48bf35aafe14449b63f8097cc40db14a0d987190dd6e5a6284eb7028eecd6"
     },
     "quicksettings/docked/contents/ui/main.qml": {
       "preimage": "05edf4d0046358bb705b0c33a6daf71fd736f50796b5ebb4af6850ad0fb7fa4a",
@@ -200,6 +220,10 @@
     "quicksettings/docked/metadata.json": {
       "preimage": "40a238525bed9ebaa61c26ce5d7c028dde3ffa38646fafab306a2310af238e51",
       "patchedSourceSha256": "83398e5a93e991ecc010ac700e6c34859f0b2e980e618c8396a0b88c54d3afd6"
+    },
+    "quicksettings/record/recordutil.cpp": {
+      "preimage": "69ae8867d8573673d6f07c33ee201974c8d9e354bc18a9e7d8421c55d1de32a6",
+      "patchedSourceSha256": "1cfa38c8ad5a3f3e0df213b738ea41511c534a676a7aeb236e75bf6f9b64e710"
     }
   }
 }

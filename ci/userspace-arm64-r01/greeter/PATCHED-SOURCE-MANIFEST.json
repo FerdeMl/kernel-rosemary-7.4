@@ -1,0 +1,33 @@
+{
+  "status": "REVIEW_ONLY",
+  "changed": {
+    "src/frontend/greeter/CMakeLists.txt": {
+      "preimage": "e15de7b25ff724d8e1de7b3405e3b893a41f9955fc9961caff8bb454e1e6a4df",
+      "patchedSourceSha256": "55a58db55676d56c642122e6e633f7131e86f4dd8923fe7851a655eb5b7026a3"
+    },
+    "src/frontend/greeter/main.cpp": {
+      "preimage": "58c3889b00ccedcd8c4307b92371fc9d08af9a13e80e183729982f7a6d25ee44",
+      "patchedSourceSha256": "7b1115be6c24a686982f4fe508cfb885280a098d8c039e721dd9bd389094ef7b"
+    },
+    "src/frontend/greeter/qml/CoverLogic.js": {
+      "preimage": null,
+      "patchedSourceSha256": "fc4338af6cce55717063c45cb601432419f8b0525c61ddda4701ec5ead87de8f"
+    },
+    "src/frontend/greeter/qml/Main.qml": {
+      "preimage": "23f593336d95b130988b3d2127ed72a78482c196675d197b5a0a586bf4161728",
+      "patchedSourceSha256": "d83fbee8c3c0b2655f13e90b5a025191a055d148b98edd6f9bbf8b542f1801ad"
+    },
+    "src/frontend/greeter/qml/RosemaryLockCover.qml": {
+      "preimage": null,
+      "patchedSourceSha256": "bf050a737fa4f63cf92ebc8590736e1e5c79c38e686c531baae04f230bccee25"
+    },
+    "src/frontend/greeter/rosemarylockstatus.cpp": {
+      "preimage": null,
+      "patchedSourceSha256": "c243dec2eba125a2f647dd9b5c7ee016763dc195e28e85fb1c292ca074a11585"
+    },
+    "src/frontend/greeter/rosemarylockstatus.h": {
+      "preimage": null,
+      "patchedSourceSha256": "ee975e06f747bc337b5a7461878bfe1476b46fd1938d07feea36b1a06a291464"
+    }
+  }
+}

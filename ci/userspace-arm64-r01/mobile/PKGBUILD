@@ -1,7 +1,7 @@
 # REVIEW ONLY: native Arch Linux ARM packaging candidate.
 pkgname=plasma-mobile
 pkgver=6.8.4
-pkgrel=1.4
+pkgrel=1.5
 pkgdesc='Plasma shell for mobile devices (Rosemary convergence lab)'
 arch=('aarch64')
 options=('!debug' '!lto')
@@ -84,6 +84,11 @@ source=("plasma-mobile-$pkgver.tar.xz" "plasma-mobile-$pkgver.tar.xz.sig"
         '0013-settings-back-shell-route.patch'
         '0014-material-dark-theme-i18n.patch'
         '0015-focused-native-back-capabilities.patch'
+        '0016-explicit-translation-domains-and-ellipsis.patch'
+        '0017-wizard-rosemary-default-wallpaper.patch'
+        '0018-back-overlay-diagnostics.patch'
+        '0019-battery-truthful-qs.patch'
+        '0020-splash-and-battery-explicit-locale.patch'
 )
 sha256sums=(
   '80f0b0f0d5d38c26a4898f9df3d2def9b439b7ff98d639ea21dcadd323e41067'
@@ -103,6 +108,11 @@ sha256sums=(
   '8b80a092cd7a1773cf22592dd8000670bdf58cd406e9d7c0da739710cec00159'
   '50e0bcea6cc5732f3f716f3c80cd2660ee1483aa3436e042d4d775ae02dad394'
   'c5b3adfdfe26adc8e4bcddc7d9e244d0b85c36cb1d5923b9e5305b35d6c1861a'
+  '8192fbcda0749f0e9ec6b53a9cb12fa5590ee87c72d779f9422ec9aac1066ca0'
+  'f9c58fc34f9ccb8c28ddd7b0f9c2778599a42a29b7cbe58380eb04431ad0197d'
+  'f06023f37a6e9dc8c7ee583303891f790a3d26a1066bfa4dc9a612d30c70622a'
+  'b4e26d71cbc116648354f0cb2a075aacae533f6c21d509d1d69804a77d070cf8'
+  'd8229b73d74abdac9af3ae61ffe3517bc672a6bc65099da7f84ee193d41a72a8'
 )
 
 # Admit the independently verified KDE primary-key fingerprint in the
@@ -131,6 +141,11 @@ prepare() {
   patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0013-settings-back-shell-route.patch"
   patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0014-material-dark-theme-i18n.patch"
   patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0015-focused-native-back-capabilities.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0016-explicit-translation-domains-and-ellipsis.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0017-wizard-rosemary-default-wallpaper.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0018-back-overlay-diagnostics.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0019-battery-truthful-qs.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0020-splash-and-battery-explicit-locale.patch"
   python "$startdir/../verify_source_patchset.py" "$PWD" "$startdir/PATCHED-SOURCE-MANIFEST.json" after
 }
 

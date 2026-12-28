@@ -3,11 +3,11 @@
   "changed": {
     "src/kclock/main.cpp": {
       "preimage": "9086b4d87d6e0b2d571f1702134bfe89219ede8b60dbe3b6139d0d7c66190d2a",
-      "patchedSourceSha256": "4a509545ffac35f7385e0dabe01d50071c0f02d3bb7a9fbebdeca744f64707e4"
+      "patchedSourceSha256": "f8c7c451c0794042ced5c0c6787ca358cf8d91c1a7d8b9acbf172991f095e463"
     },
     "src/kclock/qml/Main.qml": {
       "preimage": "4bda0d0b25c9b7c16effd7f82e569dbdc88c11bf73c20419adf5c8c8303f0af3",
-      "patchedSourceSha256": "3655ef432a8a50e51aa1d35c4ec4ed7b49712bd8ba7a5d839b62d3d02edf5f5d"
+      "patchedSourceSha256": "040005b08061a6ec2ab1aa22a3660c6fa0ab0b783e36b805375b17418e3e621c"
     },
     "src/kclock/qml/components/AboutPage.qml": {
       "preimage": "4d232c2f399183d71d768433759b53d6dce8ccf37c49e2dcf6467e014fe0b9af",

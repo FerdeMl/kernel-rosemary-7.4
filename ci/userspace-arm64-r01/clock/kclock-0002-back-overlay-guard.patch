@@ -1,0 +1,70 @@
+diff --git a/src/kclock/main.cpp b/src/kclock/main.cpp
+index 47fd786..c31e0dd 100644
+--- a/src/kclock/main.cpp
++++ b/src/kclock/main.cpp
+@@ -26,6 +26,7 @@
+ #include <QApplication>
+ #include <QCommandLineParser>
+ #include <QDBusConnection>
++#include <QDebug>
+ #include <QDBusConnectionInterface>
+ #include <QDBusReply>
+ #include <QDBusVirtualObject>
+@@ -67,6 +68,7 @@ public:
+                 }
+             }
+         }
++        qInfo() << "ROSEMARY_BACK clock: result" << action;
+         connection.send(message.createReply(QVariantList{action}));
+         return true;
+     }
+@@ -209,9 +211,13 @@ int main(int argc, char *argv[])
+                 if (!sessionBus.registerService(QStringLiteral("org.rosemary.ClockNavigation"))) {
+                     sessionBus.unregisterObject(QStringLiteral("/Navigation"));
+                     navigation->deleteLater();
++                    qInfo() << "ROSEMARY_BACK clock-register: owner-failed";
++                } else {
++                    qInfo() << "ROSEMARY_BACK clock-register: ready";
+                 }
+             } else {
+                 navigation->deleteLater();
++                qInfo() << "ROSEMARY_BACK clock-register: object-failed";
+             }
+         }
+         mainWindow->setVisible(true);
+diff --git a/src/kclock/qml/Main.qml b/src/kclock/qml/Main.qml
+index 4346642..63e8151 100644
+--- a/src/kclock/qml/Main.qml
++++ b/src/kclock/qml/Main.qml
+@@ -81,7 +81,30 @@ Kirigami.ApplicationWindow {
+     // 0=declined; 1=handled; 2=verified root. Reuse native Kirigami navigation.
+     function rosemaryBack() {
+         if (!root.active || anim.running || yAnim.running || !pageStack.currentItem
+-            || pageStack.layers.busy || (QQC2.Overlay.overlay && QQC2.Overlay.overlay.visible)) {
++            || pageStack.layers.busy) {
++            console.info("ROSEMARY_BACK clock: inactive-or-busy");
++            return 0;
++        }
++        // A closed ContextDrawer keeps the Qt overlay visible. Refuse
++        // actual attached popup/dimmer items, including during transitions.
++        const overlay = QQC2.Overlay.overlay;
++        // The known permanent nonmodal sidebar in wide layout is normal
++        // content, not a modal. Ignore only its exact direct surface item;
++        // any other attached child/dimmer (including unknown) blocks Back.
++        const sidebar = isWidescreen ? sidebarLoader.item : null;
++        const allowedSidebarSurface = sidebar && sidebar.modal === false && sidebar.contentItem
++            ? sidebar.contentItem.parent : null;
++        let overlayBlocks = !!overlay && !overlay.children;
++        if (overlay && overlay.children) {
++            for (let i = 0; i < overlay.children.length; ++i) {
++                if (overlay.children[i] !== allowedSidebarSurface) {
++                    overlayBlocks = true;
++                    break;
++                }
++            }
++        }
++        if (overlayBlocks) {
++            console.info("ROSEMARY_BACK clock: overlay-attached");
+             return 0;
+         }
+         if (pageStack.layers.depth > 1) {

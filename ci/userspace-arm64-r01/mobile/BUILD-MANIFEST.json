@@ -1,6 +1,6 @@
 {
   "package": "plasma-mobile",
-  "version": "6.8.4-1.4",
+  "version": "6.8.4-1.5",
   "arch": "aarch64",
   "baseRecipeSha256": "9c8891d4efb5601b58d1d8ff7d4458d8244e9f8f83b5441e3f5e9dbce6c76080",
   "sourceTarSha256": "80f0b0f0d5d38c26a4898f9df3d2def9b439b7ff98d639ea21dcadd323e41067",
@@ -68,9 +68,29 @@
     {
       "name": "0015-focused-native-back-capabilities.patch",
       "sha256": "c5b3adfdfe26adc8e4bcddc7d9e244d0b85c36cb1d5923b9e5305b35d6c1861a"
+    },
+    {
+      "name": "0016-explicit-translation-domains-and-ellipsis.patch",
+      "sha256": "8192fbcda0749f0e9ec6b53a9cb12fa5590ee87c72d779f9422ec9aac1066ca0"
+    },
+    {
+      "name": "0017-wizard-rosemary-default-wallpaper.patch",
+      "sha256": "f9c58fc34f9ccb8c28ddd7b0f9c2778599a42a29b7cbe58380eb04431ad0197d"
+    },
+    {
+      "name": "0018-back-overlay-diagnostics.patch",
+      "sha256": "f06023f37a6e9dc8c7ee583303891f790a3d26a1066bfa4dc9a612d30c70622a"
+    },
+    {
+      "name": "0019-battery-truthful-qs.patch",
+      "sha256": "b4e26d71cbc116648354f0cb2a075aacae533f6c21d509d1d69804a77d070cf8"
+    },
+    {
+      "name": "0020-splash-and-battery-explicit-locale.patch",
+      "sha256": "d8229b73d74abdac9af3ae61ffe3517bc672a6bc65099da7f84ee193d41a72a8"
     }
   ],
-  "recipeSha256": "c600582478a056c7feb088be582d21c09521da864f08df0357dbb07d637b7284",
+  "recipeSha256": "e0d4658e1e35fdea27a46d639a9356894f20acb1c6279f5efa4349cb5ea99e03",
   "buildTargetsImpacted": [
     "mobileshellplugin",
     "shellsettingsplugin",
@@ -89,5 +109,5 @@
   "buildExecuted": false,
   "packageInstalled": false,
   "fullSnapshotSignatureAndResolution": "HOLD",
-  "patchSetManifestSha256": "b9986d7f6b51cd6ad711bc62b0ca8c33c887e4dfedabf90dfa06cac79ad2647a"
+  "patchSetManifestSha256": "5a0c3768ec39c1deec8399b7de23039e518a582e5e5ed489f22e5763d50b8067"
 }
