@@ -1,5 +1,5 @@
 #!/bin/bash
-# R02: operate directly in the authenticated disposable native ARM64 container.
+# R03: operate directly in the authenticated disposable native ARM64 container.
 # No nested chroot; the OCI runtime supplies its own /proc and standard /dev.
 set -euo pipefail
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 SYSTEMD_OFFLINE=1
@@ -46,29 +46,49 @@ assert_clean_alpm_log(){
         rc=$?; [[ "$rc" = 1 ]] || { echo 'HOLD: cannot inspect ALPM log'; return 1; }
     fi
 }
-# One normal authenticated transaction, no --nodeps/--overwrite or forced package removal.
-"${p[@]}" -U --noconfirm -- "${packages[@]}" 2>&1 | tee /tmp/rosemary-install.log
-assert_clean_alpm_log /tmp/rosemary-install.log
-pacman -Qq | LC_ALL=C sort > /tmp/rosemary-after.names
-# Every wanted package must already exist, no newly introduced unexpected package.
-classify_extras(){
-    local wanted=$1 actual=$2 bootstrap=$3 output=$4 missing unexpected
-    LC_ALL=C sort -cu "$wanted" && LC_ALL=C sort -cu "$actual" && LC_ALL=C sort -cu "$bootstrap" || return 1
-    missing=$(comm -23 "$wanted" "$actual") || return 1
-    [[ -z "$missing" ]] || { echo 'HOLD: wanted package missing'; return 1; }
-    comm -23 "$actual" "$wanted" > "$output" || return 1
-    unexpected=$(comm -23 "$output" "$bootstrap") || return 1
-    [[ -z "$unexpected" ]] || { echo 'HOLD: unexpected package introduced'; return 1; }
+# Remove only authenticated-bootstrap extras BEFORE upgrading. The entire set is
+# classified, printed by the normal ALPM solver and compared before mutation.
+# If any retained bootstrap package still requires an extra, HOLD, never force.
+classify_preprune(){
+    local wanted=$1 bootstrap=$2 extras=$3 kept=$4
+    LC_ALL=C sort -cu "$wanted" && LC_ALL=C sort -cu "$bootstrap" || return 1
+    [[ -s "$wanted" && -s "$bootstrap" ]] || return 1
+    if grep -Ev '^[a-zA-Z0-9][a-zA-Z0-9_.+@:-]*$' "$wanted" "$bootstrap"; then return 1; else [[ "$?" = 1 ]] || return 1; fi
+    comm -23 "$bootstrap" "$wanted" > "$extras" && comm -12 "$bootstrap" "$wanted" > "$kept" || return 1
+    [[ -s "$kept" ]] || return 1
 }
-classify_extras /tmp/rosemary-expected.names /tmp/rosemary-after.names /tmp/rosemary-bootstrap.names /tmp/rosemary-extras.names
+assert_exact_solver_plan(){
+    local log=$1 prefix=$2 expected=$3 output=$4
+    [[ -r "$log" && -s "$expected" ]] || return 1
+    sed -n "s/^${prefix}://p" "$log" | LC_ALL=C sort > "$output" || return 1
+    LC_ALL=C sort -cu "$output" && cmp -s "$expected" "$output" || { echo 'HOLD: ALPM solver target set differs'; return 1; }
+}
+classify_preprune /tmp/rosemary-expected.names /tmp/rosemary-bootstrap.names /tmp/rosemary-extras.names /tmp/rosemary-kept.names
 mapfile -t extras < /tmp/rosemary-extras.names
 printf 'BOOTSTRAP_EXTRAS_COUNT=%s\n' "${#extras[@]}"
+cat /tmp/rosemary-extras.names
 cp /tmp/rosemary-extras.names /out/REMOVED-BOOTSTRAP-EXTRAS.names
 if (( ${#extras[@]} )); then
-    # Only extras from the authenticated disposable base; normal dependency solver must permit them.
+    # Save the complete initial dependency, conflict and reverse dependency metadata.
+    pacman -Qi -- "${extras[@]}" | tee /tmp/rosemary-extra-metadata.log
+    "${p[@]}" -R --print --print-format 'ROSEMARY_REMOVE:%n' -- "${extras[@]}" 2>&1 | tee /tmp/rosemary-remove-plan.log
+    assert_clean_alpm_log /tmp/rosemary-remove-plan.log
+    assert_exact_solver_plan /tmp/rosemary-remove-plan.log ROSEMARY_REMOVE /tmp/rosemary-extras.names /tmp/rosemary-remove-planned.names
     "${p[@]}" -R --noconfirm -- "${extras[@]}" 2>&1 | tee /tmp/rosemary-remove.log
     assert_clean_alpm_log /tmp/rosemary-remove.log
 fi
+pacman -Qq | LC_ALL=C sort > /tmp/rosemary-after-prune.names
+cmp -s /tmp/rosemary-kept.names /tmp/rosemary-after-prune.names || { echo 'HOLD: preprune changed retained set'; exit 1; }
+"${p[@]}" -Dk
+# Read-only solver preview for all 714 desired packages before the signed transaction.
+"${p[@]}" -U --print --print-format 'ROSEMARY_INSTALL:%n' -- "${packages[@]}" 2>&1 | tee /tmp/rosemary-install-plan.log
+assert_clean_alpm_log /tmp/rosemary-install-plan.log
+assert_exact_solver_plan /tmp/rosemary-install-plan.log ROSEMARY_INSTALL /tmp/rosemary-expected.names /tmp/rosemary-install-planned.names
+printf 'ALPM_BOOTSTRAP_PREPRUNE_AND_714_SOLVER_PLAN_PASS\n'
+"${p[@]}" -U --noconfirm -- "${packages[@]}" 2>&1 | tee /tmp/rosemary-install.log
+assert_clean_alpm_log /tmp/rosemary-install.log
+pacman -Qq | LC_ALL=C sort > /tmp/rosemary-after.names
+cmp -s /tmp/rosemary-expected.names /tmp/rosemary-after.names || { echo 'HOLD: final package name set differs'; exit 1; }
 "${p[@]}" -Dk
 pacman -Q > /out/installed-build-root.tsv
 python /recipe/verify_alpm_root.py /recipe/current-buildonly-lock.json /out/installed-build-root.tsv > /out/ALPM-RECEIPT.json
