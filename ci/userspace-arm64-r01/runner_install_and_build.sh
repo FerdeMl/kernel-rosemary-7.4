@@ -113,7 +113,7 @@ b=/home/rosemary-build
 mkdir -p "$b/work" "$b/out" "$b/gnupg"
 chmod 700 "$b/gnupg"
 for x in mobile settings greeter launcher; do cp -a "/recipe/$x" "$b/work/$x"; done
-cp /recipe/build_targets.sh /recipe/verify_outputs.py /recipe/SEALED-ROM-LIBRARY-NAME-ALLOWLIST.json "$b/work/"
+cp /recipe/build_targets.sh /recipe/verify_source_patchset.py /recipe/verify_outputs.py /recipe/SEALED-ROM-LIBRARY-NAME-ALLOWLIST.json "$b/work/"
 cp /acquisition/sources/plasma-mobile-6.8.4.tar.xz{,.sig} "$b/work/mobile/"
 cp /acquisition/sources/plasma-settings-26.12.0.tar.xz{,.sig} "$b/work/settings/"
 cp /acquisition/sources/plasma-login-manager-6.8.4.tar.xz{,.sig} "$b/work/greeter/"
@@ -127,7 +127,7 @@ runuser -u rosemary-build -- /usr/bin/env -i HOME=/home/rosemary-build USER=rose
 # directory ownership or permissions on the host runner's bind destination.
 export_verified_build_outputs(){
     local src=$1 dest=$2 before after name mode
-    local -a payload=(BUILD-RECEIPT.json SETTINGS-PACKAGE-RECEIPT.json plasma-login-greeter plasma-mobile-6.8.4-1.2-aarch64.pkg.tar.xz plasma-settings-26.12.0-1.2-aarch64.pkg.tar.xz rosemary-games-arm64.tar.gz)
+    local -a payload=(BUILD-RECEIPT.json SETTINGS-PACKAGE-RECEIPT.json plasma-login-greeter plasma-mobile-6.8.4-1.3-aarch64.pkg.tar.xz plasma-settings-26.12.0-1.3-aarch64.pkg.tar.xz rosemary-games-arm64.tar.gz)
     [[ -d "$src" && ! -L "$src" && -d "$dest" && ! -L "$dest" ]] || return 1
     before=$(stat -c '%u:%g:%a' "$dest") || return 1
     ( printf '%s\n' "${payload[@]}" SHA256SUMS | LC_ALL=C sort ) | cmp -s - <(find "$src" -mindepth 1 -maxdepth 1 -printf '%f\n' | LC_ALL=C sort) || { echo 'HOLD: source artifact set differs'; return 1; }

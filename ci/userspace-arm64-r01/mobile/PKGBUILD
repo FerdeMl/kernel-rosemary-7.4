@@ -1,7 +1,7 @@
 # REVIEW ONLY: native Arch Linux ARM packaging candidate.
 pkgname=plasma-mobile
 pkgver=6.8.4
-pkgrel=1.2
+pkgrel=1.3
 pkgdesc='Plasma shell for mobile devices (Rosemary convergence lab)'
 arch=('aarch64')
 options=('!debug' '!lto')
@@ -76,6 +76,13 @@ source=("plasma-mobile-$pkgver.tar.xz" "plasma-mobile-$pkgver.tar.xz.sig"
         '0005-familiar-folio.patch'
         '0006-minimal-qs-statusbar.patch'
         '0007-task-default-parameters-compat.patch'
+        '0008-quicksettings-layout-import.patch'
+        '0009-darkmode-async-coalesced.patch'
+        '0010-null-safe-shell-controls.patch'
+        '0011-launch-feedback-bounded-window-match.patch'
+        '0012-desktop-mode-shared-backend.patch'
+        '0013-settings-back-shell-route.patch'
+        '0014-material-dark-theme-i18n.patch'
 )
 sha256sums=(
   '80f0b0f0d5d38c26a4898f9df3d2def9b439b7ff98d639ea21dcadd323e41067'
@@ -87,6 +94,13 @@ sha256sums=(
   '78b452b906ef31e2263562f7b019ef68001af1dd7c580e640af3b19c154747d0'
   'b6b2eacd7cd1aaf03dba0fb80b6ff1d1f14bf4279fddd25df73853c1b115bd03'
   'ef65b58c0f450a2b9f372a8b04a0afc10ba9af7c87cf0d5f435f4e7d46cc8872'
+  '6952e16aa07f6a768fdfc2b7a1401703ed41edd604e5c5c9d86563b42ccf74ac'
+  '090b753261769269961ebb31b4e52c5f0d76e654dfca56aa32353071a271e9d6'
+  '96b1958846217179d82aa173e6cc575a36f566e6f92b0a5a4ea72d3183300468'
+  'b1d28e52a055b4014086bbced11fdf0e0485cceaff5963a4eec1711f1fc3d097'
+  'e1ce4ce9ed46d43d540ad8ed7caafc4793fe2e4dd5e6a1c50f270b3361591fd7'
+  '8b80a092cd7a1773cf22592dd8000670bdf58cd406e9d7c0da739710cec00159'
+  '50e0bcea6cc5732f3f716f3c80cd2660ee1483aa3436e042d4d775ae02dad394'
 )
 
 # Admit the independently verified KDE primary-key fingerprint in the
@@ -99,19 +113,28 @@ prepare() {
     return 1
   fi
   cd "$srcdir/plasma-mobile-$pkgver"
-  patch -p1 --fuzz=0 < "$srcdir/0001-native-taskpanel.patch"
-  patch -p1 --fuzz=0 < "$srcdir/0002-folio-convergence-and-pt_BR.patch"
-  patch -p1 --fuzz=0 < "$srcdir/0003-familiar-mobile-native-ux.patch"
-  patch -p1 --fuzz=0 < "$srcdir/0004-familiar-recents-navigation.patch"
-  patch -p1 --fuzz=0 < "$srcdir/0005-familiar-folio.patch"
-  patch -p1 --fuzz=0 < "$srcdir/0006-minimal-qs-statusbar.patch"
-  patch -p1 --fuzz=0 < "$srcdir/0007-task-default-parameters-compat.patch"
+  python "$startdir/../verify_source_patchset.py" "$PWD" "$startdir/PATCHED-SOURCE-MANIFEST.json" before
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0001-native-taskpanel.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0002-folio-convergence-and-pt_BR.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0003-familiar-mobile-native-ux.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0004-familiar-recents-navigation.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0005-familiar-folio.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0006-minimal-qs-statusbar.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0007-task-default-parameters-compat.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0008-quicksettings-layout-import.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0009-darkmode-async-coalesced.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0010-null-safe-shell-controls.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0011-launch-feedback-bounded-window-match.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0012-desktop-mode-shared-backend.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0013-settings-back-shell-route.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0014-material-dark-theme-i18n.patch"
+  python "$startdir/../verify_source_patchset.py" "$PWD" "$startdir/PATCHED-SOURCE-MANIFEST.json" after
 }
 
 build() {
   cmake -S "$srcdir/plasma-mobile-$pkgver" -B "$srcdir/build" -G Ninja \
     -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr \
-    -DCMAKE_INSTALL_LIBDIR=lib -DBUILD_TESTING=OFF -DCMAKE_SKIP_INSTALL_RPATH=ON
+    -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_LIBEXECDIR=lib -DKDE_INSTALL_LIBEXECDIR=lib -DBUILD_TESTING=OFF -DCMAKE_SKIP_INSTALL_RPATH=ON
   # Stock 17 Qt QML plugin RUNPATHs point to absent /usr/lib/qt6/lib;
   # all 39 direct SONAMEs already resolve in /usr/lib in the sealed base.
   grep -Eq '^CMAKE_SKIP_INSTALL_RPATH:(BOOL|UNINITIALIZED)=ON$' "$srcdir/build/CMakeCache.txt"
@@ -121,4 +144,6 @@ build() {
 
 package() {
   DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+  grep -Fx 'Exec=/usr/lib/plasma-dbus-run-session-if-needed /usr/bin/startplasmamobile' "$pkgdir/usr/share/wayland-sessions/plasma-mobile.desktop"
+  [[ -z "$(find "$pkgdir" -type f -name '*.orig' -print -quit)" ]]
 }

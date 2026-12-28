@@ -6,8 +6,8 @@ function shouldReveal(x0, y0, x1, y1) {
         return false
     const dx = Math.abs(x1 - x0)
     const dy = y0 - y1
-    // Swipe up, or a genuine tap as accessibility/fallback. Never a downward swipe.
-    return (dy >= 56 && dx <= 120) || (Math.abs(dy) <= 12 && dx <= 12)
+    // Pointer/touch only reveals on upward swipe. Accessible action and keyboard remain in QML.
+    return dy >= 56 && dx <= Math.min(120, dy)
 }
 function batteryPercent(status) {
     if (!status || status.batteryPresent !== true || typeof status.batteryPercent !== "number" ||

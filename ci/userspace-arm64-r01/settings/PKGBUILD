@@ -1,7 +1,7 @@
 # Rosemary Settings review candidate. Not official Arch package.
 pkgname=plasma-settings
 pkgver=26.12.0
-pkgrel=1.2
+pkgrel=1.3
 pkgdesc='Touch-friendly Plasma Settings with Rosemary mobile presentation'
 arch=(aarch64)
 url='https://invent.kde.org/plasma-mobile/plasma-settings'
@@ -10,14 +10,22 @@ depends=(glibc hicolor-icon-theme kcmutils kconfig kcoreaddons kcrash kdbusaddon
 makedepends=(base-devel cmake extra-cmake-modules ninja)
 checkdepends=(dbus)
 options=('!debug')
-source=("plasma-settings-$pkgver.tar.xz" 'plasma-settings-material-r01.patch')
+source=("plasma-settings-$pkgver.tar.xz" 'plasma-settings-material-r01.patch' 'settings-0002-semantic-back-route.patch' 'settings-0003-mobile-groups-and-battery.patch' 'settings-0004-navigation-stack-state.patch')
 sha256sums=('af36de926caf9e5ac15c24cee9fe90bc02af982620b118db3e549e9adeeb69ed'
-            '04c22a730d294b1d358c10f617e580157c3fa74f4599c9c72bb0d5df7e6de95b')
+            '04c22a730d294b1d358c10f617e580157c3fa74f4599c9c72bb0d5df7e6de95b'
+            '40039f1fe506abd9cc8270a30eab4ddf9a3745ed51cee4a95ff3b277b7ab51f6'
+            'bd4101e4b5936bcf1f295926a419f3fdbbbd67fcb190a04f91de2c8954f6a23e'
+            'aa74a7e1cce338f40d12b0b3d9bd90b1a11bd73668bd1b33b5481af5e537a30f')
 
 prepare() {
     cd "$srcdir/plasma-settings-$pkgver"
-    patch --batch --forward --fuzz=0 --dry-run -p1 < "$srcdir/plasma-settings-material-r01.patch"
-    patch --batch --forward --fuzz=0 -p1 < "$srcdir/plasma-settings-material-r01.patch"
+    python "$startdir/../verify_source_patchset.py" "$PWD" "$startdir/PATCHED-SOURCE-MANIFEST.json" before
+    patch --batch --forward --fuzz=0 --no-backup-if-mismatch --dry-run -p1 < "$srcdir/plasma-settings-material-r01.patch"
+    patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/plasma-settings-material-r01.patch"
+    patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/settings-0002-semantic-back-route.patch"
+    patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/settings-0003-mobile-groups-and-battery.patch"
+    patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/settings-0004-navigation-stack-state.patch"
+    python "$startdir/../verify_source_patchset.py" "$PWD" "$startdir/PATCHED-SOURCE-MANIFEST.json" after
 }
 
 build() {

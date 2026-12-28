@@ -21,7 +21,7 @@ def pkginfo(f,kind):
  s=run('bsdtar','-xOf',str(f),'.PKGINFO').decode()
  fields={line.split(' = ',1)[0]:line.split(' = ',1)[1] for line in s.splitlines() if ' = ' in line and not line.startswith('#')}
  req(fields.get('pkgname')==kind and fields.get('arch')=='aarch64','package identity '+kind)
- req(fields.get('pkgver')=={'plasma-mobile':'6.8.4-1.2','plasma-settings':'26.12.0-1.2'}[kind],'package version')
+ req(fields.get('pkgver')=={'plasma-mobile':'6.8.4-1.3','plasma-settings':'26.12.0-1.3'}[kind],'package version')
  return hashlib.sha256(s.encode()).hexdigest()
 meta={'.PKGINFO','.BUILDINFO','.MTREE'};targets=[];packages=[]
 with tempfile.TemporaryDirectory(prefix='rosemary-elf-review-') as td:

@@ -37,7 +37,8 @@ python settings/verify_build.py env CURRENT-EXPECTED.tsv
  cd greeter
  tar -xJf plasma-login-manager-6.8.4.tar.xz
  cd plasma-login-manager-6.8.4
- patch --fuzz=0 -p1 < ../0001-rosemary-portrait-login-cover.patch
+ patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../0001-rosemary-portrait-login-cover.patch
+ patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../0002-rosemary-cover-feedback-swipe-only.patch
  cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib -DINSTALL_PAM_CONFIGURATION=OFF -DBUILD_TESTING=OFF
  cmake --build build --target plasma-login-greeter --parallel 2
  mapfile -t greeters < <(find build -type f -name plasma-login-greeter)
@@ -47,7 +48,11 @@ python settings/verify_build.py env CURRENT-EXPECTED.tsv
 (
  disk_guard
  cd launcher/R8
- patch --fuzz=0 -p1 < ../R9-candidate.patch
+ patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../R9-candidate.patch
+ patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../R10-global-settings-and-test-catalog.patch
+ patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../R10A-catalog-portable-and-native-smoke.patch
+ patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../R10B-installed-games-and-native-stk.patch
+ patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../R10C-game-visibility.patch
  cmake -S . -B build -G Ninja -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib
  cmake --build build --target rosemary-games rosemary-tests --parallel 2
  ctest --test-dir build --output-on-failure

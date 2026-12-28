@@ -7,10 +7,14 @@ const ctx = vm.createContext({});
 vm.runInContext(source,ctx);
 const tests = [
   ['valid portrait upward swipe',()=>assert.equal(ctx.shouldReveal(240,660,242,588),true)],
-  ['bottom-edge tap remains accessible',()=>assert.equal(ctx.shouldReveal(240,703,244,704),true)],
+  ['bottom-edge tap cannot reveal',()=>assert.equal(ctx.shouldReveal(240,703,244,704),false)],
   ['downward swipe cannot reveal',()=>assert.equal(ctx.shouldReveal(240,400,240,480),false)],
   ['horizontal swipe cannot reveal',()=>assert.equal(ctx.shouldReveal(40,500,220,499),false)],
   ['short non-tap drag cannot reveal',()=>assert.equal(ctx.shouldReveal(240,600,240,570),false)],
+  ['click cannot reveal',()=>assert.equal(ctx.shouldReveal(240,600,240,600),false)],
+  ['diagonal outside tolerance cannot reveal',()=>assert.equal(ctx.shouldReveal(50,600,200,520),false)],
+  ['sideways-dominant swipe must not reveal',()=>assert.equal(ctx.shouldReveal(0,100,119,44),false)],
+  ['threshold 56 px upward succeeds',()=>assert.equal(ctx.shouldReveal(240,600,240,544),true)],
   ['invalid coordinates fail safe',()=>assert.equal(ctx.shouldReveal(NaN,1,1,1),false)],
   ['absent status omits battery',()=>assert.equal(ctx.batteryPercent(null),-1)],
   ['unknown presence omits battery',()=>assert.equal(ctx.batteryPercent({batteryPercent:72}),-1)],

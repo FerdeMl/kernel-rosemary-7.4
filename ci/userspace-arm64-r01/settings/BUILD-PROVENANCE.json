@@ -7,18 +7,33 @@
   "source_commit": "cad1ef84a6780464fa2aa589667904821f9d3979",
   "source_date_epoch": 1796316429,
   "source_preimages": {
+    "CMakeLists.txt": "857046bf9f2606ce452d540e960a3a941f1b7babccad6121d2cc2fd746d917d1",
+    "po/pt_BR/mobile.plasmasettings.po": "e90e5961155f9bb632300dd8ef9bec52868dbe1e235dd90a7acb7cde69051530",
     "src/CMakeLists.txt": "6585975cd79e3041f8b7fea80741fdbc9e2eee9f9fdb7b6b2c0657e52bb7f17e",
+    "src/main.cpp": "a274fe4214e939b671eb4b64893c424950c08aa826adc4d259d7cf45d12d649e",
+    "src/menuitem.cpp": "fc0e4333fea99cf1b8d12e914fb616a41f26a18d044c310dd61ad5fa4b452bbd",
+    "src/menuitem.h": "1ab152ec9151463c6e9634278c9831388b8da1899f8d074841ca6f413c13b3c5",
+    "src/mobilegroups.h": null,
+    "src/modulesmodel.cpp": "a4806e2acfc97485aa359abe196c8337f2f8882c00c94ee92f2174faf2768f26",
+    "src/modulesmodel.h": "fd30d96a9171e2b2aa7a912c8ce1c81e017a77dac8c9452a4fb8579a88b601bc",
     "src/modulesproxymodel.cpp": "7810c16dd4c58c1311bd96a458d6555aefe5dde9451a40907fb59eeae9e423a1",
+    "src/qml/BatterySummary.qml": null,
+    "src/qml/KCMContainer.qml": "170ec4d5deb49321c2c8e5e4fa6df00296818737a288707268eed3c938b1ed75",
     "src/qml/KCMPageContainer.qml": "7611a47213766b90ad0f7c5f5fa49471a485059317074ce36d63a03f31c6c62a",
     "src/qml/Main.qml": "913fe0d8b83ab3a01c62d293c6058bc0c22b48585e942713ce8b385fe0958a54",
+    "src/qml/MaterialTokens.js": null,
+    "src/qml/Sidebar.qml": "7a88fa9d8fb547b49c5c565d65747ece1884e943b8aa110ec37594664478339c",
     "src/qml/SidebarCategoriesPage.qml": "458e4d317f3ded82f2ac2fc03a29311b9f0daf060351178ecd090d0da1373dc7",
     "src/qml/SidebarDelegate.qml": "52da2e56b5838e14883c33d5261ce1c8b09a756ef4747d134ecb5a23815cdf23",
     "src/qml/SidebarSubCategoryPage.qml": "dac5ae2eca20730650060317f02e5096757818d67154a2f06f008ead894d3d62",
-    "src/settingsapp.cpp": "8a2e89428c8eca423baa7f81cbb3a84659e22869581cd0c625450b4c3cb2fa1f"
+    "src/qml/components/PageHeader.qml": "5bb6a417f5b4eb91002fdb4207e15695cf23dc74c3d7b8d40f32dcf6043c37f3",
+    "src/qml/components/PageStack.qml": "50dac27ca5f1137f10397c2dd01d1eb195aabd981ded85cac3121d0c6c6526fd",
+    "src/settingsapp.cpp": "8a2e89428c8eca423baa7f81cbb3a84659e22869581cd0c625450b4c3cb2fa1f",
+    "src/settingsapp.h": "55bdca6264c42b7060353206f2198bb00490c8e7ffbeb8569b6261239e8f7da4"
   },
   "patch_sha256": "04c22a730d294b1d358c10f617e580157c3fa74f4599c9c72bb0d5df7e6de95b",
   "stock_package": "plasma-settings 26.12.0-1 aarch64",
-  "candidate_package": "plasma-settings 26.12.0-1.2 aarch64",
+  "candidate_package": "plasma-settings 26.12.0-1.3 aarch64",
   "stock_runtime_dependencies": [
     "glibc",
     "hicolor-icon-theme",
@@ -45,5 +60,24 @@
   "target_expected_count": 714,
   "native_clean_build_done": false,
   "settings_runtime_done": false,
-  "offline_signed_transaction_done": false
+  "offline_signed_transaction_done": false,
+  "patches": [
+    {
+      "name": "plasma-settings-material-r01.patch",
+      "sha256": "04c22a730d294b1d358c10f617e580157c3fa74f4599c9c72bb0d5df7e6de95b"
+    },
+    {
+      "name": "settings-0002-semantic-back-route.patch",
+      "sha256": "40039f1fe506abd9cc8270a30eab4ddf9a3745ed51cee4a95ff3b277b7ab51f6"
+    },
+    {
+      "name": "settings-0003-mobile-groups-and-battery.patch",
+      "sha256": "bd4101e4b5936bcf1f295926a419f3fdbbbd67fcb190a04f91de2c8954f6a23e"
+    },
+    {
+      "name": "settings-0004-navigation-stack-state.patch",
+      "sha256": "aa74a7e1cce338f40d12b0b3d9bd90b1a11bd73668bd1b33b5481af5e537a30f"
+    }
+  ],
+  "patchSetManifestSha256": "2df605919c42a50261ade358123c5365e8b5e7dff9eb0586cfa172315e89eca7"
 }

@@ -1,0 +1,236 @@
+diff --git a/src/qml/KCMContainer.qml b/src/qml/KCMContainer.qml
+index 04f6f52..cf76aae 100644
+--- a/src/qml/KCMContainer.qml
++++ b/src/qml/KCMContainer.qml
+@@ -39,7 +39,10 @@ KCMPageContainer {
+                     {"kcm": SettingsApp.activeModule.kcm, "internalPage": page});
+             }
+             function onPageRemoved() {
+-                applicationWindow().pageStack.pop();
++                const current = applicationWindow().pageStack.currentItem;
++                if (current && current.kcm === container.kcm && current !== container) {
++                    applicationWindow().pageStack.pop();
++                }
+             }
+             function onNeedsSaveChanged() {
+                 container.kcmNeedsSave = kcm.needsSave;
+diff --git a/src/qml/Main.qml b/src/qml/Main.qml
+index fabd613..5d00299 100644
+--- a/src/qml/Main.qml
++++ b/src/qml/Main.qml
+@@ -19,7 +19,7 @@ Kirigami.AbstractApplicationWindow {
+     title: SettingsApp.activeModule.title
+ 
+     readonly property var currentModule: SettingsApp.activeModule
+-    readonly property string currentModuleName: SettingsApp.activeModule.name
++    readonly property string currentModuleName: browsingGroupOnly ? "" : SettingsApp.activeModule.name
+ 
+     readonly property real widescreenThreshold: 720
+     readonly property bool isWidescreen: width >= widescreenThreshold
+@@ -44,9 +44,31 @@ Kirigami.AbstractApplicationWindow {
+         if (!root.active || pageStack.busy || (QQC2.Overlay.overlay && QQC2.Overlay.overlay.visible)) {
+             return 0;
+         }
++        // Do not discard a KCM's unapplied changes via the global shell route.
++        if (loadedKCMPage && pageStack.currentItem === loadedKCMPage
++            && loadedKCMPage.kcm && !loadedKCMPage.kcm.supportsInstantApply
++            && loadedKCMPage.kcm.needsSave) {
++            return 0;
++        }
+         if (pageStack.canGoBack) {
+             return pageStack.goBack() ? 1 : 0;
+         }
++        // In landscape the KCM / group are side-by-side, not additional stack
++        // entries. Walk them before certifying the root to the shell.
++        if (isWidescreen && sidebarLoader.item) {
++            if (pageStack.currentItem === loadedKCMPage && loadedKCMPage) {
++                showWideGroupOverview();
++                if (SettingsApp.activeModule.isInSubCategory) {
++                    sidebarLoader.item.goToSubCategoryPage();
++                }
++                return 1;
++            }
++            if (sidebarLoader.item.inSubCategory) {
++                sidebarLoader.item.goToMainPage();
++                browsingGroupOnly = true;
++                return 1;
++            }
++        }
+         return pageStack.depth === 1 ? 2 : 0;
+     }
+ 
+@@ -55,56 +77,58 @@ Kirigami.AbstractApplicationWindow {
+         id: contextDrawer
+     }
+ 
+-    // change between sidebar and single page listview
++    function showWideGroupOverview() {
++        browsingGroupOnly = true;
++        pageStack.clear(QQC2.StackView.Immediate);
++        pageStack.push(defaultPage, null, QQC2.StackView.Immediate);
++    }
++
++    function openWideGroup(index) {
++        if (SettingsApp.selectGroup(index)) {
++            showWideGroupOverview();
++            sidebarLoader.item.goToSubCategoryPage();
++        }
++    }
++
++    // Preserve the *visible* route, not the last selected plugin. Preserve any
++    // nested KCM views when switching layouts; the KCM has its own page stack.
+     function changeNav(toWidescreen) {
+         if (SettingsApp.singleModule) return;
++        const fromNarrow = listViewPageLoader.active;
++        const fromWide = sidebarLoader.active;
++        let restoreGroup = SettingsApp.activeModule.isInSubCategory;
++        if (fromNarrow) {
++            restoreGroup = pageStack.depth > 1
++                && pageStack.get(1).page === narrowSubCategoryPageLoader.item;
++        } else if (fromWide) {
++            restoreGroup = sidebarLoader.item.inSubCategory;
++        }
++        const retainedPages = pageStack.takeKCMRoute(loadedKCMPage);
++        browsingGroupOnly = retainedPages.length === 0;
++        pageStack.clear(QQC2.StackView.Immediate);
+ 
+         if (toWidescreen) {
+             sidebarLoader.active = true;
+             root.globalDrawer = sidebarLoader.item;
+-
+-            // pop all pages
+-            pageStack.clear();
+-
+-            // remove the listview page
+             listViewPageLoader.active = false;
+ 
+-            // restore the kcm page
+-            if (!browsingGroupOnly && SettingsApp.activeModule.name && root.loadedKCMPage) {
+-                pageStack.push(root.loadedKCMPage, null, QQC2.StackView.Immediate);
+-            }
+-
+-            // go to correct sidebar page
+-            if (SettingsApp.activeModule.isInSubCategory) {
++            if (restoreGroup) {
+                 sidebarLoader.item.goToSubCategoryPage();
+-            } else if (sidebarLoader.item) {
++            } else {
+                 sidebarLoader.item.goToMainPage();
+             }
+-
+-            // push default page if no kcm is loaded
+-            if (pageStack.depth == 0) {
+-                pageStack.push(defaultPage, QQC2.StackView.Immediate);
+-            }
+         } else {
+             sidebarLoader.active = false;
+             root.globalDrawer = null;
+-
+-            // pop all pages
+-            pageStack.clear();
+-
+-            // insert listview page at beginning
+             listViewPageLoader.active = true;
+             pageStack.push(listViewPageLoader.item, null, QQC2.StackView.Immediate);
+-
+-            // insert subcategory page if necessary
+-            if (SettingsApp.activeModule.isInSubCategory) {
++            if (restoreGroup) {
+                 pageStack.push(narrowSubCategoryPageLoader.item, null, QQC2.StackView.Immediate);
+             }
+-
+-            // restore the kcm page
+-            if (!browsingGroupOnly && SettingsApp.activeModule.name && root.loadedKCMPage) {
+-                pageStack.push(root.loadedKCMPage, null, QQC2.StackView.Immediate);
+-            }
++        }
++        pageStack.restoreKCMRoute(retainedPages);
++        if (toWidescreen && pageStack.depth === 0) {
++            pageStack.push(defaultPage, null, QQC2.StackView.Immediate);
+         }
+     }
+ 
+@@ -163,6 +187,7 @@ Kirigami.AbstractApplicationWindow {
+     }
+ 
+     function loadActiveKCMPage() {
++        browsingGroupOnly = false;
+ 
+         // Push category page if it is a subcategory
+         if (!SettingsApp.singleModule) {
+@@ -207,6 +232,7 @@ Kirigami.AbstractApplicationWindow {
+         changeNav(isWidescreen);
+ 
+         if (SettingsApp.startModule.length > 0) {
++            browsingGroupOnly = false;
+             clearKCMPages();
+             loadActiveKCMPage();
+         }
+diff --git a/src/qml/Sidebar.qml b/src/qml/Sidebar.qml
+index d5aeece..535b27f 100644
+--- a/src/qml/Sidebar.qml
++++ b/src/qml/Sidebar.qml
+@@ -30,6 +30,8 @@ Kirigami.OverlayDrawer {
+     topPadding: 0
+     bottomPadding: 0
+ 
++    readonly property bool inSubCategory: pageRow.currentIndex === 1
++
+     function goToMainPage(): void {
+         pageRow.currentIndex = 0;
+     }
+@@ -55,16 +57,10 @@ Kirigami.OverlayDrawer {
+             onDelegateClicked: (index, pluginId, isCategory) => {
+                 const pageInView = pluginId === applicationWindow().currentModuleName;
+ 
+-                if (!pageInView || isCategory) {
+-                    applicationWindow().openModule(index);
+-                }
+-
+                 if (isCategory) {
+-                    if (pageRow.depth == 1) {
+-                        pageRow.push(subCategoryPage);
+-                    } else {
+-                        pageRow.currentIndex = 1;
+-                    }
++                    applicationWindow().openWideGroup(index);
++                } else if (!pageInView) {
++                    applicationWindow().openModule(index);
+                 }
+             }
+         }
+diff --git a/src/qml/components/PageStack.qml b/src/qml/components/PageStack.qml
+index f7e452d..6af459b 100644
+--- a/src/qml/components/PageStack.qml
++++ b/src/qml/components/PageStack.qml
+@@ -30,6 +30,30 @@ Item {
+         return true;
+     }
+ 
++    function takeKCMRoute(basePage) {
++        const retained = [];
++        if (!basePage) return retained;
++        for (let i = 0; i < stackView.depth; ++i) {
++            const wrapper = stackView.get(i);
++            const page = wrapper.page;
++            if (page === basePage || (retained.length > 0 && page && page.kcm === basePage.kcm)) {
++                retained.push({item: page, owned: wrapper.autoDestroyPage});
++                // Its wrapper is about to be destroyed, but the live KCM
++                // page must survive. Reattach it before clearing the stack.
++                wrapper.autoDestroyPage = false;
++                page.parent = root;
++            }
++        }
++        return retained;
++    }
++
++    function restoreKCMRoute(retained) {
++        for (const entry of retained) {
++            const wrapper = push(entry.item, null, StackView.Immediate);
++            wrapper.autoDestroyPage = entry.owned;
++        }
++    }
++
+     function clear(transition) {
+         stackView.clear(transition);
+     }

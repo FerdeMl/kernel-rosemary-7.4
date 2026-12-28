@@ -1,0 +1,183 @@
+diff --git a/containments/taskpanel/qml/main.qml b/containments/taskpanel/qml/main.qml
+--- a/containments/taskpanel/qml/main.qml
++++ b/containments/taskpanel/qml/main.qml
+@@ -181,36 +181,15 @@
+     // TaskManager model only while its desktop presentation is visible.
+     Loader {
+         anchors.fill: parent
+-        anchors.rightMargin: layoutToggle.width
+         active: root.desktopLayout
+         sourceComponent: ResponsiveDesktopTaskBar {
+             targetScreenGeometry: Plasmoid.containment.screenGeometry
+         }
+     }
+ 
+-    PlasmaComponents.ToolButton {
+-        id: layoutToggle
+-        z: 1
+-        anchors.right: root.inLandscape ? undefined : parent.right
+-        anchors.bottom: root.inLandscape ? parent.bottom : undefined
+-        anchors.horizontalCenter: root.inLandscape ? parent.horizontalCenter : undefined
+-        anchors.verticalCenter: root.inLandscape ? undefined : parent.verticalCenter
+-        width: root.inLandscape ? root.width : Math.min(root.width, Kirigami.Units.gridUnit * 2)
+-        height: root.inLandscape ? Math.min(root.height, Kirigami.Units.gridUnit * 2) : root.height
+-        visible: root.desktopLayout || navigationPanel.state !== "hidden"
+-        enabled: root.panel !== null
+-        icon.name: root.desktopLayout ? "phone" : "preferences-desktop-display-randr"
+-        text: root.desktopLayout ? i18n("Mobile layout") : i18n("Desktop layout")
+-        display: QQC2.AbstractButton.IconOnly
+-        Accessible.name: text
+-        onClicked: ShellSettings.Settings.convergenceModeEnabled = !root.desktopLayout
+-    }
+-
+     Item {
+         id: navigationPanel
+         anchors.fill: parent
+-        anchors.rightMargin: !root.inLandscape && layoutToggle.visible ? layoutToggle.width : 0
+-        anchors.bottomMargin: root.inLandscape && layoutToggle.visible ? layoutToggle.height : 0
+         visible: !root.desktopLayout
+         enabled: visible
+ 
+diff --git a/quicksettings/docked/contents/ui/main.qml b/quicksettings/docked/contents/ui/main.qml
+--- a/quicksettings/docked/contents/ui/main.qml
++++ b/quicksettings/docked/contents/ui/main.qml
+@@ -8,7 +8,7 @@
+ import org.kde.plasma.private.mobileshell.quicksettingsplugin as QS
+ 
+ QS.QuickSetting {
+-    text: i18n("Docked Mode")
++    text: i18n("Desktop Mode")
+     icon: "preferences-desktop-display-randr"
+     enabled: ShellSettings.Settings.convergenceModeEnabled
+ 
+diff --git a/quicksettings/docked/metadata.json b/quicksettings/docked/metadata.json
+--- a/quicksettings/docked/metadata.json
++++ b/quicksettings/docked/metadata.json
+@@ -49,7 +49,7 @@
+                 "Name[zh_TW]": "Devin Lin"
+             }
+         ],
+-        "Description": "Quick setting to toggle docked mode for Plasma Mobile",
++        "Description": "Toggle mobile and desktop layouts",
+         "Description[ar]": "إعداد سريع لتبديل وضع الإرساء لبلازما الجوال",
+         "Description[ca@valencia]": "Configuració ràpida per a canviar el mode acoblat per a Plasma Mobile",
+         "Description[ca]": "Configuració ràpida per a canviar el mode acoblat per al Plasma Mobile",
+@@ -75,7 +75,7 @@
+         "Description[nn]": "Snøgginnstilling for dokkmodus for Plasma Mobile",
+         "Description[pa]": "ਪਲਾਜ਼ਮਾ ਮੋਬਾਈਲ ਲਈ ਡੌਕ ਬਦਲਣ ਢੰਗ ਲਈ ਫ਼ੌਰੀ ਸੈਟਿੰਗ",
+         "Description[pl]": "Szybkie ustawienie do przełączania trybu dokowania w Przenośnej Plazmie",
+-        "Description[pt_BR]": "Configurações rápidas para alternar o modo docked para o Plasma Mobile",
++        "Description[pt_BR]": "Alternar entre os modos móvel e desktop",
+         "Description[ru]": "Быстрое включение или отключение режима док-станции для Plasma Mobile",
+         "Description[sa]": "Plasma Mobile कृते docked mode toggle कर्तुं द्रुतसेटिंग्",
+         "Description[sk]": "Rýchle nastavenie prepínania dokovaného režimu pre Plasma Mobile",
+@@ -93,7 +93,7 @@
+         "Icon": "preferences-desktop-display-randr",
+         "Id": "org.kde.plasma.quicksetting.docked",
+         "License": "GPL",
+-        "Name": "Docked Mode",
++        "Name": "Desktop Mode",
+         "Name[ar]": "وضع الإرساء",
+         "Name[ca@valencia]": "Mode acoblat",
+         "Name[ca]": "Mode acoblat",
+@@ -119,7 +119,7 @@
+         "Name[nn]": "Dokkmodus",
+         "Name[pa]": "ਡੌਕ ਕਰਨ ਢੰਗ",
+         "Name[pl]": "Tryb dokowania",
+-        "Name[pt_BR]": "Modo docked",
++        "Name[pt_BR]": "Modo desktop",
+         "Name[ru]": "Режим док-станции",
+         "Name[sa]": "डॉक्ड् मोड्",
+         "Name[sk]": "Dokovaný režim",
+diff --git a/components/quicksettingsplugin/quicksettingsconfig.cpp b/components/quicksettingsplugin/quicksettingsconfig.cpp
+--- a/components/quicksettingsplugin/quicksettingsconfig.cpp
++++ b/components/quicksettingsplugin/quicksettingsconfig.cpp
+@@ -37,6 +37,7 @@
+                                           QStringLiteral("org.kde.plasma.quicksetting.flashlight"),
+                                           QStringLiteral("org.kde.plasma.quicksetting.screenrotation"),
+                                           QStringLiteral("org.kde.plasma.quicksetting.settingsapp"),
++                                          QStringLiteral("org.kde.plasma.quicksetting.docked"),
+                                           QStringLiteral("org.kde.plasma.quicksetting.airplanemode"),
+                                           QStringLiteral("org.kde.plasma.quicksetting.audio"),
+                                           QStringLiteral("org.kde.plasma.quicksetting.battery"),
+diff --git a/kcms/mobileshell/ui/main.qml b/kcms/mobileshell/ui/main.qml
+--- a/kcms/mobileshell/ui/main.qml
++++ b/kcms/mobileshell/ui/main.qml
+@@ -28,6 +28,15 @@
+         }
+ 
+         FormCard.FormCard {
++            FormCard.FormButtonDelegate {
++                id: desktopModeButton
++                text: i18n("Desktop Mode")
++                description: ShellSettings.Settings.convergenceModeEnabled ? i18n("Desktop layout active") : i18n("Mobile layout active")
++                onClicked: kcm.push("DesktopModeForm.qml")
++            }
++
++            FormCard.FormDelegateSeparator { above: desktopModeButton; below: shellVibrationsButton }
++
+             FormCard.FormButtonDelegate {
+                 id: shellVibrationsButton
+                 text: i18n("Shell Vibrations")
+diff --git a/kcms/mobileshell/ui/DesktopModeForm.qml b/kcms/mobileshell/ui/DesktopModeForm.qml
+new file mode 100644
+--- /dev/null
++++ b/kcms/mobileshell/ui/DesktopModeForm.qml
+@@ -0,0 +1,22 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++import QtQuick
++import QtQuick.Layouts
++import org.kde.kirigami as Kirigami
++import org.kde.kirigamiaddons.formcard 1 as FormCard
++import org.kde.plasma.private.mobileshell.shellsettingsplugin as ShellSettings
++
++FormCard.FormCardPage {
++    title: i18n("Desktop Mode")
++    FormCard.FormCard {
++        Layout.topMargin: Kirigami.Units.gridUnit
++        FormCard.FormSwitchDelegate {
++            text: i18n("Desktop layout")
++            description: i18n("Use the desktop taskbar and resizable windows. Turn off to return to mobile layout.")
++            checked: ShellSettings.Settings.convergenceModeEnabled
++            onToggled: ShellSettings.Settings.convergenceModeEnabled = checked
++        }
++    }
++    FormCard.FormSectionText {
++        text: i18n("You can also change this using the Desktop Mode tile in Quick Settings.")
++    }
++}
+diff --git a/po/pt_BR/kcm_mobileshell.po b/po/pt_BR/kcm_mobileshell.po
+--- a/po/pt_BR/kcm_mobileshell.po
++++ b/po/pt_BR/kcm_mobileshell.po
+@@ -342,3 +342,21 @@
+ 
+ msgid "Request close for displayed normal windows; apps may ask to save."
+ msgstr "Solicitar fechamento das janelas normais exibidas; aplicativos podem pedir para salvar."
++
++msgid "Desktop Mode"
++msgstr "Modo desktop"
++
++msgid "Desktop layout active"
++msgstr "Modo desktop ativo"
++
++msgid "Mobile layout active"
++msgstr "Modo móvel ativo"
++
++msgid "Desktop layout"
++msgstr "Modo desktop"
++
++msgid "Use the desktop taskbar and resizable windows. Turn off to return to mobile layout."
++msgstr "Use a barra de tarefas e janelas redimensionáveis. Desative para voltar ao modo móvel."
++
++msgid "You can also change this using the Desktop Mode tile in Quick Settings."
++msgstr "Você também pode alterar isso pelo bloco Modo desktop nas configurações rápidas."
+diff --git a/po/pt_BR/plasma_org.kde.plasma.quicksetting.docked.po b/po/pt_BR/plasma_org.kde.plasma.quicksetting.docked.po
+--- a/po/pt_BR/plasma_org.kde.plasma.quicksetting.docked.po
++++ b/po/pt_BR/plasma_org.kde.plasma.quicksetting.docked.po
+@@ -21,3 +21,6 @@
+ #, kde-format
+ msgid "Docked Mode"
+ msgstr "Modo docked"
++
++msgid "Desktop Mode"
++msgstr "Modo desktop"

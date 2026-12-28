@@ -1,0 +1,774 @@
+diff --git a/po/pt_BR/mobile.plasmasettings.po b/po/pt_BR/mobile.plasmasettings.po
+index cbcbf09..183f543 100644
+--- a/po/pt_BR/mobile.plasmasettings.po
++++ b/po/pt_BR/mobile.plasmasettings.po
+@@ -169,6 +169,109 @@ msgstr "Sobre as configurações do Plasma"
+ msgid "About KDE"
+ msgstr "Sobre a KDE"
+ 
++
++#, kde-format
++msgctxt "mobile battery status"
++msgid "Battery information is unavailable."
++msgstr "Informações da bateria indisponíveis."
++
++#, kde-format
++msgctxt "mobile battery status"
++msgid "Charging"
++msgstr "Carregando"
++
++#, kde-format
++msgctxt "mobile battery status"
++msgid "Discharging"
++msgstr "Descarregando"
++
++#, kde-format
++msgctxt "mobile battery status"
++msgid "Fully charged"
++msgstr "Carga completa"
++
++#, kde-format
++msgctxt "mobile battery status"
++msgid "Estimated charge: %1% (%2)"
++msgstr "Carga estimada: %1% (%2)"
++
++#, kde-format
++msgctxt "mobile battery status"
++msgid "Estimated charge: %1%"
++msgstr "Carga estimada: %1%"
++
++msgctxt "mobile settings group"
++msgid "Connections"
++msgstr "Conexões"
++
++msgctxt "mobile settings group description"
++msgid "Wi-Fi, mobile network, Ethernet and hotspot"
++msgstr "Wi-Fi, rede móvel, Ethernet e ponto de acesso"
++
++msgctxt "mobile settings group"
++msgid "Display and appearance"
++msgstr "Tela e aparência"
++
++msgctxt "mobile settings group description"
++msgid "Display, brightness and personalization"
++msgstr "Tela, brilho e personalização"
++
++msgctxt "mobile settings group"
++msgid "Sound"
++msgstr "Som"
++
++msgctxt "mobile settings group description"
++msgid "Volume, audio devices and sound themes"
++msgstr "Volume, dispositivos de áudio e temas sonoros"
++
++msgctxt "mobile settings group"
++msgid "Battery and power"
++msgstr "Bateria e energia"
++
++msgctxt "mobile settings group description"
++msgid "Battery status and supported power options"
++msgstr "Estado da bateria e opções de energia compatíveis"
++
++msgctxt "mobile settings group"
++msgid "Apps and notifications"
++msgstr "Aplicativos e notificações"
++
++msgctxt "mobile settings group description"
++msgid "Default apps, permissions and notifications"
++msgstr "Apps padrão, permissões e notificações"
++
++msgctxt "mobile settings group"
++msgid "Accounts and users"
++msgstr "Contas e usuários"
++
++msgctxt "mobile settings group description"
++msgid "Local users and online accounts"
++msgstr "Usuários locais e contas online"
++
++msgctxt "mobile settings group"
++msgid "Security and privacy"
++msgstr "Segurança e privacidade"
++
++msgctxt "mobile settings group description"
++msgid "Screen lock, sign-in and privacy"
++msgstr "Bloqueio de tela, login e privacidade"
++
++msgctxt "mobile settings group"
++msgid "Language and keyboard"
++msgstr "Idioma e teclado"
++
++msgctxt "mobile settings group description"
++msgid "Languages, region and on-screen keyboard"
++msgstr "Idiomas, região e teclado virtual"
++
++msgctxt "mobile settings group"
++msgid "System"
++msgstr "Sistema"
++
++msgctxt "mobile settings group description"
++msgid "Device information, navigation, desktop mode and more"
++msgstr "Informações do dispositivo, navegação, modo desktop e mais"
++
+ #, fuzzy
+ #~| msgid "Copyright 2011-2015, Sebastian Kügler"
+ #~ msgid "Copyright 2011-2025"
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 5f2d1bb..74d1a76 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -14,6 +14,7 @@ ecm_add_qml_module(plasma-settings GENERATE_PLUGIN_SOURCE URI org.kde.plasma.set
+ 
+ qt_target_qml_sources(plasma-settings
+     QML_FILES
++        qml/BatterySummary.qml
+         qml/DefaultPage.qml
+         qml/KCMContainer.qml
+         qml/KCMPageContainer.qml
+diff --git a/src/menuitem.cpp b/src/menuitem.cpp
+index 27adb7a..9e3afbb 100644
+--- a/src/menuitem.cpp
++++ b/src/menuitem.cpp
+@@ -49,7 +49,7 @@ public:
+     bool menu;
+     QString name;
+     QString category;
+-    int weight;
++    int weight{100};
+     KService::Ptr service;
+     bool showDefaultIndicator = false;
+     bool isCategoryOwner = false;
+@@ -185,6 +185,26 @@ bool MenuItem::menu() const
+     return d->menu;
+ }
+ 
++void MenuItem::setMobileCategory(const QString &key, const QString &name, const QString &description, const QString &icon, int order)
++{
++    d->isSystemsettingsCategory = true;
++    d->category = key;
++    d->name = name;
++    d->description = description;
++    d->iconName = icon;
++    d->weight = order;
++}
++
++void MenuItem::moveToCategory(MenuItem *parent)
++{
++    Q_ASSERT(!menu() && parent && parent->menu() && d->parent);
++    d->parent->children().removeOne(this);
++    d->parent = parent;
++    parent->children().append(this);
++    // Ownership of a desktop category is not ownership of its mobile group.
++    d->isCategoryOwner = false;
++}
++
+ void MenuItem::setCategoryConfig(const KDesktopFile &file)
+ {
+     const KConfigGroup grp = file.desktopGroup();
+diff --git a/src/menuitem.h b/src/menuitem.h
+index e7116c3..8259358 100644
+--- a/src/menuitem.h
++++ b/src/menuitem.h
+@@ -157,6 +157,9 @@ public:
+      * Constructs an item which resembles a category using the given filename.
+      * The properties are read using KConfig
+      */
++    void setMobileCategory(const QString &key, const QString &name, const QString &description, const QString &icon, int order);
++    void moveToCategory(MenuItem *parent);
++
+     void setCategoryConfig(const KDesktopFile &file);
+ 
+     /**
+diff --git a/src/mobilegroups.h b/src/mobilegroups.h
+new file mode 100644
+index 0000000..0730caa
+--- /dev/null
++++ b/src/mobilegroups.h
+@@ -0,0 +1,121 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// Compiled presentation map. Never discovers, loads or authorizes a plugin.
++#pragma once
++
++#include <QString>
++#include <QStringView>
++#include <KLocalizedString>
++
++namespace MobileGroups
++{
++enum class Group { Network, Display, Sound, Battery, Apps, Accounts, Privacy, Language, System };
++struct Route { QStringView id; Group group; };
++inline constexpr Route byPlugin[] = {
++    {u"kcm_cellular_network", Group::Network},
++    {u"kcm_mobile_hotspot", Group::Network},
++    {u"kcm_mobile_wifi", Group::Network},
++    {u"kcm_mobile_wired", Group::Network},
++    {u"kcm_proxy", Group::Network},
++    {u"kcm_bluetooth", Group::Network},
++    {u"kcm_animations", Group::Display},
++    {u"kcm_colors", Group::Display},
++    {u"kcm_cursortheme", Group::Display},
++    {u"kcm_desktoptheme", Group::Display},
++    {u"kcm_fonts", Group::Display},
++    {u"kcm_icons", Group::Display},
++    {u"kcm_lookandfeel", Group::Display},
++    {u"kcm_nightlight", Group::Display},
++    {u"kcm_nighttime", Group::Display},
++    {u"kcm_style", Group::Display},
++    {u"kcm_wallpaper", Group::Display},
++    {u"kcm_kscreen", Group::Display},
++    {u"kcm_pulseaudio", Group::Sound},
++    {u"kcm_soundtheme", Group::Sound},
++    {u"kcm_mobile_power", Group::Battery},
++    {u"kcm_powerdevilprofilesconfig", Group::Battery},
++    {u"kcm_componentchooser", Group::Apps},
++    {u"kcm_notifications", Group::Apps},
++    {u"kcm_waydroidintegration", Group::Apps},
++    {u"kcm_users", Group::Accounts},
++    {u"kcm_kaccounts", Group::Accounts},
++    {u"kcm_screenlocker", Group::Privacy},
++    {u"kcm_plasmalogin", Group::Privacy},
++    {u"kcm_feedback", Group::Privacy},
++    {u"kcm_plasmakeyboard", Group::Language},
++    {u"kcm_virtualkeyboard", Group::Language},
++    {u"kcm_regionandlang", Group::Language},
++    {u"kcm_mobile_info", Group::System},
++    {u"kcm_mobileshell", Group::System},
++    {u"kcm_navigation", Group::System},
++    {u"kcm_mobile_time", Group::System},
++    {u"kcm_updates", Group::System},
++};
++inline constexpr Route byAncestor[] = {
++    {u"network", Group::Network},
++    {u"networksettings", Group::Network},
++    {u"display", Group::Display},
++    {u"themes", Group::Display},
++    {u"font", Group::Display},
++    {u"appearance", Group::Display},
++    {u"personalization", Group::Display},
++    {u"audio-and-video", Group::Sound},
++    {u"power-management", Group::Battery},
++    {u"applications-defaults", Group::Apps},
++    {u"applications-permissions", Group::Apps},
++    {u"applications", Group::Apps},
++    {u"accounts", Group::Accounts},
++    {u"security-privacy", Group::Privacy},
++    {u"keyboard", Group::Language},
++    {u"regionalsettings", Group::Language},
++};
++
++struct GroupInfo {
++    QString key;
++    QString name;
++    QString description;
++    QString icon;
++    int order;
++};
++inline GroupInfo info(Group group)
++{
++    switch (group) {
++    case Group::Network:
++        return {QStringLiteral("network"), i18nc("mobile settings group", "Connections"),
++                i18nc("mobile settings group description", "Wi-Fi, mobile network, Ethernet and hotspot"),
++                QStringLiteral("network-wireless"), 10};
++    case Group::Display:
++        return {QStringLiteral("display"), i18nc("mobile settings group", "Display and appearance"),
++                i18nc("mobile settings group description", "Display, brightness and personalization"),
++                QStringLiteral("preferences-desktop-display"), 20};
++    case Group::Sound:
++        return {QStringLiteral("sound"), i18nc("mobile settings group", "Sound"),
++                i18nc("mobile settings group description", "Volume, audio devices and sound themes"),
++                QStringLiteral("preferences-desktop-sound"), 30};
++    case Group::Battery:
++        return {QStringLiteral("battery"), i18nc("mobile settings group", "Battery and power"),
++                i18nc("mobile settings group description", "Battery status and supported power options"),
++                QStringLiteral("battery"), 40};
++    case Group::Apps:
++        return {QStringLiteral("apps"), i18nc("mobile settings group", "Apps and notifications"),
++                i18nc("mobile settings group description", "Default apps, permissions and notifications"),
++                QStringLiteral("preferences-desktop-notification"), 50};
++    case Group::Accounts:
++        return {QStringLiteral("accounts"), i18nc("mobile settings group", "Accounts and users"),
++                i18nc("mobile settings group description", "Local users and online accounts"),
++                QStringLiteral("preferences-system-users"), 60};
++    case Group::Privacy:
++        return {QStringLiteral("privacy"), i18nc("mobile settings group", "Security and privacy"),
++                i18nc("mobile settings group description", "Screen lock, sign-in and privacy"),
++                QStringLiteral("preferences-system-privacy"), 70};
++    case Group::Language:
++        return {QStringLiteral("language"), i18nc("mobile settings group", "Language and keyboard"),
++                i18nc("mobile settings group description", "Languages, region and on-screen keyboard"),
++                QStringLiteral("preferences-desktop-keyboard"), 80};
++    case Group::System:
++        return {QStringLiteral("system"), i18nc("mobile settings group", "System"),
++                i18nc("mobile settings group description", "Device information, navigation, desktop mode and more"),
++                QStringLiteral("preferences-system"), 90};
++    }
++    Q_UNREACHABLE();
++}
++} // namespace MobileGroups
+diff --git a/src/modulesmodel.cpp b/src/modulesmodel.cpp
+index f35197d..f54becd 100644
+--- a/src/modulesmodel.cpp
++++ b/src/modulesmodel.cpp
+@@ -8,6 +8,9 @@
+ */
+ 
+ #include "modulesmodel.h"
++#include "mobilegroups.h"
++
++#include <QMap>
+ 
+ #include <QDebug>
+ #include <QGuiApplication>
+@@ -28,7 +31,7 @@
+ using namespace Qt::Literals::StringLiterals;
+ 
+ ModulesModel::ModulesModel(QObject *parent)
+-    : QAbstractListModel(parent)
++    : QAbstractItemModel(parent)
+ {
+     qDebug() << "Current platform is " << KRuntimePlatform::runtimePlatform();
+     initModules();
+@@ -63,7 +66,7 @@ void ModulesModel::initModules()
+ 
+         // Check if KCM is self-reported to be relevant
+         if (auto factory = KPluginFactory::loadFactory(data).plugin) {
+-            auto moduleData = factory->create<KCModuleData>();
++            std::unique_ptr<KCModuleData> moduleData{factory->create<KCModuleData>()};
+             if (moduleData && !moduleData->isRelevant()) {
+                 return false;
+             }
+@@ -102,6 +105,55 @@ void ModulesModel::initModules()
+     QStringList categories = KFileUtils::findAllUniqueFiles(dirs, QStringList(QStringLiteral("*.desktop")));
+ 
+     initMenuList(m_rootModule.get(), kcms, categories);
++    // Preserve KDE discovery/visibility/authorization before grouping. Move the
++    // original admitted leaves, retaining their metadata and live relevance provider.
++    auto mobileRoot = std::make_unique<MenuItem>(true, nullptr);
++    QMap<MobileGroups::Group, MenuItem *> groups;
++    QSet<QString> seen;
++    auto groupFor = [](MenuItem *leaf) {
++        const QString id = leaf->id();
++        for (const auto &route : MobileGroups::byPlugin) {
++            if (route.id == id) {
++                return route.group;
++            }
++        }
++        for (MenuItem *ancestor = leaf->parent(); ancestor; ancestor = ancestor->parent()) {
++            for (const auto &route : MobileGroups::byAncestor) {
++                if (route.id == ancestor->category()) {
++                    return route.group;
++                }
++            }
++        }
++        return MobileGroups::Group::System; // keep new/third-party KCMs reachable
++    };
++    auto groupLeaves = [&](auto &&recurse, MenuItem *node) -> void {
++        const auto children = node->children(); // snapshot: moving a leaf updates its old parent
++        for (MenuItem *child : children) {
++            if (child->menu()) {
++                recurse(recurse, child);
++                continue;
++            }
++            const auto id = child->id();
++            if (id.isEmpty() || seen.contains(id)) {
++                continue;
++            }
++            seen.insert(id);
++            const auto key = groupFor(child);
++            MenuItem *&group = groups[key];
++            if (!group) {
++                group = new MenuItem(true, mobileRoot.get());
++                const auto info = MobileGroups::info(key);
++                group->setMobileCategory(info.key, info.name, info.description, info.icon, info.order);
++            }
++            child->moveToCategory(group);
++        }
++    };
++    groupLeaves(groupLeaves, m_rootModule.get());
++    for (auto *group : std::as_const(groups)) {
++        group->sortChildrenByWeight();
++    }
++    mobileRoot->sortChildrenByWeight();
++    m_rootModule = std::move(mobileRoot);
+     connectSignals(m_rootModule.get());
+ }
+ 
+@@ -225,13 +277,16 @@ int ModulesModel::columnCount(const QModelIndex & /*parent*/) const
+ 
+ int ModulesModel::rowCount(const QModelIndex &parent) const
+ {
++    if (parent.isValid() && parent.column() != 0) {
++        return 0;
++    }
+     MenuItem *mi;
+     if (parent.isValid()) {
+         mi = static_cast<MenuItem *>(parent.internalPointer());
+     } else {
+         mi = m_rootModule.get();
+     }
+-    return childrenList(mi).count();
++    return mi->children().count();
+ }
+ 
+ QHash<int, QByteArray> ModulesModel::roleNames() const
+@@ -269,7 +324,7 @@ QModelIndex ModulesModel::index(int row, int column, const QModelIndex &parent)
+         parentItem = static_cast<MenuItem *>(parent.internalPointer());
+     }
+ 
+-    MenuItem *childItem = childrenList(parentItem).value(row);
++    MenuItem *childItem = parentItem->children().value(row);
+     if (childItem) {
+         return createIndex(row, column, childItem);
+     } else {
+@@ -284,64 +339,18 @@ QModelIndex ModulesModel::parent(const QModelIndex &index) const
+         return {};
+     }
+ 
+-    MenuItem *parent = parentItem(childItem);
+-    MenuItem *grandParent = parentItem(parent);
+-
+-    int childRow = 0;
+-    if (grandParent) {
+-        childRow = childrenList(grandParent).indexOf(parent);
+-    }
+-
+-    if (parent == m_rootModule.get()) {
++    MenuItem *parent = childItem->parent();
++    if (!parent || parent == m_rootModule.get() || !parent->parent()) {
+         return {};
+     }
+-    return createIndex(childRow, 0, parent);
+-}
+-
+-QList<MenuItem *> ModulesModel::childrenList(MenuItem *parent) const
+-{
+-    QList<MenuItem *> result;
+-    for (MenuItem *child : std::as_const(parent->children())) {
+-        if (m_exceptions.contains(child)) {
+-            result.append(child->children());
+-        } else {
+-            result.append(child);
+-        }
+-    }
+-    return result;
+-}
+-
+-MenuItem *ModulesModel::parentItem(MenuItem *child) const
+-{
+-    MenuItem *parent = child->parent();
+-    if (m_exceptions.contains(parent)) {
+-        parent = parentItem(parent);
+-    }
+-    return parent;
+-}
+-
+-void ModulesModel::addException(MenuItem *exception)
+-{
+-    if (exception == m_rootModule.get()) {
+-        return;
+-    }
+-    m_exceptions.append(exception);
+-}
+-
+-void ModulesModel::removeException(MenuItem *exception)
+-{
+-    m_exceptions.removeAll(exception);
++    const int row = parent->parent()->children().indexOf(parent);
++    return row < 0 ? QModelIndex{} : createIndex(row, 0, parent);
+ }
+ 
+ void ModulesModel::reset()
+ {
+     beginResetModel();
+     initModules();
+-
+-    // Have top level KCMs be shown, not just categories (which are their parent)
+-    for (MenuItem *child : m_rootModule->children()) {
+-        addException(child);
+-    }
+     endResetModel();
+ }
+ 
+diff --git a/src/modulesmodel.h b/src/modulesmodel.h
+index 1493104..f80d512 100644
+--- a/src/modulesmodel.h
++++ b/src/modulesmodel.h
+@@ -7,7 +7,7 @@
+ 
+ #pragma once
+ 
+-#include <QAbstractListModel>
++#include <QAbstractItemModel>
+ #include <QVector>
+ 
+ #include <KCModuleData>
+@@ -16,7 +16,7 @@
+ 
+ #include "menuitem.h"
+ 
+-class ModulesModel : public QAbstractListModel
++class ModulesModel : public QAbstractItemModel
+ {
+     Q_OBJECT
+ 
+@@ -56,11 +56,7 @@ public:
+ 
+     QHash<int, QByteArray> roleNames() const override;
+ 
+-    void addException(MenuItem *exception);
+-    void removeException(MenuItem *exception);
+-
+     MenuItem *rootItem() const;
+-    QList<MenuItem *> childrenList(MenuItem *parent) const;
+ 
+     void reset();
+ 
+@@ -72,9 +68,6 @@ private:
+     void initMenuList(MenuItem *parent, const QList<KPluginMetaData> &kcms, const QStringList &categories);
+     void connectSignals(MenuItem *item);
+ 
+-    MenuItem *parentItem(MenuItem *child) const;
+-
+     std::unique_ptr<MenuItem> m_rootModule;
+-    QList<MenuItem *> m_exceptions;
+     bool m_ignorePlatforms{false};
+ };
+diff --git a/src/modulesproxymodel.cpp b/src/modulesproxymodel.cpp
+index e2b8ba5..b11ec4c 100644
+--- a/src/modulesproxymodel.cpp
++++ b/src/modulesproxymodel.cpp
+@@ -48,6 +48,11 @@ bool ModulesProxyModel::filterAcceptsRow(int sourceRow, const QModelIndex &paren
+             return false;
+         }
+ 
++        // A group aggregates child keywords upstream; do not return it as
++        // a second result whenever one of its children matches a search.
++        if (mItem && mItem->menu() && !m_filterString.isEmpty()) {
++            return mItem->name().contains(m_filterString, Qt::CaseInsensitive);
++        }
+         return KCategorizedSortFilterProxyModel::filterAcceptsRow(sourceRow, parent);
+     }
+ 
+diff --git a/src/qml/BatterySummary.qml b/src/qml/BatterySummary.qml
+new file mode 100644
+index 0000000..9894b10
+--- /dev/null
++++ b/src/qml/BatterySummary.qml
+@@ -0,0 +1,28 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++import QtQuick
++import QtQuick.Controls as QQC2
++import org.kde.kirigami as Kirigami
++import org.kde.plasma.private.battery as Battery
++
++QQC2.Label {
++    id: root
++    padding: Kirigami.Units.largeSpacing
++    wrapMode: Text.WordWrap
++    Accessible.role: Accessible.StaticText
++    // Native Solid/UPower-backed model used by Plasma. A gamepad battery,
++    // an absent guest battery and a missing sensor are not the phone battery.
++    readonly property Battery.BatteryControlModel sourceModel: Battery.BatteryControlModel {}
++    readonly property bool validReading: sourceModel.hasInternalBatteries && sourceModel.hasCumulative
++        && sourceModel.percent >= 0 && sourceModel.percent <= 100
++    readonly property string chargeState: {
++        switch (sourceModel.state) {
++        case Battery.BatteryControlModel.Charging: return i18nc("mobile battery status", "Charging")
++        case Battery.BatteryControlModel.Discharging: return i18nc("mobile battery status", "Discharging")
++        case Battery.BatteryControlModel.FullyCharged: return i18nc("mobile battery status", "Fully charged")
++        default: return ""
++        }
++    }
++    text: !validReading ? i18nc("mobile battery status", "Battery information is unavailable.")
++        : chargeState.length ? i18nc("mobile battery status", "Estimated charge: %1% (%2)", sourceModel.percent, chargeState)
++        : i18nc("mobile battery status", "Estimated charge: %1%", sourceModel.percent)
++}
+diff --git a/src/qml/Main.qml b/src/qml/Main.qml
+index f79407b..fabd613 100644
+--- a/src/qml/Main.qml
++++ b/src/qml/Main.qml
+@@ -24,6 +24,7 @@ Kirigami.AbstractApplicationWindow {
+     readonly property real widescreenThreshold: 720
+     readonly property bool isWidescreen: width >= widescreenThreshold
+     onIsWidescreenChanged: changeNav(isWidescreen);
++    property bool browsingGroupOnly: false
+ 
+     property var loadedKCMPage: null
+ 
+@@ -69,7 +70,7 @@ Kirigami.AbstractApplicationWindow {
+             listViewPageLoader.active = false;
+ 
+             // restore the kcm page
+-            if (SettingsApp.activeModule.name && root.loadedKCMPage) {
++            if (!browsingGroupOnly && SettingsApp.activeModule.name && root.loadedKCMPage) {
+                 pageStack.push(root.loadedKCMPage, null, QQC2.StackView.Immediate);
+             }
+ 
+@@ -101,7 +102,7 @@ Kirigami.AbstractApplicationWindow {
+             }
+ 
+             // restore the kcm page
+-            if (SettingsApp.activeModule.name && root.loadedKCMPage) {
++            if (!browsingGroupOnly && SettingsApp.activeModule.name && root.loadedKCMPage) {
+                 pageStack.push(root.loadedKCMPage, null, QQC2.StackView.Immediate);
+             }
+         }
+@@ -115,9 +116,10 @@ Kirigami.AbstractApplicationWindow {
+         sourceComponent: SidebarCategoriesPage {
+             onDelegateClicked: (index, pluginId, isCategory) => {
+                 if (isCategory) {
+-                    // Load module, but don't show page
+-                    SettingsApp.loadModule(index);
+-                    applicationWindow().pageStack.push(narrowSubCategoryPageLoader.item);
++                    if (SettingsApp.selectGroup(index)) {
++                        root.browsingGroupOnly = true;
++                        applicationWindow().pageStack.push(narrowSubCategoryPageLoader.item);
++                    }
+                 } else {
+                     applicationWindow().openModule(index);
+                 }
+@@ -143,6 +145,7 @@ Kirigami.AbstractApplicationWindow {
+     }
+ 
+     function openModule(index) {
++        root.browsingGroupOnly = false;
+         SettingsApp.loadModule(index);
+ 
+         clearKCMPages();
+@@ -213,6 +216,7 @@ Kirigami.AbstractApplicationWindow {
+         target: SettingsApp
+ 
+         function onModuleChangeRequested() {
++            root.browsingGroupOnly = false;
+             clearKCMPages();
+             loadActiveKCMPage();
+         }
+diff --git a/src/qml/SidebarSubCategoryPage.qml b/src/qml/SidebarSubCategoryPage.qml
+index d9a124f..00f6efc 100644
+--- a/src/qml/SidebarSubCategoryPage.qml
++++ b/src/qml/SidebarSubCategoryPage.qml
+@@ -88,6 +88,26 @@ Kirigami.ScrollablePage {
+         activeFocusOnTab: true
+         keyNavigationWraps: true
+ 
++        // This provider is only instantiated in the battery group. Failure of
++        // the optional QML import must never take down Settings or the KCM links.
++        header: Column {
++            width: listView.width
++            visible: SettingsApp.subCategoryModel.groupKey === "battery"
++            Loader {
++                id: batteryLoader
++                width: parent.width
++                active: parent.visible
++                source: active ? Qt.resolvedUrl("BatterySummary.qml") : ""
++            }
++            QQC2.Label {
++                width: parent.width
++                visible: batteryLoader.status === Loader.Error
++                padding: Kirigami.Units.largeSpacing
++                wrapMode: Text.WordWrap
++                text: i18nc("mobile battery status", "Battery information is unavailable.")
++            }
++        }
++
+         Accessible.role: Accessible.List
+ 
+         delegate: SidebarDelegate {
+diff --git a/src/settingsapp.cpp b/src/settingsapp.cpp
+index c76e598..87eda47 100644
+--- a/src/settingsapp.cpp
++++ b/src/settingsapp.cpp
+@@ -37,8 +37,7 @@ void SettingsApp::init(QCommandLineParser &parser, QString startModule, bool sin
+ 
+     setupKDBus();
+ 
+-    m_model = new ModulesModel(this);
+-    m_model->reset();
++    m_model = new ModulesModel(this); // constructor already builds the visible model
+ 
+     m_categoryModel = new ModulesProxyModel(this);
+     m_categoryModel->setCategorizedModel(true);
+@@ -146,6 +145,29 @@ Module *SettingsApp::activeModule()
+     return m_activeModule;
+ }
+ 
++bool SettingsApp::selectGroup(const QModelIndex &index)
++{
++    if (!index.isValid() || !index.data(ModulesModel::IsCategoryRole).toBool()) {
++        return false;
++    }
++    QModelIndex category = index;
++    if (index.model() == m_searchModel) {
++        category = m_categoryModel->mapFromSource(m_flatModel->mapToSource(m_searchModel->mapToSource(index)));
++        m_activeSearchRow = index.row();
++        Q_EMIT activeSearchRowChanged();
++    }
++    if (category.model() != m_categoryModel || !category.isValid() || category.parent().isValid()) {
++        return false;
++    }
++    m_subCategoryModel->setParentIndex(category);
++    m_activeCategoryRow = category.row();
++    m_activeSubCategoryRow = -1;
++    Q_EMIT activeCategoryRowChanged();
++    Q_EMIT activeSubCategoryRowChanged();
++    m_activeModule->setIsInSubCategory(true);
++    return true;
++}
++
+ void SettingsApp::loadModuleById(QString id)
+ {
+     QModelIndex index;
+@@ -251,8 +273,10 @@ void SettingsApp::loadModule(const QModelIndex &activeModule, const QStringList
+         m_activeSearchRow = activeModule.row();
+         Q_EMIT activeSearchRowChanged();
+ 
+-        // TODO?
+-        m_activeModule->setIsInSubCategory(false);
++        // Search returns a flattened view, but navigation must keep the
++        // real category in the stack for Back, rotation and deep links.
++        m_activeModule->setIsInSubCategory(originalIndex.isValid() &&
++            (originalIndex.parent().isValid() || originalIndex.data(ModulesModel::IsCategoryRole).toBool()));
+ 
+     } else if (activeModule.model() == m_subCategoryModel) {
+         m_activeSubCategoryRow = activeModule.row();
+@@ -290,6 +314,12 @@ QString SubcategoryModel::title() const
+     return mi->name();
+ }
+ 
++QString SubcategoryModel::groupKey() const
++{
++    auto *item = m_activeModuleIndex.data(ModulesModel::MenuItemRole).value<MenuItem *>();
++    return item && item->menu() ? item->category() : QString{};
++}
++
+ QIcon SubcategoryModel::icon() const
+ {
+     return m_activeModuleIndex.data(Qt::DecorationRole).value<QIcon>();
+diff --git a/src/settingsapp.h b/src/settingsapp.h
+index bfb0f37..96dc24d 100644
+--- a/src/settingsapp.h
++++ b/src/settingsapp.h
+@@ -63,6 +63,7 @@ public Q_SLOTS:
+ public:
+ 
+     void loadModuleById(QString id);
++    Q_INVOKABLE bool selectGroup(const QModelIndex &index);
+     Q_INVOKABLE void loadModule(const QModelIndex &activeModule, const QStringList &args = QStringList());
+ 
+     QString filterString() const;
+@@ -124,6 +125,7 @@ class SubcategoryModel : public KSelectionProxyModel
+ {
+     Q_OBJECT
+     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
++    Q_PROPERTY(QString groupKey READ groupKey NOTIFY titleChanged)
+     Q_PROPERTY(QIcon icon READ icon NOTIFY iconChanged)
+     Q_PROPERTY(bool categoryOwnedByKCM READ categoryOwnedByKCM NOTIFY categoryOwnedByKCMChanged)
+ 
+@@ -131,6 +133,7 @@ public:
+     explicit SubcategoryModel(QAbstractItemModel *parentModel, SettingsApp *parent = nullptr);
+ 
+     QString title() const;
++    QString groupKey() const;
+     QIcon icon() const;
+     bool categoryOwnedByKCM() const;
+ 

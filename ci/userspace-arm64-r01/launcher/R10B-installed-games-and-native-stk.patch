@@ -1,0 +1,322 @@
+diff --git a/src/backend.h b/src/backend.h
+--- a/src/backend.h
++++ b/src/backend.h
+@@ -4,6 +4,7 @@
+ #include <QVariant>
+ #include <QStringList>
+ #include <QUrl>
++#include <QElapsedTimer>
+ class Backend : public QObject {
+  Q_OBJECT
+  Q_PROPERTY(QStringList languages READ languages CONSTANT)
+@@ -13,8 +14,11 @@
+  QStringList languages() const; bool demo() const {return m_demo;}
+  Q_INVOKABLE QVariantMap inspect(const QUrl &url) const;
+  Q_INVOKABLE QVariantMap record(const QUrl &url) const;
++ Q_INVOKABLE QVariantMap nativeStk() const;
++ Q_INVOKABLE QVariantList installedGames() const;
++ Q_INVOKABLE QVariantMap runNativeStk();
+  Q_INVOKABLE QVariantMap readState();
+  Q_INVOKABLE QVariantMap writeState(const QString &state);
+ private:
+- bool m_demo=false,m_loaded=false; QByteArray m_last; QString m_dir;
++ bool m_demo=false,m_loaded=false; QByteArray m_last; QString m_dir; QElapsedTimer m_nativeLaunch;
+ };
+\ No newline at end of file
+diff --git a/src/backend.cpp b/src/backend.cpp
+--- a/src/backend.cpp
++++ b/src/backend.cpp
+@@ -3,6 +3,12 @@
+ #include "probe.h"
+ #include <QDir>
+ #include <QFileInfo>
++#include <QCryptographicHash>
++#include <QDirIterator>
++#include <QProcess>
++#include <QProcessEnvironment>
++#include <QRegularExpression>
++#include <QSet>
+ #include <QLocale>
+ #include <QLockFile>
+ #include <QSaveFile>
+@@ -14,6 +20,35 @@
+ namespace {
+ constexpr qint64 cap=1024*1024;
+ QVariantMap fail(const char *code){return {{"ok",false},{"code",code}};}
++const QString stkWrapper=QStringLiteral("/usr/local/libexec/rosemary-lab/stk-r04-lab.sh");
++const QString stkNative=QStringLiteral("/run/rosemary-lab/stk/usr/bin/supertuxkart");
++const QString stkId=QStringLiteral("e7b6831e-4e47-412d-aaf6-da12b00a0001");
++bool systemRegular(const QString &path, bool execute){
++ const QFileInfo info(path);
++ return info.isFile() && !info.isSymLink() && info.ownerId()==0 && info.canonicalFilePath()==path
++        && !(info.permissions() & (QFileDevice::WriteGroup|QFileDevice::WriteOther))
++        && (!execute || info.isExecutable());
++}
++bool roStkMedia(){
++ QFile f(QStringLiteral("/proc/self/mountinfo"));
++ if(!f.open(QIODevice::ReadOnly))return false;
++ const auto bytes=f.read(1024*1024+1);if(bytes.size()>1024*1024)return false;
++ const QSet<QByteArray> need{"/run/rosemary-lab/stk","/run/rosemary-lab/stk-delta"};
++ QSet<QByteArray> found;
++ for(const auto &line:bytes.split('\n')){
++  const auto sections=line.split(' ');
++  if(sections.size()<10||!need.contains(sections[4]))continue;
++  const auto sep=sections.indexOf("-");
++  if(sep<6||sep+3>=sections.size()||sections[sep+1]!="squashfs"||!sections[5].split(',').contains("ro")||found.contains(sections[4]))return false;
++  found.insert(sections[4]);
++ }
++ return found==need;
++}
++QString plainLabel(QString s){
++ s=s.trimmed();
++ static const QRegularExpression bad(QStringLiteral("[\\x{0000}-\\x{001f}\\x{007f}-\\x{009f}\\x{202a}-\\x{202e}\\x{2066}-\\x{2069}]"));
++ return s.isEmpty()||s.size()>96||bad.match(s).hasMatch()?QString():s;
++}
+ bool loadFile(const QString &path,QByteArray &data){
+  QFileInfo i(path);if(i.isSymLink())return false;if(!i.exists()){data.clear();return true;}
+  if(!i.isFile()||i.size()>cap)return false;QFile f(path);if(!f.open(QIODevice::ReadOnly))return false;
+@@ -35,6 +70,74 @@
+  m["source"]=QUrl::fromLocalFile(QFileInfo(url.toLocalFile()).canonicalFilePath()).toString(QUrl::FullyEncoded);
+  return m;
+ }
++QVariantMap Backend::nativeStk() const {
++#if defined(Q_OS_LINUX) && defined(Q_PROCESSOR_ARM_64)
++ if(m_demo||!systemRegular(stkWrapper,true)||!roStkMedia()||!systemRegular(stkNative,true))return fail("media");
++ QFile wrapper(stkWrapper);if(!wrapper.open(QIODevice::ReadOnly)||wrapper.size()>16384)return fail("wrapper");
++ if(QCryptographicHash::hash(wrapper.readAll(),QCryptographicHash::Sha256).toHex()!="7a875dde1f87049d273f5c9c957b35f50c4cc1676947ecc5a1118d5753919271")return fail("wrapper");
++ const auto url=QUrl::fromLocalFile(stkNative);
++ const auto recognized=probe(url);
++ if(!recognized.value("ok").toBool()||recognized.value("route").toString()!=QStringLiteral("arm64"))return fail("abi");
++ return {{"ok",true},{"row",QVariantMap{{"id",stkId},{"title",QStringLiteral("SuperTuxKart")},{"route",QStringLiteral("arm64")},{"source",url.toString(QUrl::FullyEncoded)},{"example",false}}}};
++#else
++ return fail("platform");
++#endif
++}
++QVariantList Backend::installedGames() const {
++ QVariantList result;
++ const auto native=nativeStk();
++ if(native.value("ok").toBool()){
++  const auto row=native.value("row").toMap();
++  result.append(QVariantMap{{"title",row.value("title")},{"route",row.value("route")},{"source",row.value("source")},{"curated",true}});
++ }
++#ifdef Q_OS_LINUX
++ if(m_demo)return result;
++ // Bounded, nonrecursive read of OS-owned app descriptors only. Never run Exec.
++ const QStringList roots{"/usr/share/applications","/usr/local/share/applications"};
++ QSet<QString> observed{stkNative};
++ static const QRegularExpression execForm(QStringLiteral("^(?:/usr/bin/)?([A-Za-z0-9_+.-]+)(?:[ \\t]+%[fFuU])?$"));
++ const auto locale=QLocale().name();const auto language=locale.section('_',0,0);
++ int visited=0;
++ for(const auto &root:roots){
++  QDirIterator i(root,{"*.desktop"},QDir::Files|QDir::NoSymLinks);
++  while(i.hasNext() && visited<1024 && result.size()<40){
++   ++visited;const auto file=i.next();
++   if(!systemRegular(file,false)||QFileInfo(file).size()>65536)continue;
++   QSettings d(file,QSettings::IniFormat);d.beginGroup("Desktop Entry");
++   if(d.value("Type").toString()!="Application"||d.value("Hidden").toBool()||d.value("NoDisplay").toBool()
++     ||!d.value("Categories").toString().split(';').contains("Game"))continue;
++   const auto exec=execForm.match(d.value("Exec").toString());
++   if(!exec.hasMatch())continue;
++   const auto name=exec.captured(1);
++   if(name=="."||name=="..")continue;
++   const auto path=QStringLiteral("/usr/bin/")+name;
++   const auto tryExec=d.value("TryExec").toString();
++   if(!tryExec.isEmpty()&&tryExec!=name&&tryExec!=path)continue;
++   if(observed.contains(path)||!systemRegular(path,true))continue;
++   const auto url=QUrl::fromLocalFile(path);
++   const auto m=probe(url);const auto route=m.value("route").toString();
++   if(!m.value("ok").toBool()||!(route=="arm64"||route=="i386"||route=="amd64"))continue;
++   const auto title=plainLabel(d.value("Name["+locale+"]",d.value("Name["+language+"]",d.value("Name"))).toString());
++   if(title.isEmpty())continue;
++   observed.insert(path);
++   result.append(QVariantMap{{"title",title},{"route",route},{"source",url.toString(QUrl::FullyEncoded)},{"curated",false}});
++  }
++ }
++#endif
++ return result;
++}
++QVariantMap Backend::runNativeStk(){
++ if(!nativeStk().value("ok").toBool()||
++    (qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")&&qEnvironmentVariableIsEmpty("DISPLAY")))return fail("media");
++ if(m_nativeLaunch.isValid()&&m_nativeLaunch.elapsed()<5000)return fail("busy");
++ QProcess p;p.setProgram(stkWrapper);p.setArguments({QStringLiteral("menu")});
++ auto env=QProcessEnvironment::systemEnvironment();env.insert("PATH","/usr/bin:/bin");
++ for(const auto &key:{"LD_PRELOAD","LD_LIBRARY_PATH","LD_AUDIT","LD_DEBUG","BASH_ENV","ENV","IFS"})env.remove(QString::fromLatin1(key));
++ p.setProcessEnvironment(env);
++ if(!p.startDetached())return fail("start");
++ m_nativeLaunch.start();
++ return {{"ok",true}};
++}
+ QVariantMap Backend::readState(){
+  if(m_demo){m_loaded=true;return {{"ok",true},{"text",QString::fromUtf8(m_last)}};}
+  QByteArray d;if(!loadFile(m_dir+"/library.json",d)||(!d.isEmpty()&&!valid(d)))return fail("read");
+diff --git a/ui/Library.js b/ui/Library.js
+--- a/ui/Library.js
++++ b/ui/Library.js
+@@ -22,6 +22,17 @@
+ function safeTitle(v){return typeof v==="string"&&v.trim()===v&&v.length>0&&v.length<=96&&!/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(v)}
+ function rowOk(x){return x&&typeof x.id==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(x.id)&&safeTitle(x.title)&&routes.includes(x.route)&&typeof x.source==="string"&&x.source.length<=8192&&typeof x.example==="boolean"&&((x.example&&x.source==="")||(!x.example&&x.source.indexOf("file:///")===0))}
+ function rowsOk(list,demo){if(!Array.isArray(list)||list.length>128)return false;var ids=[],sources=[];return list.every(function(x){if(!rowOk(x)||(!demo&&x.example)||ids.includes(x.id)||(x.source&&sources.includes(x.source)))return false;ids.push(x.id);if(x.source)sources.push(x.source);return true})}
++function withNativeStk(list,info,demo){
++ if(demo||!info||info.ok!==true||!rowOk(info.row))return list;
++ var r=info.row;
++ if(r.example||r.route!=="arm64"||r.source!=="file:///run/rosemary-lab/stk/usr/bin/supertuxkart"||r.id!=="e7b6831e-4e47-412d-aaf6-da12b00a0001"||r.title!=="SuperTuxKart")return list;
++ if(list.some(function(x){return x.source===r.source||x.id===r.id})||list.length>=128)return list;
++ return [r].concat(list)
++}
++function installedFilter(list,category){
++ var rank={arm64:0,i386:1,amd64:2,winarm64:0,win32:1,win64:2,android:0};
++ return list.filter(function(r){return family(r.route)===category}).sort(function(a,b){return rank[a.route]-rank[b.route]||a.title.localeCompare(b.title)})
++}
+ function examples(){return [["SuperTuxKart","arm64"],["Órbita","android"],["Linha do Norte","amd64"],["Contra o Tempo","win64"],["Circuito 32","i386"]].map(function(a,i){return {id:"a8410000-00aa-4000-b000-00000000000"+(i+1),title:a[0],route:a[1],source:"",example:true}})}
+ function search(rows,category,q){q=String(q||"").trim().toLocaleLowerCase();return rows.filter(function(g){return (category==="all"||family(g.route)===category)&&(!q||[g.title,platform(g.route),g.route,tag(g.route)].join(" ").toLocaleLowerCase().includes(q))})}
+ function supportedInput(route){return ["arm64","i386","amd64","win32","win64"].includes(route)}
+diff --git a/ui/Main.qml b/ui/Main.qml
+--- a/ui/Main.qml
++++ b/ui/Main.qml
+@@ -16,6 +16,16 @@
+  readonly property bool isDemo:gameBridge.demo
+  property bool writable:false
+  property var rows:[]
++ property var nativeStk:({ok:false})
++ property var installedCandidates:[]
++ property string importFamily:"linux"
++ readonly property bool nativeStkSelected:!!currentGame&&currentGame.route==="arm64"&&currentGame.source==="file:///run/rosemary-lab/stk/usr/bin/supertuxkart"
++ function playNativeStk(){
++  if(!nativeStkSelected)return false;
++  var r=gameBridge.runNativeStk();
++  if(!r.ok){msg("Não foi possível iniciar o jogo. Confira a mídia do laboratório.","Could not start the game. Check the lab media.");return false}
++  msg("Abertura do jogo solicitada.","Game launch requested.");return true
++ }
+  property var prefs:({})
+  property var globalPrefs:Lib.globalDefaults()
+  property string settingsRoute:"arm64"
+@@ -61,15 +71,25 @@
+  function showGame(id){if(!rows.some(function(x){return x.id===id}))return;currentId=id;section="details"}
+  function openSettings(){currentId="";section="settings"}
+  function openCatalog(){currentId="";section="catalog"}
+- function openImport(){observed=null;chosenFile="";importTitle="";section="import"}
++ function openImport(){
++  observed=null;chosenFile="";importTitle="";importFamily="linux";installedCandidates=gameBridge.installedGames();section="import"
++ }
++ function chooseInstalled(candidate){
++  if(!candidate||typeof candidate.source!=="string")return false;
++  var existing=rows.find(function(r){return r.source===candidate.source});
++  if(existing){showGame(existing.id);return true}
++  inspectChosen(candidate.source);
++  if(!observed||!observed.ok||observed.route!==candidate.route)return false;
++  importTitle=candidate.title;return true
++ }
+  function inspectChosen(url){chosenFile=url;observed=gameBridge.inspect(url);importTitle=observed.ok?String(observed.fileName).replace(/\.(exe|apk|bin)$/i,"").slice(0,96):""}
+  function confirmImport(){if(!observed||!observed.ok||!Lib.safeTitle(importTitle.trim())||!writable)return false;
+   var m=gameBridge.record(chosenFile);if(!m.ok||m.route!==observed.route||m.format!==observed.format){observed={ok:false,code:"changed"};return false}
+   if(rows.some(function(x){return x.source===m.source})){msg("Este arquivo já está na biblioteca.","This file is already in the library.");return false}
+   var r={id:m.id,title:importTitle.trim(),route:m.route,source:m.source,example:false};if(!persist(rows.concat([r]),prefs,controlLibrary,assignments))return false;showGame(r.id);observed=null;chosenFile="";return true}
+- function restore(){var d=gameBridge.readState();if(!d.ok){msg("Arquivo local ilegível; gravação bloqueada.","Unreadable local file; writes blocked.");return}if(!d.text){rows=isDemo?Lib.examples():[];writable=true;return}
++ function restore(){var d=gameBridge.readState();if(!d.ok){msg("Arquivo local ilegível; gravação bloqueada.","Unreadable local file; writes blocked.");return}if(!d.text){nativeStk=gameBridge.nativeStk();rows=isDemo?Lib.examples():Lib.withNativeStk([],nativeStk,false);writable=true;return}
+   var old=Lib.restore(d.text,isDemo);if(!old){msg("Dados incompatíveis; a biblioteca foi preservada.","Incompatible data; your library was preserved.");return}
+-  rows=old.rows;prefs=old.prefs;controlLibrary=old.library;assignments=old.assignments;globalPrefs=old.globalPrefs;writable=true}
++  nativeStk=gameBridge.nativeStk();rows=Lib.withNativeStk(old.rows,nativeStk,isDemo);prefs=old.prefs;controlLibrary=old.library;assignments=old.assignments;globalPrefs=old.globalPrefs;writable=true}
+  Component.onCompleted:restore()
+  Shortcut{sequence:"Escape";enabled:app.section!=="library"&&!picker.visible;onActivated:app.goBack()}
+  FileDialog{id:picker;objectName:"nativeFilePicker";title:app.t("Escolher jogo","Choose a game");fileMode:FileDialog.OpenFile;onAccepted:app.inspectChosen(selectedFile)}
+diff --git a/ui/Collection.qml b/ui/Collection.qml
+--- a/ui/Collection.qml
++++ b/ui/Collection.qml
+@@ -18,7 +18,7 @@
+   }
+   RowLayout{Layout.fillWidth:true;spacing:8
+    Text{Layout.fillWidth:true;text:page.t("Biblioteca","Library");font.pixelSize:page.compact?34:42;font.weight:Font.DemiBold;color:"#eef4ed";elide:Text.ElideRight}
+-   Action{objectName:"addButton";text:page.t("+  Adicionar","+  Add game");filled:true;enabled:page.host.writable;onClicked:page.host.openImport()}
++   Action{objectName:"addButton";text:page.t("+ Importar jogo","+ Import game");filled:true;enabled:page.host.writable;onClicked:page.host.openImport()}
+   }
+   RowLayout{Layout.fillWidth:true;spacing:8
+    Action{objectName:"globalSettingsButton";Layout.fillWidth:true;text:page.t("Configurações","Settings");onClicked:page.host.openSettings()}
+diff --git a/ui/Details.qml b/ui/Details.qml
+--- a/ui/Details.qml
++++ b/ui/Details.qml
+@@ -22,6 +22,8 @@
+     Text{Layout.fillWidth:true;text:page.g?page.g.title:"";textFormat:Text.PlainText;font.pixelSize:page.width<560?29:38;font.weight:Font.DemiBold;color:"#f1f4ed";wrapMode:Text.Wrap}
+     Text{Layout.fillWidth:true;text:Lib.platform(page.host.route)+"   /   "+Lib.tag(page.host.route)+(Lib.family(page.host.route)==="windows"?page.t("   ·   Experimental","   ·   Experimental"):"");color:Lib.tone(page.host.route);font.pixelSize:15}
+     Text{Layout.fillWidth:true;wrapMode:Text.Wrap;font.pixelSize:13;color:"#b6c7b9";text:page.g&&page.g.example?page.t("Título de exemplo. Nenhum jogo instalado ou em execução.","Example title. No game is installed or running."):page.t("Formato reconhecido. Isso não comprova instalação, autenticidade ou execução.","Format recognized. This does not prove installation, authenticity or launch.")}
++    Action{objectName:"playNativeStk";Layout.fillWidth:true;visible:page.host.nativeStkSelected;enabled:page.host.nativeStk.ok===true;filled:true;text:page.t("Jogar","Play");onClicked:page.host.playNativeStk()}
++    Text{visible:page.host.nativeStkSelected;Layout.fillWidth:true;wrapMode:Text.Wrap;font.pixelSize:12;color:"#b6c7b9";text:page.host.nativeStk.ok?page.t("Linux ARM64 • mídia de laboratório somente leitura. Usa o iniciador verificado.","Linux ARM64 • read-only lab media. Uses the verified launcher."):page.t("Mídia nativa indisponível nesta sessão.","Native media unavailable in this session.")}
+     Rectangle{Layout.fillWidth:true;Layout.preferredHeight:1;color:"#34433a"}
+     Text{text:page.t("Preferências deste jogo","Game preferences");font.pixelSize:20;font.weight:Font.DemiBold;color:"#eef2e9"}
+     Action{objectName:"openRuntimes";Layout.fillWidth:true;text:page.t("Ambiente e versões","Runtime and versions");onClicked:page.host.section="runtime"}
+diff --git a/ui/ImportPage.qml b/ui/ImportPage.qml
+--- a/ui/ImportPage.qml
++++ b/ui/ImportPage.qml
+@@ -7,13 +7,28 @@
+  id:p;required property var host;signal choose()
+  function t(pt,en){return host.t(pt,en)}
+  ColumnLayout{anchors.fill:parent;spacing:12
+-  Action{text:p.t("‹  Biblioteca","‹  Library");flatTone:true;onClicked:p.host.goBack()}
++  RowLayout{Layout.fillWidth:true
++   Action{text:p.t("< Biblioteca","< Library");flatTone:true;onClicked:p.host.goBack()}
++   Item{Layout.fillWidth:true}
++   Action{objectName:"chooseFile";text:p.t("Importar manualmente","Import manually");onClicked:p.choose()}
++  }
+   C.ScrollView{id:sc;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;contentWidth:availableWidth
+    ColumnLayout{width:sc.availableWidth;spacing:14
+     Text{text:p.t("IMPORTAÇÃO LOCAL","LOCAL IMPORT");font.pixelSize:11;font.letterSpacing:1.3;color:"#b3dfbb"}
+     Text{Layout.fillWidth:true;text:p.t("Adicionar jogo","Add a game");font.pixelSize:32;font.weight:Font.DemiBold;color:"#f0f4ec";wrapMode:Text.Wrap}
+     Text{Layout.fillWidth:true;wrapMode:Text.Wrap;color:"#bdcac0";font.pixelSize:15;text:p.t("Escolha um executável Linux, Windows ou um APK. O formato é conferido pelo conteúdo, não pelo nome.","Choose a Linux or Windows executable, or an APK. The format is checked by content rather than filename.")}
+-    Action{objectName:"chooseFile";text:p.t("Escolher arquivo…","Choose file…");onClicked:p.choose()}
++    RowLayout{Layout.fillWidth:true;spacing:6
++     Repeater{model:[["linux","Linux"],["windows","Windows"],["android","APK"]];delegate:Action{
++      required property var modelData
++      objectName:"import_"+modelData[0];Layout.fillWidth:true;text:modelData[1];filled:p.host.importFamily===modelData[0]
++      onClicked:p.host.importFamily=modelData[0]}}
++    }
++    Text{objectName:"emptyInstalledGames";visible:Lib.installedFilter(p.host.installedCandidates,p.host.importFamily).length===0;Layout.fillWidth:true;wrapMode:Text.Wrap;color:"#bdcac0";text:p.t("Nenhum jogo instalado detectado nesta categoria. Use a importação manual se tiver um arquivo.","No installed game detected in this category. Import manually if you have a file.")}
++    Repeater{model:Lib.installedFilter(p.host.installedCandidates,p.host.importFamily);delegate:Action{
++     required property var modelData
++     Layout.fillWidth:true;text:modelData.title+"  /  "+Lib.tag(modelData.route)
++     onClicked:p.host.chooseInstalled(modelData)}}
++
+     Text{visible:!!p.host.observed;Layout.fillWidth:true;wrapMode:Text.Wrap;font.pixelSize:15;color:p.host.observed&&p.host.observed.ok?"#b2e9bc":"#f0b7a5";text:!p.host.observed?"":p.host.observed.ok?(Lib.platform(p.host.observed.route)+"  /  "+Lib.tag(p.host.observed.route)+"  ·  "+p.host.observed.format):p.t("Arquivo não reconhecido ou alterado. Escolha outro.","Unrecognized or changed file. Choose another.")}
+     Text{visible:!!p.host.observed&&p.host.observed.ok;text:p.t("Nome na biblioteca","Library title");font.pixelSize:14;color:"#d5e2d7"}
+     C.TextField{objectName:"importTitle";visible:!!p.host.observed&&p.host.observed.ok;Layout.fillWidth:true;maximumLength:96;text:p.host.importTitle;onTextEdited:p.host.importTitle=text;selectByMouse:true}
+diff --git a/ui/TestCatalogPage.qml b/ui/TestCatalogPage.qml
+--- a/ui/TestCatalogPage.qml
++++ b/ui/TestCatalogPage.qml
+@@ -17,7 +17,7 @@
+      ColumnLayout{id:content;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:10;anchors.verticalCenter:parent.verticalCenter;spacing:4
+       Text{Layout.fillWidth:true;text:Lib.platform(modelData.route)+" / "+Lib.tag(modelData.route);color:"#edf3ea";wrapMode:Text.Wrap;font.pixelSize:15;font.bold:true}
+       Text{Layout.fillWidth:true;text:modelData.officialAsset+" · "+Math.round(modelData.bytes/1048576)+" MiB";color:"#b8c9bb";wrapMode:Text.Wrap;font.pixelSize:12;textFormat:Text.PlainText}
+-      Text{Layout.fillWidth:true;text:modelData.historicalNativeMedia?page.t("Mídia nativa anteriormente conferida; estado ativo não verificado.","Native media previously verified; live state not verified."):page.t("Referência oficial; instalação e execução pendentes.","Official reference; installation and execution pending.");color:"#b8c9bb";wrapMode:Text.Wrap;font.pixelSize:12}
++      Text{Layout.fillWidth:true;text:modelData.historicalNativeMedia?(page.host.nativeStk.ok?page.t("Mídia ARM64 disponível nesta sessão; abra pela Biblioteca.","ARM64 media available this session; open from Library."):page.t("Mídia ARM64 não detectada nesta sessão.","ARM64 media not detected this session.")):page.t("Referência oficial; não comprova instalação nem execução.","Official reference; does not prove installation or launch.");color:"#b8c9bb";wrapMode:Text.Wrap;font.pixelSize:12}
+       Action{objectName:"catalog_"+modelData.route;Layout.fillWidth:true;text:page.t("Configurar padrão desta arquitetura","Configure this architecture default");onClicked:{page.host.settingsRoute=modelData.route;page.host.section="settings"}}
+      }
+     }}
+diff --git a/tests/native.cpp b/tests/native.cpp
+--- a/tests/native.cpp
++++ b/tests/native.cpp
+@@ -34,6 +34,12 @@
+     if(i==0){QCOMPARE(eval(w,"rows.length").toInt(),0);eval(w,"openImport()");w->setProperty("chosenFile",fx("x64.exe"));eval(w,"inspectChosen(chosenFile)");QVERIFY(eval(w,"confirmImport()").toBool());uuid=eval(w,"currentId").toString();QVERIFY(!uuid.isEmpty());QVERIFY(eval(w,"setRuntime(runtimeView.options[1].id)").toBool());}
+     else {QCOMPARE(eval(w,"rows.length").toInt(),1);QCOMPARE(eval(w,"rows[0].id").toString(),uuid);eval(w,"showGame(rows[0].id)");QCOMPARE(eval(w,"route").toString(),QString("amd64"));QVERIFY(eval(w,"pref.runtime.indexOf('fex-')===0").toBool());QVERIFY(eval(w,"!runtimeView.canLaunch").toBool());}}
+  }
++ void curatedUiIsFailClosed(){
++   Backend bridge(true);
++   QVERIFY(!bridge.nativeStk().value("ok").toBool());
++   QVERIFY(bridge.installedGames().isEmpty());
++   QVERIFY(!bridge.runNativeStk().value("ok").toBool());
++ }
+  void globalUi(){
+    QTemporaryDir d;QVERIFY(d.isValid());
+    qputenv("XDG_CONFIG_HOME",d.path().toUtf8());qputenv("XDG_DATA_HOME",d.path().toUtf8());
+@@ -54,6 +60,13 @@
+     QTRY_VERIFY(item(root,"globalSettingsButton") && item(root,"testCatalogButton"));
+     QCOMPARE(ev("rows.length").toInt(),0);
+     if(cycle==0){
++     ev("openImport()");
++     QTRY_VERIFY(item(root,"import_linux")&&item(root,"import_windows")&&item(root,"import_android")&&item(root,"chooseFile"));
++     QVERIFY(ev("importFamily==='linux'").toBool());
++     QVERIFY(click("import_windows"));
++     QTRY_VERIFY(item(root,"emptyInstalledGames")->isVisible());
++     ev("goBack()");
++     QTRY_VERIFY(item(root,"testCatalogButton"));
+      QVERIFY(click("testCatalogButton"));
+      QTRY_VERIFY(item(root,"testCatalogPage"));
+      QCOMPARE(ev("section").toString(),"catalog");

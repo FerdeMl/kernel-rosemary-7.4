@@ -1,0 +1,113 @@
+--- a/components/mobileshell/components/darkmodecontrol.cpp
++++ b/components/mobileshell/components/darkmodecontrol.cpp
+@@ -8,11 +8,17 @@
+ #include "darkmodecontrol.h"
+ 
+ #include <QProcess>
++#include <QStandardPaths>
+ 
+ using namespace Qt::StringLiterals;
+ 
+ #define GROUP_NAME u"General"_s
+ #define GROUP_ENTRY u"ColorScheme"_s
++
++static bool knownDarkScheme(const QString &scheme)
++{
++    return scheme == u"BreezeDark"_s || scheme == u"RosemaryMaterialDark"_s;
++}
+ 
+ DarkModeControl::DarkModeControl(QObject *parent)
+     : QObject(parent)
+@@ -21,7 +27,7 @@
+     m_globalConfigWatcher = KConfigWatcher::create(m_colorsSettings->sharedConfig());
+ 
+     // set property initially
+-    m_darkMode = m_colorsSettings->colorScheme() == "BreezeDark";
++    m_darkMode = knownDarkScheme(m_colorsSettings->colorScheme());
+     m_requested = m_darkMode;
+ 
+     m_applyProcess = new QProcess(this);
+@@ -48,7 +54,7 @@
+ 
+ void DarkModeControl::observeScheme(const QString &scheme)
+ {
+-    const bool actual = scheme == u"BreezeDark"_s;
++    const bool actual = knownDarkScheme(scheme);
+     if (m_darkMode != actual) {
+         m_darkMode = actual;
+         Q_EMIT darkModeChanged();
+@@ -81,10 +87,12 @@
+ 
+ void DarkModeControl::startApply()
+ {
+-    m_inFlight = m_requested;
+-    // Keep KDE's normal notifications, without blocking the QML GUI thread.
+-    m_applyProcess->start(u"/usr/bin/plasma-apply-colorscheme"_s,
+-                          {m_inFlight ? u"BreezeDark"_s : u"BreezeLight"_s});
++    // Prefer the staged theme when installed; stock KDE is the explicit fallback.
++    const bool hasRosemary = !QStandardPaths::locate(QStandardPaths::GenericDataLocation,
++                                                     u"color-schemes/RosemaryMaterialDark.colors"_s).isEmpty();
++    m_inFlightScheme = m_requested ? (hasRosemary ? u"RosemaryMaterialDark"_s : u"BreezeDark"_s) : u"BreezeLight"_s;
++    // Keep KDE's normal notifications without blocking the QML GUI thread.
++    m_applyProcess->start(u"/usr/bin/plasma-apply-colorscheme"_s, {m_inFlightScheme});
+ }
+ 
+ void DarkModeControl::finishApply(bool success)
+@@ -96,7 +104,7 @@
+     auto config = m_colorsSettings->sharedConfig();
+     config->reparseConfiguration();
+     const QString actual = KConfigGroup(config, GROUP_NAME).readEntry(GROUP_ENTRY);
+-    const bool applied = success && actual == (m_inFlight ? u"BreezeDark"_s : u"BreezeLight"_s);
++    const bool applied = success && actual == m_inFlightScheme;
+     observeScheme(actual);
+     if (applied && m_requested != m_darkMode) {
+         // At most one follow-up process, only for the newest requested state.
+--- a/components/mobileshell/components/darkmodecontrol.h
++++ b/components/mobileshell/components/darkmodecontrol.h
+@@ -44,7 +44,7 @@
+     bool m_requested = false;
+     bool m_applying = false;
+     bool m_failed = false;
+-    bool m_inFlight = false;
++    QString m_inFlightScheme;
+     QProcess *m_applyProcess = nullptr;
+     void observeScheme(const QString &scheme);
+     void startApply();
+--- a/po/pt_BR/plasma_org.kde.plasma.mobileinitialstart.po
++++ b/po/pt_BR/plasma_org.kde.plasma.mobileinitialstart.po
+@@ -321,3 +321,9 @@
+ #, kde-format
+ msgid "Finish"
+ msgstr "Concluir"
++
++msgid "Applying theme."
++msgstr "Aplicando tema."
++
++msgid "Could not apply theme"
++msgstr "Não foi possível aplicar o tema"
+--- a/po/pt_BR/plasma_org.kde.plasma.private.mobileshell.po
++++ b/po/pt_BR/plasma_org.kde.plasma.private.mobileshell.po
+@@ -454,3 +454,9 @@
+ 
+ msgid "Network connection"
+ msgstr "Conexão de rede"
++
++msgid "Still opening."
++msgstr "Ainda abrindo."
++
++msgid "Audio output unavailable"
++msgstr "Saída de áudio indisponível"
+--- a/po/pt_BR/plasma_org.kde.plasma.quicksetting.darkmode.po
++++ b/po/pt_BR/plasma_org.kde.plasma.quicksetting.darkmode.po
+@@ -34,3 +34,11 @@
+ msgctxt "@info:status"
+ msgid "Off"
+ msgstr "Desligado"
++
++msgctxt "@info:status"
++msgid "Applying."
++msgstr "Aplicando."
++
++msgctxt "@info:status"
++msgid "Could not apply"
++msgstr "Não foi possível aplicar"

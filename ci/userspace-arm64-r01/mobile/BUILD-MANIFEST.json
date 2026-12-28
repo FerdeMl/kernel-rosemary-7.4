@@ -1,6 +1,6 @@
 {
   "package": "plasma-mobile",
-  "version": "6.8.4-1.2",
+  "version": "6.8.4-1.3",
   "arch": "aarch64",
   "baseRecipeSha256": "9c8891d4efb5601b58d1d8ff7d4458d8244e9f8f83b5441e3f5e9dbce6c76080",
   "sourceTarSha256": "80f0b0f0d5d38c26a4898f9df3d2def9b439b7ff98d639ea21dcadd323e41067",
@@ -36,9 +36,37 @@
     {
       "name": "0007-task-default-parameters-compat.patch",
       "sha256": "ef65b58c0f450a2b9f372a8b04a0afc10ba9af7c87cf0d5f435f4e7d46cc8872"
+    },
+    {
+      "name": "0008-quicksettings-layout-import.patch",
+      "sha256": "6952e16aa07f6a768fdfc2b7a1401703ed41edd604e5c5c9d86563b42ccf74ac"
+    },
+    {
+      "name": "0009-darkmode-async-coalesced.patch",
+      "sha256": "090b753261769269961ebb31b4e52c5f0d76e654dfca56aa32353071a271e9d6"
+    },
+    {
+      "name": "0010-null-safe-shell-controls.patch",
+      "sha256": "96b1958846217179d82aa173e6cc575a36f566e6f92b0a5a4ea72d3183300468"
+    },
+    {
+      "name": "0011-launch-feedback-bounded-window-match.patch",
+      "sha256": "b1d28e52a055b4014086bbced11fdf0e0485cceaff5963a4eec1711f1fc3d097"
+    },
+    {
+      "name": "0012-desktop-mode-shared-backend.patch",
+      "sha256": "e1ce4ce9ed46d43d540ad8ed7caafc4793fe2e4dd5e6a1c50f270b3361591fd7"
+    },
+    {
+      "name": "0013-settings-back-shell-route.patch",
+      "sha256": "8b80a092cd7a1773cf22592dd8000670bdf58cd406e9d7c0da739710cec00159"
+    },
+    {
+      "name": "0014-material-dark-theme-i18n.patch",
+      "sha256": "50e0bcea6cc5732f3f716f3c80cd2660ee1483aa3436e042d4d775ae02dad394"
     }
   ],
-  "recipeSha256": "963ad27ab56aa5c41b9d8319e8b96685bf2a8f9d7ce8c0cf0d79f4c8ab93e40c",
+  "recipeSha256": "5b302c22218d49eb3bd84600a0cc0be9809456108667d92fa0334b10b149493a",
   "buildTargetsImpacted": [
     "mobileshellplugin",
     "shellsettingsplugin",
@@ -47,9 +75,15 @@
     "kcm_mobileshell",
     "kcm_navigation",
     "KPackage:mobiletaskswitcher",
-    "locale catalogs"
+    "locale catalogs",
+    "windowplugin",
+    "quicksettingsplugin",
+    "KPackage:convergentwindows",
+    "KPackage:docked",
+    "initialstart"
   ],
   "buildExecuted": false,
   "packageInstalled": false,
-  "fullSnapshotSignatureAndResolution": "HOLD"
+  "fullSnapshotSignatureAndResolution": "HOLD",
+  "patchSetManifestSha256": "4bfb313cefabce055c7bc56784f48311d2280825faab69a30d5fe68770ed3143"
 }
