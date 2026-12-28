@@ -27,7 +27,7 @@ jobs:
         working-directory: ci/generic-arm64-lab
         env:
           LAB_CONFIRMATION: ${{ inputs.confirmation }}
-          REVIEWED_MANIFEST: b490299ed030687e6aeb6b9e41322d76998afb23064093076d1b43882b177143
+          REVIEWED_MANIFEST: 31206e5c586dfd60e49e1ec9d6ccf156bf192cd49ac9426efdd49be22fe62713
         run: |
           set -eu
           python3 -B generic_lab.py --execute "$LAB_CONFIRMATION" --reviewed-manifest-sha "$REVIEWED_MANIFEST"
