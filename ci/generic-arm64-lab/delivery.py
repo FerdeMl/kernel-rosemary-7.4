@@ -42,7 +42,8 @@ def materialize_keyring(root, expected):
     return path
 
 
-def verify_bundle(path, release, source, recipe, inventory):
+def verify_bundle(path, release, source, recipe, inventory, *,
+                  vm_profile=None, required_modules=None):
     root = f"root/lib/modules/{release}/"
     files, auxiliary, seen = {}, {}, set()
     with tarfile.open(path, mode="r|gz") as archive:
@@ -89,7 +90,13 @@ def verify_bundle(path, release, source, recipe, inventory):
     if files != expected:
         raise ValueError("artifact member hash mismatch")
     receipt = json.loads(auxiliary["RECEIPT.json"])
-    modules = sum(name.startswith(root + "kernel/") and name.endswith(".ko") for name in files)
+    module_names = {name.removeprefix(root) for name in files
+                    if name.startswith(root + "kernel/") and name.endswith(".ko")}
+    modules = len(module_names)
+    if required_modules is not None and module_names != required_modules:
+        raise ValueError("archive VM module set differs from reviewed profile")
+    if vm_profile is not None and receipt.get("vm_profile") != vm_profile:
+        raise ValueError("archive VM profile differs from reviewed profile")
     if (receipt.get("status") != "GENERIC_ARM64_LAB_PACKAGED_NO_BOOT"
             or receipt.get("kernelrelease") != release or receipt.get("source") != source
             or receipt.get("recipe_manifest_sha256") != recipe
