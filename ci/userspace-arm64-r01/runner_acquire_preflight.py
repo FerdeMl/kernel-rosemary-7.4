@@ -5,7 +5,7 @@ update a version, disable signature checks, accept redirect to another host, or
 run on the local user PC. Requires explicit owner-reviewed CI dispatch.
 """
 from __future__ import annotations
-import argparse,base64,hashlib,io,json,os,pathlib,platform,re,shutil,subprocess,tarfile,urllib.request
+import argparse,base64,hashlib,io,json,os,pathlib,platform,re,shutil,subprocess,tarfile,urllib.request,urllib.error
 P=pathlib.Path
 FPR='68B3537F39A313B3E574D06777193F152BDBE6A6'
 BASE='https://ca.us.mirror.archlinuxarm.org/aarch64/'
@@ -95,6 +95,28 @@ def download(url,target,size,expected_sha=None):
  req(seen==size and (expected_sha is None or h.hexdigest()==expected_sha),'archive digest mismatch')
  return h.hexdigest()
 
+# Only the exact official MIT archive that aged out during R05. No general
+# trust of repo files, no alternative versions, no cache discovery or host paths.
+CACHE_FILENAME='libngtcp2-1.27.0-1-aarch64.pkg.tar.xz'
+CACHE_SHA='95be3a83fb3bb2577b030f3cbfc634a94646f5d00ebd4f59e7422060b11343a7'
+CACHE_SIG_SHA='a55c9c8145ad501c927a23f7999f3da26893003578134095521e074d58e6aca9'
+CACHE_SIZE=190328
+
+def exact_cache(row,recipe):
+ if row['name']!='libngtcp2':return None
+ req(row['filename']==CACHE_FILENAME and row['version']=='1.27.0-1' and row['arch']=='aarch64' and row['sha256']==CACHE_SHA and row['compressed_bytes']==CACHE_SIZE,'cache row exact identity')
+ directory=recipe/'public-archive-cache';req(directory.is_dir() and not directory.is_symlink(),'cache directory')
+ f=directory/CACHE_FILENAME;sig=directory/(CACHE_FILENAME+'.sig')
+ req(regular(f) and regular(sig) and f.stat().st_size==CACHE_SIZE and sig.stat().st_size==566,'cache file shape')
+ req(fsha(f)==CACHE_SHA and fsha(sig)==CACHE_SIG_SHA and sig.read_bytes()==base64.b64decode(row['pgp_signature_base64'],validate=True),'cache pin/signature mismatch')
+ return f
+
+def copy_cache(row,recipe,target):
+ source=exact_cache(row,recipe);req(source is not None and not target.exists() and not target.is_symlink(),'cache unavailable or target collision')
+ data=source.read_bytes();req(len(data)==CACHE_SIZE and sha(data)==CACHE_SHA,'cache bytes changed')
+ with target.open('xb') as o:o.write(data)
+ return CACHE_SHA
+
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('--lock',type=P,required=True);ap.add_argument('--lock-sha',required=True);ap.add_argument('--keyring',type=P,required=True);ap.add_argument('--bootstrap-sig',type=P,required=True);ap.add_argument('--stage',type=P,required=True);ap.add_argument('--allow-runner-acquisition',action='store_true');ap.add_argument('--allow-current-buildonly-snapshot',action='store_true');a=ap.parse_args()
  req(platform.system()=='Linux' and platform.machine()=='aarch64' and os.environ.get('GITHUB_ACTIONS')=='true','native GH ARM64 runner only')
@@ -103,8 +125,12 @@ def main():
  rows=lockdata(a.lock,a.lock_sha,a.allow_current_buildonly_snapshot)
  temp=P(os.environ['RUNNER_TEMP']).resolve();stage=a.stage.resolve();req(stage.parent==temp and not stage.exists() and stage.name=='rosemary-userspace-r01','isolated staging')
  req(shutil.disk_usage(temp).free>=9*1024**3,'runner disk <9GiB free')
+ recipe=P(__file__).resolve().parent
  missing=available(rows)
- if missing:raise SystemExit('HOLD exact archives unavailable: '+','.join(missing))
+ byname={r['name']:r for r in rows}
+ unresolved=[name for name in missing if exact_cache(byname[name],recipe) is None]
+ if unresolved:raise SystemExit('HOLD exact archives unavailable: '+','.join(unresolved))
+ if missing:print('EXACT_PUBLIC_ARCHIVE_CACHE_CANDIDATE: '+','.join(missing))
  stage.mkdir(mode=0o700);home=stage/'gnupg';home.mkdir(mode=0o700); pkg=stage/'packages';pkg.mkdir(mode=0o700)
  # Convert admitted public keyring and export only exact documented build key in disposable GPG home.
  subprocess.run(['gpg','--homedir',str(home),'--batch','--import',str(a.keyring.resolve())],check=True,capture_output=True,timeout=60)
@@ -116,8 +142,16 @@ def main():
  got=[]
  for r in rows:
   f=pkg/r['filename'];s=pkg/(r['filename']+'.sig');s.write_bytes(base64.b64decode(r['pgp_signature_base64'],validate=True))
-  digest=download(r['url'],f,r['compressed_bytes'],r['sha256']);verify_sig(keyring,s,f,home)
-  got.append({'filename':f.name,'sha256':digest,'bytes':r['compressed_bytes'],'signer':FPR})
+  provider='official_mirror'
+  if r['name'] in missing:
+   digest=copy_cache(r,recipe,f);provider='exact_official_public_cache'
+  else:
+   try:digest=download(r['url'],f,r['compressed_bytes'],r['sha256'])
+   except urllib.error.HTTPError as e:
+    if e.code not in (404,410) or r['name']!='libngtcp2':raise
+    digest=copy_cache(r,recipe,f);provider='exact_official_public_cache'
+  verify_sig(keyring,s,f,home)
+  got.append({'filename':f.name,'sha256':digest,'bytes':r['compressed_bytes'],'signer':FPR,'provider':provider})
  receipt={'status':'PUBLIC_BOOTSTRAP_AND_714_PACKAGES_AUTHENTICATED_NO_INSTALL_NO_BUILD','lock_sha256':a.lock_sha,'build_only_snapshot_changed':a.allow_current_buildonly_snapshot,'physical_or_rom_update':False,'bootstrap_sha256':bh,'packages':got,'disk_free_after':shutil.disk_usage(stage).free}
  (stage/'ACQUISITION-RECEIPT.json').write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8');print(receipt['status'])
 if __name__=='__main__':main()
