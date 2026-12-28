@@ -1,0 +1,24 @@
+name: Rosemary toolchain preflight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preflight:
+    if: github.repository == 'FerdeMl/kernel-rosemary-7.4' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout reviewed diagnostic inputs
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify public key and execute isolated preflight
+        shell: bash
+        working-directory: ci/toolchain-preflight
+        run: |
+          set -euo pipefail
+          base64 -d debian-archive-keyring.pgp.b64 > debian-archive-keyring.pgp
+          echo '506b815cbb32d9b6066b4a2aa524071e071761e7e7f68c3ac74f3061ba852017  debian-archive-keyring.pgp' | sha256sum -c -
+          python3 -B preflight.py --execute --reviewed-manifest-sha 256ca1b7995cdf66dba471c426d101da648863617b512ded6b87ddd52e2c1e75
