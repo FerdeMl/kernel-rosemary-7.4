@@ -7,9 +7,18 @@ printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
 chmod 0755 /usr/sbin/policy-rc.d
 set -- /packages/*.deb
 [ "$#" -eq 234 ]
+# Keep APT package acquisition local. The file worker resolves each already
+# verified absolute .deb path; --no-download skips that worker.
+mkdir /preflight-stage/empty-sources.d /preflight-stage/local-methods
+: > /preflight-stage/empty.list
+ln -s /usr/lib/apt/methods/file /preflight-stage/local-methods/file
+ln -s /usr/lib/apt/methods/copy /preflight-stage/local-methods/copy
 apt_offline() {
-    apt-get --no-download --no-remove --no-upgrade --no-install-recommends \
-      -o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts=- "$@"
+    apt-get --no-remove --no-upgrade --no-install-recommends \
+      -o APT::Get::Download=true \
+      -o Dir::Etc::sourcelist=/preflight-stage/empty.list \
+      -o Dir::Etc::sourceparts=/preflight-stage/empty-sources.d \
+      -o Dir::Bin::Methods=/preflight-stage/local-methods "$@"
 }
 apt_offline --simulate install "$@" > /preflight-stage/apt-simulation.txt
 if grep -Eq '^Remv |^Inst [^ ]+ \[' /preflight-stage/apt-simulation.txt; then
