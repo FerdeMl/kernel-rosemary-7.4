@@ -1,0 +1,44 @@
+{
+  "schema": "rosemary-ephemeral-toolchain-preflight-v1",
+  "platform": "linux/amd64",
+  "base_image": "docker.io/library/debian@sha256:110eb7328fd5fe79e6ffe98b9049db1d444f645f6978f5b3575aefdf998d4dea",
+  "apt_keyring_sha256": "506b815cbb32d9b6066b4a2aa524071e071761e7e7f68c3ac74f3061ba852017",
+  "apt_keyring_binding": "historical verified public Debian trust anchor, from prior pinned signed-index admission archive",
+  "apt_ledger_sha256": "5f6162d89dbb3a295afce606c744b60e6ebf576a7850ee445a03c3eaab38a2e1",
+  "expected_inventory_sha256": "39ae97e4497cf050856fe314371a36045996bd3cd202b9cc3ff8e2ca01c049f6",
+  "gcc_host_sha256": "a23ecab8ff08f09ad8c80602c2c5df7f49e09c25905cb8975902e101bf72635f",
+  "gcc_target_sha256": "fb743ca27a77466c91da66047eec879a615993feaabd860aaf3750e7b222b131",
+  "compiler_strings": {
+    "target_gcc": "aarch64-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0",
+    "target_binutils_package": "2.44-3",
+    "rustc": "rustc 1.85.1 (4eb161250 2025-03-15) (built from a source tarball)",
+    "bindgen": "bindgen 0.71.1"
+  },
+  "snapshot": {
+    "trixie": {
+      "root": "https://snapshot.debian.org/archive/debian/20261225T000000Z/",
+      "inrelease_sha256": "bfacad4ca61899ce20d4a0d439f29339f66541561b67506364efb88e27dee870",
+      "authorized_signing_fingerprints": [
+        "4CB50190207B4758A3F73A796ED0E7B82643E131",
+        "B8E5F13176D2A7A75220028078DBA3BC47EF2265",
+        "41587F7DB8C774BCCF131416762F67A0B2C39DE4"
+      ],
+      "packages_xz_sha256": "be3d7d96a040eda0505c1808cccc67f183bbc05dff0842c50f88e6c396557412",
+      "packages_xz_bytes": 9679304,
+      "packages_sha256": "2efd6103f013081f8118f4c9f228739bc97bff2e4e1de496f80458c7e72a24ac",
+      "packages_bytes": 56634892
+    },
+    "trixie-security": {
+      "root": "https://snapshot.debian.org/archive/debian-security/20261225T000000Z/",
+      "inrelease_sha256": "a4d6fc4e86d98ef717534d1f735e4905d578f61f40b8e12e9c00a438c7364c9a",
+      "authorized_signing_fingerprints": [
+        "B0CAB9266E8C3929798B3EEEBDE6D2B9216EC7A8",
+        "89C87ACEA5DD6B8E6A7068808E9F831205B4BA95"
+      ],
+      "packages_xz_sha256": "70e8236a4d58056925f50e190fe284f740c866194dc402a5af599116b80bdbdf",
+      "packages_xz_bytes": 322192,
+      "packages_sha256": "d168f7dcf89faa9f4fda48f9ae34d40229b14521ba409444e7d7a83e3c41d8a9",
+      "packages_bytes": 2265152
+    }
+  }
+}
