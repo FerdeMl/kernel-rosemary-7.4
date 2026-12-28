@@ -38,14 +38,26 @@ def configuration(text):
 
 
 def config_gate(request, actual):
+    deviations = []
     for key, value in request.items():
-        require(actual.get(key, "n") == value, f"effective Kconfig drift: {key}")
-    for key in ("ARM64", "MMU", "OF", "DMA_SHARED_BUFFER", "MEMFD_CREATE", "SECCOMP_FILTER",
-                "SECURITYFS", "SECURITY_NETWORK", "RUST_IS_AVAILABLE", "COMPAT_BINFMT_ELF",
-                "ARM_ARCH_TIMER"):
-        require(actual.get(key) == "y", f"required selected Kconfig capability: {key}")
+        found = actual.get(key, "n")
+        if found != value:
+            deviations.append(f"CONFIG_{key}: expected {value}, got {found}")
+    selected = {
+        "ARM64": "y", "MMU": "y", "OF": "y", "DMA_SHARED_BUFFER": "y", "MEMFD_CREATE": "y",
+        "SECCOMP_FILTER": "y", "SECURITYFS": "y", "SECURITY_NETWORK": "y", "RUST_IS_AVAILABLE": "y",
+        "COMPAT_BINFMT_ELF": "y", "ARM_ARCH_TIMER": "y", "ARM_AMBA": "y", "VIRTIO": "y",
+        "PCI_HOST_COMMON": "y", "ZRAM_DEF_COMP": '"zstd"', "MODULE_COMPRESS": "n",
+    }
+    for key, value in selected.items():
+        found = actual.get(key, "n")
+        if found != value:
+            deviations.append(f"CONFIG_{key}: expected {value}, got {found}")
     lsm = actual.get("LSM", "").strip('"').split(",")
-    require("apparmor" in lsm, "AppArmor is missing from the active LSM list")
+    if "apparmor" not in lsm:
+        deviations.append("CONFIG_LSM: AppArmor is missing from the active LSM list")
+    if deviations:
+        raise ValueError("effective Kconfig drift:\n  " + "\n  ".join(deviations))
 
 
 def approved_bundle(digest):
