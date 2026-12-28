@@ -123,5 +123,25 @@ chown -R 1700:1700 "$b/work" "$b/out" "$b/gnupg"
 runuser -u rosemary-build -- /bin/sh -ec 'test "$(id -u)" = 1700; test -c /dev/null; test -w /dev/null; test -r /proc/self/stat; printf "" >/dev/null; test -w /home/rosemary-build/gnupg'
 printf 'OCI_NONROOT_PROC_DEV_HOME_PASS\n'
 runuser -u rosemary-build -- /usr/bin/env -i HOME=/home/rosemary-build USER=rosemary-build LOGNAME=rosemary-build PATH=/usr/bin:/bin LANG=C.UTF-8 LC_ALL=C.UTF-8 GNUPGHOME=/home/rosemary-build/gnupg MAKEFLAGS=-j2 CMAKE_BUILD_PARALLEL_LEVEL=2 /bin/bash /home/rosemary-build/work/build_targets.sh
-[[ -f "$b/out/BUILD-RECEIPT.json" && -f "$b/out/SHA256SUMS" ]]
-cp -a "$b/out/." /out/
+# Copy only individual verified artifacts. Never preserve the builder's source
+# directory ownership or permissions on the host runner's bind destination.
+export_verified_build_outputs(){
+    local src=$1 dest=$2 before after name mode
+    local -a payload=(BUILD-RECEIPT.json SETTINGS-PACKAGE-RECEIPT.json plasma-login-greeter plasma-mobile-6.8.4-1.2-aarch64.pkg.tar.xz plasma-settings-26.12.0-1.2-aarch64.pkg.tar.xz rosemary-games-arm64.tar.gz)
+    [[ -d "$src" && ! -L "$src" && -d "$dest" && ! -L "$dest" ]] || return 1
+    before=$(stat -c '%u:%g:%a' "$dest") || return 1
+    ( printf '%s\n' "${payload[@]}" SHA256SUMS | LC_ALL=C sort ) | cmp -s - <(find "$src" -mindepth 1 -maxdepth 1 -printf '%f\n' | LC_ALL=C sort) || { echo 'HOLD: source artifact set differs'; return 1; }
+    for name in "${payload[@]}" SHA256SUMS; do
+        [[ -f "$src/$name" && ! -L "$src/$name" && ! -e "$dest/$name" && ! -L "$dest/$name" ]] || { echo "HOLD: source type or destination collision: $name"; return 1; }
+    done
+    (cd "$src" && sha256sum -- "${payload[@]}" | cmp -s - SHA256SUMS) || { echo 'HOLD: source artifact manifest bytes differ'; return 1; }
+    for name in "${payload[@]}" SHA256SUMS; do
+        mode=0644; [[ "$name" != plasma-login-greeter ]] || mode=0755
+        install -m "$mode" -- "$src/$name" "$dest/$name" || return 1
+    done
+    after=$(stat -c '%u:%g:%a' "$dest") || return 1
+    [[ "$before" = "$after" ]] || { echo 'HOLD: bind directory ownership/mode changed'; return 1; }
+    cmp -s "$src/SHA256SUMS" "$dest/SHA256SUMS" && (cd "$dest" && sha256sum --strict -c SHA256SUMS) || return 1
+    printf 'OUTPUT_EXACT_SEVEN_FILES_HASHED_BIND_METADATA_UNCHANGED\n'
+}
+export_verified_build_outputs "$b/out" /out
