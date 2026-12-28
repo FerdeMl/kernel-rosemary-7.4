@@ -21,4 +21,4 @@ jobs:
           set -euo pipefail
           base64 -d debian-archive-keyring.pgp.b64 > debian-archive-keyring.pgp
           echo '506b815cbb32d9b6066b4a2aa524071e071761e7e7f68c3ac74f3061ba852017  debian-archive-keyring.pgp' | sha256sum -c -
-          python3 -B preflight.py --execute --reviewed-manifest-sha 256ca1b7995cdf66dba471c426d101da648863617b512ded6b87ddd52e2c1e75
+          python3 -B preflight.py --execute --reviewed-manifest-sha 3c91e8442aa42d1c5069f1b591ce356fca3df98e2c2eb69b308033f00f805893
