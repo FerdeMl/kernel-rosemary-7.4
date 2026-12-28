@@ -1,7 +1,7 @@
 """Static post-build receipt; old ROM SONAME filename gate, runtime/ABI symbols still HOLD."""
 import hashlib,json,pathlib,re,struct,subprocess,sys,tempfile
 P=pathlib.Path
-out=P(sys.argv[1]);old=json.loads(P(sys.argv[2]).read_text());allowed=set(old['library_names'])
+out=P(sys.argv[1]);old=json.loads(P(sys.argv[2]).read_text());allowed=set(old['library_names']);abi_issues=[]
 assert old['sealed_sha256']=='9c8c801a88cbdfbd214cbc72c94afd0a196495a30d5ba1957f46c23e74444657'
 def req(ok,msg):
  if not ok:raise SystemExit('HOLD: '+msg)
@@ -12,9 +12,9 @@ def elf_report(data,label,tmp):
  if not data.startswith(b'\x7fELF'):return None
  req(len(data)>=64 and data[:6]==b'\x7fELF\x02\x01' and struct.unpack_from('<H',data,18)[0]==183,'wrong ELF ABI '+label)
  tmp.write_bytes(data);dyn=run('readelf','-d',str(tmp)).decode(); needed=sorted(set(re.findall(r'\(NEEDED\).*?\[(.*?)\]',dyn)));missing=sorted(set(needed)-allowed)
- req(not missing,'DT_NEEDED missing in unchanged ROM: '+label+' '+','.join(missing))
+ if missing:abi_issues.append('DT_NEEDED missing in unchanged ROM: '+label+' '+','.join(missing))
  rpath=re.findall(r'\((?:RUNPATH|RPATH)\).*?\[(.*?)\]',dyn)
- req(not rpath or all(x in ('$ORIGIN',) for x in rpath),'unexpected RPATH '+label+' '+str(rpath))
+ if rpath and not all(x in ('$ORIGIN',) for x in rpath):abi_issues.append('unexpected RPATH '+label+' '+str(rpath))
  version=run('readelf','--version-info',str(tmp)).decode();vneeded=re.findall(r'File:\s+(\S+).*?Cnt:\s+\d+',version)
  return {'path':label,'sha256':hashlib.sha256(data).hexdigest(),'needed':needed,'rpath':rpath,'version_need_file_names':vneeded,'version_info_sha256':hashlib.sha256(version.encode()).hexdigest()}
 def pkginfo(f,kind):
@@ -41,5 +41,8 @@ with tempfile.TemporaryDirectory(prefix='rosemary-elf-review-') as td:
  f=out/'plasma-login-greeter';req(f.is_file() and not f.is_symlink(),'greeter missing');r=elf_report(f.read_bytes(),'/usr/lib/plasma-login-greeter',tmp);req(r is not None,'greeter not ELF');targets.append(r)
  f=out/'rosemary-games-arm64.tar.gz';req(f.is_file(),'launcher missing');paths=run('bsdtar','-tf',str(f)).decode().splitlines();req(set(paths)=={'usr/bin/rosemary-games','usr/share/applications/org.rosemary.GameLibrary.desktop','usr/share/icons/hicolor/scalable/apps/org.rosemary.GameLibrary.svg'},'launcher install scope');r=elf_report(run('bsdtar','-xOf',str(f),'usr/bin/rosemary-games'),'/usr/bin/rosemary-games',tmp);req(r is not None,'launcher not ELF');targets.append(r)
  desktop=run('bsdtar','-xOf',str(f),'usr/share/applications/org.rosemary.GameLibrary.desktop').decode();req('[Desktop Entry]' in desktop and re.search(r'^Exec=(?:/usr/bin/)?rosemary-games(?:\s|$)',desktop,re.M) and 'Terminal=false' in desktop,'launcher desktop invalid')
+if abi_issues:
+ for issue in abi_issues:print('HOLD: '+issue,file=sys.stderr)
+ raise SystemExit('HOLD: '+str(len(abi_issues))+' output ELF ABI path/name mismatches; no receipt')
 receipt={'status':'NATIVE_BUILD_OUTPUT_STATIC_SONAME_PASS_RUNTIME_ABI_HOLD','old_rom_sha256':old['sealed_sha256'],'packages':packages,'elf_outputs':targets,'full_symbol_compatibility_checked':False,'physical_or_rom_update':False,'tests':'Settings makepkg check and launcher CTest/check-ui passed before this receipt; Greeter/Plasma Mobile runtime pending'}
 (out/'BUILD-RECEIPT.json').write_text(json.dumps(receipt,indent=2)+'\n');fns=sorted(p for p in out.iterdir() if p.is_file());(out/'SHA256SUMS').write_text(''.join(sha(f)+'  '+f.name+'\n' for f in fns));print(receipt['status'])

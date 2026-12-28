@@ -111,7 +111,11 @@ prepare() {
 build() {
   cmake -S "$srcdir/plasma-mobile-$pkgver" -B "$srcdir/build" -G Ninja \
     -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr \
-    -DCMAKE_INSTALL_LIBDIR=lib -DBUILD_TESTING=OFF
+    -DCMAKE_INSTALL_LIBDIR=lib -DBUILD_TESTING=OFF -DCMAKE_SKIP_INSTALL_RPATH=ON
+  # Stock 17 Qt QML plugin RUNPATHs point to absent /usr/lib/qt6/lib;
+  # all 39 direct SONAMEs already resolve in /usr/lib in the sealed base.
+  grep -Eq '^CMAKE_SKIP_INSTALL_RPATH:(BOOL|UNINITIALIZED)=ON$' "$srcdir/build/CMakeCache.txt"
+  printf '%s\n' 'PLASMA_MOBILE_INSTALL_RPATH_DISABLED_VERIFIED'
   cmake --build "$srcdir/build"
 }
 
