@@ -1,4 +1,4 @@
-name: Rosemary userspace ARM64 build-only R08
+name: Rosemary userspace ARM64 build-only R09
 on:
   workflow_dispatch:
     inputs:
@@ -74,7 +74,7 @@ jobs:
       - name: Upload verified userspace outputs only
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: rosemary-userspace-arm64-r08-buildonly
+          name: rosemary-userspace-arm64-r09-buildonly
           path: ${{ runner.temp }}/rosemary-userspace-r01/output/
           if-no-files-found: error
           retention-days: 3

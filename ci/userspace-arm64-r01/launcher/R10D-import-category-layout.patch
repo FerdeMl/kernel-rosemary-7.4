@@ -1,0 +1,96 @@
+--- a/tests/native.cpp
++++ b/tests/native.cpp
+@@ -53,10 +53,17 @@
+     QVERIFY2(!eng.rootObjects().isEmpty(),"QML entry failed");
+     auto w=qobject_cast<QQuickWindow*>(eng.rootObjects().first());QVERIFY(w);w->resize(430,820);w->show();
+     auto root=w->contentItem();auto ev=[&](const QString &s){return eval(w,s);};
++    auto ready=[&](const QString &n){
++     auto q=item(root,n);if(!q||!q->isVisible()||!q->isEnabled()||q->width()<=0||q->height()<=0)return false;
++     const auto p=q->mapToScene(q->boundingRect().center());
++     if(!QRectF(0,0,w->width(),w->height()).contains(p))return false;
++     for(auto parent=q->parentItem();parent;parent=parent->parentItem())
++      if(parent->clip()&&!parent->boundingRect().contains(parent->mapFromScene(p)))return false;
++     return true;
++    };
+     auto click=[&](const QString &n){
+-     auto q=item(root,n);if(!q||!q->isVisible()||!q->isEnabled())return false;
+-     auto p=q->mapToScene(q->boundingRect().center()).toPoint();
+-     if(!QRect(0,0,w->width(),w->height()).contains(p))return false;
++     if(!ready(n))return false;
++     auto q=item(root,n);const auto p=q->mapToScene(q->boundingRect().center()).toPoint();
+      QTest::mouseClick(w,Qt::LeftButton,Qt::NoModifier,p);return true;
+     };
+     QTRY_VERIFY(item(root,"globalSettingsButton") && item(root,"testCatalogButton"));
+@@ -65,14 +72,26 @@
+      ev("openImport()");
+      QTRY_VERIFY(item(root,"import_linux")&&item(root,"import_windows")&&item(root,"import_android")&&item(root,"chooseFile"));
+      QVERIFY(ev("importFamily==='linux'").toBool());
++     QTRY_VERIFY(ready("import_windows"));
+      QVERIFY(click("import_windows"));
+-     QTRY_VERIFY(item(root,"emptyInstalledGames")->isVisible());
++     QTRY_COMPARE(ev("importFamily").toString(),QStringLiteral("windows"));
++     QTRY_VERIFY(item(root,"emptyInstalledGames")&&item(root,"emptyInstalledGames")->isVisible());
++     QTRY_VERIFY(ready("import_android"));
++     QVERIFY(click("import_android"));
++     QTRY_COMPARE(ev("importFamily").toString(),QStringLiteral("android"));
++     QTRY_VERIFY(item(root,"emptyInstalledGames")&&item(root,"emptyInstalledGames")->isVisible());
++     QTRY_VERIFY(ready("import_linux"));
++     QVERIFY(click("import_linux"));
++     QTRY_COMPARE(ev("importFamily").toString(),QStringLiteral("linux"));
++     QTRY_VERIFY(item(root,"emptyInstalledGames")&&item(root,"emptyInstalledGames")->isVisible());
+      ev("goBack()");
+      QTRY_VERIFY(item(root,"testCatalogButton"));
++     QTRY_VERIFY(ready("testCatalogButton"));
+      QVERIFY(click("testCatalogButton"));
+      QTRY_VERIFY(item(root,"testCatalogPage"));
+      QCOMPARE(ev("section").toString(),"catalog");
+      QTRY_VERIFY(item(root,"catalog_arm64"));
++     QTRY_VERIFY(ready("catalog_arm64"));
+      QVERIFY(click("catalog_arm64"));
+      QTRY_VERIFY(item(root,"globalSettingsPage"));
+      QCOMPARE(ev("settingsRoute").toString(),"arm64");
+@@ -81,15 +100,18 @@
+      QVERIFY(ev("!homeVisibilityApplied").toBool());
+      ev("goBack()");
+      QTRY_VERIFY(item(root,"globalSettingsButton"));
++     QTRY_VERIFY(ready("globalSettingsButton"));
+      QVERIFY(click("globalSettingsButton"));
+      QTRY_VERIFY(item(root,"globalSettingsPage"));
+      QVERIFY(w->setProperty("settingsRoute","win64"));
++     QTRY_VERIFY(ready("globalRuntime"));
+      QVERIFY(click("globalRuntime"));
+      QTRY_COMPARE(ev("section").toString(),"globalRuntime");
+      QVERIFY(ev("setRuntime(runtimeView.options[1].id)").toBool());
+      QVERIFY(ev("runtimeView.activeRuntime===null&&!runtimeView.canLaunch&&!runtimeView.canInstall").toBool());
+      ev("goBack()");
+      QTRY_VERIFY(item(root,"globalSettingsPage"));
++     QTRY_VERIFY(ready("globalHud"));
+      QVERIFY(click("globalHud"));
+      QTRY_COMPARE(ev("section").toString(),"globalHud");
+      QTRY_VERIFY(item(root,"hudScale"));
+--- a/ui/ImportPage.qml
++++ b/ui/ImportPage.qml
+@@ -12,17 +12,17 @@
+    Item{Layout.fillWidth:true}
+    Action{objectName:"chooseFile";text:p.t("Importar manualmente","Import manually");onClicked:p.choose()}
+   }
++  RowLayout{Layout.fillWidth:true;spacing:6
++   Repeater{model:[["linux","Linux"],["windows","Windows"],["android","APK"]];delegate:Action{
++    required property var modelData
++    objectName:"import_"+modelData[0];Layout.fillWidth:true;Layout.minimumWidth:44;Layout.preferredWidth:44;text:modelData[1];filled:p.host.importFamily===modelData[0]
++    onClicked:p.host.importFamily=modelData[0]}}
++  }
+   C.ScrollView{id:sc;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;contentWidth:availableWidth
+    ColumnLayout{width:sc.availableWidth;spacing:14
+     Text{text:p.t("IMPORTAÇÃO LOCAL","LOCAL IMPORT");font.pixelSize:11;font.letterSpacing:1.3;color:"#b3dfbb"}
+     Text{Layout.fillWidth:true;text:p.t("Adicionar jogo","Add a game");font.pixelSize:32;font.weight:Font.DemiBold;color:"#f0f4ec";wrapMode:Text.Wrap}
+     Text{Layout.fillWidth:true;wrapMode:Text.Wrap;color:"#bdcac0";font.pixelSize:15;text:p.t("Escolha um executável Linux, Windows ou um APK. O formato é conferido pelo conteúdo, não pelo nome.","Choose a Linux or Windows executable, or an APK. The format is checked by content rather than filename.")}
+-    RowLayout{Layout.fillWidth:true;spacing:6
+-     Repeater{model:[["linux","Linux"],["windows","Windows"],["android","APK"]];delegate:Action{
+-      required property var modelData
+-      objectName:"import_"+modelData[0];Layout.fillWidth:true;text:modelData[1];filled:p.host.importFamily===modelData[0]
+-      onClicked:p.host.importFamily=modelData[0]}}
+-    }
+     Text{objectName:"emptyInstalledGames";visible:Lib.installedFilter(p.host.installedCandidates,p.host.importFamily).length===0;Layout.fillWidth:true;wrapMode:Text.Wrap;color:"#bdcac0";text:p.t("Nenhum jogo instalado detectado nesta categoria. Use a importação manual se tiver um arquivo.","No installed game detected in this category. Import manually if you have a file.")}
+     Repeater{model:Lib.installedFilter(p.host.installedCandidates,p.host.importFamily);delegate:Action{
+      required property var modelData

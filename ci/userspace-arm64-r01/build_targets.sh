@@ -14,6 +14,26 @@ python settings/verify_build.py env CURRENT-EXPECTED.tsv
 # Each target builds serially within same exact dependency closure. No -s or -i.
 (
  disk_guard
+ cd launcher/R8
+ patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../R9-candidate.patch
+ patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../R10-global-settings-and-test-catalog.patch
+ patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../R10A-catalog-portable-and-native-smoke.patch
+ patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../R10B-installed-games-and-native-stk.patch
+ patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../R10C-game-visibility.patch
+ patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../R10D-import-category-layout.patch
+ cmake -S . -B build -G Ninja -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib
+ cmake --build build --target rosemary-games rosemary-tests --parallel 2
+ ctest --test-dir build --output-on-failure
+ mkdir -p check-home check-xdg
+ HOME="$PWD/check-home" XDG_CONFIG_HOME="$PWD/check-xdg" XDG_CACHE_HOME="$PWD/check-xdg" XDG_DATA_HOME="$PWD/check-xdg" ./build/rosemary-games --check-ui
+ DESTDIR="$PWD/staged" cmake --install build
+ if command -v desktop-file-validate >/dev/null; then desktop-file-validate staged/usr/share/applications/org.rosemary.GameLibrary.desktop; else echo "desktop-file-utils unavailable; bounded desktop syntax check follows"; fi
+ # Output contains only the exact app payload, no source, test, HOME, DB, or logs.
+ [[ -x staged/usr/bin/rosemary-games && -f staged/usr/share/applications/org.rosemary.GameLibrary.desktop && -f staged/usr/share/icons/hicolor/scalable/apps/org.rosemary.GameLibrary.svg ]]
+ tar -C staged --format=ustar -czf "$out/rosemary-games-arm64.tar.gz" usr/bin/rosemary-games usr/share/applications/org.rosemary.GameLibrary.desktop usr/share/icons/hicolor/scalable/apps/org.rosemary.GameLibrary.svg
+)
+(
+ disk_guard
  cd mobile
  export ROSEMARY_ARM64_BUILDER_ADMITTED=yes ROSEMARY_KDE_RELEASE_FPR=58743C0A93487794BC44ECE873C3D7758E7A544A
  makepkg --cleanbuild --check --log --noconfirm
@@ -44,24 +64,5 @@ python settings/verify_build.py env CURRENT-EXPECTED.tsv
  mapfile -t greeters < <(find build -type f -name plasma-login-greeter)
  [[ "${#greeters[@]}" = 1 && -x "${greeters[0]}" ]]
  cp -- "${greeters[0]}" "$out/plasma-login-greeter"
-)
-(
- disk_guard
- cd launcher/R8
- patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../R9-candidate.patch
- patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../R10-global-settings-and-test-catalog.patch
- patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../R10A-catalog-portable-and-native-smoke.patch
- patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../R10B-installed-games-and-native-stk.patch
- patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../R10C-game-visibility.patch
- cmake -S . -B build -G Ninja -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib
- cmake --build build --target rosemary-games rosemary-tests --parallel 2
- ctest --test-dir build --output-on-failure
- mkdir -p check-home check-xdg
- HOME="$PWD/check-home" XDG_CONFIG_HOME="$PWD/check-xdg" XDG_CACHE_HOME="$PWD/check-xdg" XDG_DATA_HOME="$PWD/check-xdg" ./build/rosemary-games --check-ui
- DESTDIR="$PWD/staged" cmake --install build
- if command -v desktop-file-validate >/dev/null; then desktop-file-validate staged/usr/share/applications/org.rosemary.GameLibrary.desktop; else echo "desktop-file-utils unavailable; bounded desktop syntax check follows"; fi
- # Output contains only the exact app payload, no source, test, HOME, DB, or logs.
- [[ -x staged/usr/bin/rosemary-games && -f staged/usr/share/applications/org.rosemary.GameLibrary.desktop && -f staged/usr/share/icons/hicolor/scalable/apps/org.rosemary.GameLibrary.svg ]]
- tar -C staged --format=ustar -czf "$out/rosemary-games-arm64.tar.gz" usr/bin/rosemary-games usr/share/applications/org.rosemary.GameLibrary.desktop usr/share/icons/hicolor/scalable/apps/org.rosemary.GameLibrary.svg
 )
 python verify_outputs.py "$out" SEALED-ROM-LIBRARY-NAME-ALLOWLIST.json
