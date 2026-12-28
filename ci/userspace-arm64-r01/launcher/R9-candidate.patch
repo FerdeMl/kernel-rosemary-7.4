@@ -1,0 +1,90 @@
+--- a/ui/R7/ControlProfiles.js
++++ b/ui/R7/ControlProfiles.js
+@@ -167,22 +167,22 @@
+ }
+ function consoleDefaults(p,theme){
+  var stk=p.family==="stk",m=p.layout==="mirrored";
+- function item(id,kind,x,y,px,py,scale,bindings,label){
+-  return {id:id,kind:kind,shape:"round",scale:scale,alpha:null,widthPct:null,heightPct:null,corner:null,ink:null,text:null,subtitle:null,label:label,
++ function item(id,kind,x,y,px,py,bindings,label){
++  return {id:id,kind:kind,shape:"round",scale:null,alpha:null,widthPct:null,heightPct:null,corner:null,ink:null,text:null,subtitle:null,label:label,
+   landscape:{x:m?1-x:x,y:y},portrait:{x:m?1-px:px,y:py},bindings:stk?bindings:bindings.map(function(){return "NONE"})}
+  }
+  var ps=theme==="ps"
+  return [
+-  item("left","dpad",ps?.09:.23,ps?.69:.86,.15,.77,100,["NONE",p.mapping[1],"NONE",p.mapping[0]],"left"),
+-  item("analog-left","analog",ps?.25:.09,ps?.87:.66,.17,.93,115,[ "PAD_UP","PAD_RIGHT","PAD_DOWN","PAD_LEFT"],"new"),
+-  item("analog-right","analog",.66,.86,.56,.94,95,["NONE","NONE","NONE","NONE"],"new"),
+-  item("accel","button",.86,.87,.86,.91,null,[p.mapping[3]],"accel"),
+-  item("brake","button",.94,.73,.94,.78,null,[p.mapping[2]],"brake"),
+-  item("item","button",.78,.73,.70,.78,null,[p.mapping[4]],"item"),
+-  item("drift","button",.86,.59,.86,.66,null,[p.mapping[5]],"drift"),
+-  item("nitro","button",.93,.48,.93,.51,null,[p.mapping[6]],"nitro"),
+-  item("shoulder-left","button",.08,.48,.08,.51,null,[ "PAD_LB"],"new"),
+-  item("start","button",.50,.74,.50,.57,85,["PAD_START"],"new")
++  item("left","dpad",ps?.09:.23,ps?.69:.86,.15,.77,["NONE",p.mapping[1],"NONE",p.mapping[0]],"left"),
++  item("analog-left","analog",ps?.25:.09,ps?.87:.66,.17,.93,[ "PAD_UP","PAD_RIGHT","PAD_DOWN","PAD_LEFT"],"new"),
++  item("analog-right","analog",.66,.86,.56,.94,["NONE","NONE","NONE","NONE"],"new"),
++  item("accel","button",.86,.87,.86,.91,[p.mapping[3]],"accel"),
++  item("brake","button",.94,.73,.94,.78,[p.mapping[2]],"brake"),
++  item("item","button",.78,.73,.70,.78,[p.mapping[4]],"item"),
++  item("drift","button",.86,.59,.86,.66,[p.mapping[5]],"drift"),
++  item("nitro","button",.93,.48,.93,.51,[p.mapping[6]],"nitro"),
++  item("shoulder-left","button",.08,.48,.08,.51,[ "PAD_LB"],"new"),
++  item("start","button",.50,.74,.50,.57,["PAD_START"],"new")
+  ]
+ }
+ function newSpecific(p,code){
+--- a/ui/Library.js
++++ b/ui/Library.js
+@@ -8,7 +8,17 @@
+ function tag(r){return {arm64:"ARM64",i386:"x86",amd64:"x64",win32:"x86",win64:"x64",winarm64:"ARM64",android:"APK"}[r]||"?"}
+ function platform(r){return {linux:"Linux",android:"Android",windows:"Windows"}[family(r)]}
+ function tone(r){return {arm64:"#a9e8ad",i386:"#e4c89b",amd64:"#95c9dd",win64:"#c1b2f1",win32:"#c1b2f1",winarm64:"#c1b2f1",android:"#e6a995"}[r]||"#c9c9c9"}
+-function language(list){for(var i=0; i<(list||[]).length; i++){var k=String(list[i]).replace(/_/g,"-").toLowerCase().split("-")[0];if(k==="pt"||k==="en")return k}return "en"}
++function languageSelection(list){
++ var values=list&&typeof list.length==="number"&&typeof list!=="string"?list:[];
++ for(var i=0;i<values.length;i++){
++  var tag=typeof values[i]==="string"?values[i].replace(/\.utf-?8$/i,"").replace(/_/g,"-"):"";
++  var m=/^([a-z]{2,3})(?:-([a-z]{4}))?(?:-([a-z]{2}|[0-9]{3}))?$/i.exec(tag);
++  if(!m)continue;
++  var k=m[1].toLowerCase();if(k==="pt"||k==="en")return {translation:k,requestedTag:tag};
++ }
++ return {translation:"en",requestedTag:null}
++}
++function language(list){return languageSelection(list).translation}
+ function safeTitle(v){return typeof v==="string"&&v.trim()===v&&v.length>0&&v.length<=96&&!/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(v)}
+ function rowOk(x){return x&&typeof x.id==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(x.id)&&safeTitle(x.title)&&routes.includes(x.route)&&typeof x.source==="string"&&x.source.length<=8192&&typeof x.example==="boolean"&&((x.example&&x.source==="")||(!x.example&&x.source.indexOf("file:///")===0))}
+ function rowsOk(list,demo){if(!Array.isArray(list)||list.length>128)return false;var ids=[],sources=[];return list.every(function(x){if(!rowOk(x)||(!demo&&x.example)||ids.includes(x.id)||(x.source&&sources.includes(x.source)))return false;ids.push(x.id);if(x.source)sources.push(x.source);return true})}
+--- /dev/null
++++ b/ui/AndroidContractView.js
+@@ -0,0 +1,29 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++.import "Library.js" as Lib
++.import "RuntimeView.js" as Runtime
++// This is a review-only handoff for R05's typed metadata. Never parse the
++// provider's .desktop contents as a command. No assumption of installation.
++function view(record){
++ if(!record||typeof record.package_name!=="string"||record.package_name.length>255||record.package_name.trim()!==record.package_name||
++    !/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(record.package_name)||
++    !["arm64-v8a","armeabi-v7a","noarch"].includes(record.arch)||
++    record.desktop_id!=="rosemary-android-"+record.package_name+".desktop"||
++    !Lib.safeTitle(record.display_name)||typeof record.icon_name!=="string"||record.icon_name.trim()!==record.icon_name||
++    !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(record.icon_name))return null;
++ var runtime=Runtime.view("android");
++ return {schema:"rosemary.android-contract-view.v1",key:"package:"+record.package_name,
++   desktopId:record.desktop_id,packageName:record.package_name,title:record.display_name,abi:record.arch,icon:record.icon_name,
++   route:"android",provenance:"R05_CONTRACT_ONLY",readiness:"HOLD",installed:null,
++   preferences:Lib.defaults("android"),runtime:runtime,virtualControls:false,systemKeyboardButton:false,
++   telemetrySource:"host-only-pending-observation",canLaunch:false,canInstall:false};
++}
++// UI translation is language-family based. R05 only offers pt-BR/en-US;
++// represent the chosen family without changing LANG, locale, region or
++// explicit app override. Other variants are transparently a language-only request.
++function languageHandoff(list){
++ var s=Lib.languageSelection(list),tag=String(s.requestedTag||"").toLowerCase();
++ var exact=tag==="pt-br"?"pt_BR":tag==="en-us"?"en_US":s.translation;
++ return {schema:"rosemary.android-language-intent.v1",requestedTag:s.requestedTag,
++   uiTranslation:s.translation,r05PreferenceList:exact,source:s.requestedTag?"session-preferences":"fallback",
++   exactRegionalMatch:tag==="pt-br"||tag==="en-us",globalApply:false,preserveExplicitAppOverride:true};
++}

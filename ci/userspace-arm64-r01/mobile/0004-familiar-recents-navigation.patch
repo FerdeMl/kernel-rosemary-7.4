@@ -1,0 +1,534 @@
+diff --git a/components/mobileshell/qml/actiondrawer/private/QuickSettings.qml b/components/mobileshell/qml/actiondrawer/private/QuickSettings.qml
+--- a/components/mobileshell/qml/actiondrawer/private/QuickSettings.qml
++++ b/components/mobileshell/qml/actiondrawer/private/QuickSettings.qml
+@@ -128,6 +128,9 @@
+         }
+     }
+ 
++    // One native brightness slider, placed by mutually exclusive layout proxies.
++    BrightnessItem { id: brightnessItem }
++
+     // view when fully open
+     ColumnLayout {
+         id: fullView
+@@ -136,6 +139,16 @@
+         anchors.top: minimizedView.bottom
+         anchors.left: parent.left
+         anchors.right: parent.right
++
++        LayoutItemProxy {
++            target: brightnessItem
++            visible: root.familiarStyle
++            Layout.topMargin: Kirigami.Units.smallSpacing
++            Layout.bottomMargin: Kirigami.Units.smallSpacing * 2
++            Layout.leftMargin: Kirigami.Units.smallSpacing
++            Layout.rightMargin: Kirigami.Units.smallSpacing
++            Layout.fillWidth: true
++        }
+ 
+         // Quick settings view
+         ColumnLayout {
+@@ -227,9 +240,10 @@
+             }
+         }
+ 
+-        // Brightness slider
+-        BrightnessItem {
+-            id: brightnessItem
++        // Stock position in desktop/opt-out/restricted mode.
++        LayoutItemProxy {
++            target: brightnessItem
++            visible: !root.familiarStyle
+             Layout.bottomMargin: Kirigami.Units.smallSpacing * 2
+             Layout.leftMargin: Kirigami.Units.smallSpacing
+             Layout.rightMargin: Kirigami.Units.smallSpacing
+diff --git a/components/shellsettingsplugin/mobileshellsettings.cpp b/components/shellsettingsplugin/mobileshellsettings.cpp
+--- a/components/shellsettingsplugin/mobileshellsettings.cpp
++++ b/components/shellsettingsplugin/mobileshellsettings.cpp
+@@ -33,6 +33,7 @@
+             Q_EMIT vibrationDurationChanged();
+             Q_EMIT animationsEnabledChanged();
+             Q_EMIT familiarMobileUxEnabledChanged();
++            Q_EMIT recentAppsOnLeftChanged();
+             Q_EMIT dateInStatusBarChanged();
+             Q_EMIT statusBarScaleFactorChanged();
+             Q_EMIT showBatteryPercentageChanged();
+@@ -109,6 +110,19 @@
+     m_config->sync();
+ }
+ 
++bool MobileShellSettings::recentAppsOnLeft() const
++{
++    auto group = KConfigGroup{m_config, GENERAL_CONFIG_GROUP};
++    return group.readEntry("recentAppsOnLeft", true);
++}
++
++void MobileShellSettings::setRecentAppsOnLeft(bool enabled)
++{
++    auto group = KConfigGroup{m_config, GENERAL_CONFIG_GROUP};
++    group.writeEntry("recentAppsOnLeft", enabled, KConfigGroup::Notify);
++    m_config->sync();
++}
++
+ bool MobileShellSettings::dateInStatusBar() const
+ {
+     auto group = KConfigGroup{m_config, GENERAL_CONFIG_GROUP};
+diff --git a/components/shellsettingsplugin/mobileshellsettings.h b/components/shellsettingsplugin/mobileshellsettings.h
+--- a/components/shellsettingsplugin/mobileshellsettings.h
++++ b/components/shellsettingsplugin/mobileshellsettings.h
+@@ -31,6 +31,8 @@
+ 
+     Q_PROPERTY(bool familiarMobileUxEnabled READ familiarMobileUxEnabled WRITE setFamiliarMobileUxEnabled NOTIFY familiarMobileUxEnabledChanged)
+ 
++    Q_PROPERTY(bool recentAppsOnLeft READ recentAppsOnLeft WRITE setRecentAppsOnLeft NOTIFY recentAppsOnLeftChanged)
++
+     // status bar
+     Q_PROPERTY(bool dateInStatusBar READ dateInStatusBar WRITE setDateInStatusBar NOTIFY dateInStatusBarChanged)
+     Q_PROPERTY(float statusBarScaleFactor READ statusBarScaleFactor WRITE setStatusBarScaleFactor NOTIFY statusBarScaleFactorChanged)
+@@ -121,6 +123,8 @@
+ 
+     bool familiarMobileUxEnabled() const;
+     void setFamiliarMobileUxEnabled(bool enabled);
++    bool recentAppsOnLeft() const;
++    void setRecentAppsOnLeft(bool enabled);
+ 
+     /**
+      * Whether date is shown in the status bar.
+@@ -307,6 +311,7 @@
+     void keyboardButtonEnabledChanged();
+     void animationsEnabledChanged();
+     void familiarMobileUxEnabledChanged();
++    void recentAppsOnLeftChanged();
+     void dateInStatusBarChanged();
+     void statusBarScaleFactorChanged();
+     void showBatteryPercentageChanged();
+diff --git a/containments/taskpanel/qml/NavigationPanelComponent.qml b/containments/taskpanel/qml/NavigationPanelComponent.qml
+--- a/containments/taskpanel/qml/NavigationPanelComponent.qml
++++ b/containments/taskpanel/qml/NavigationPanelComponent.qml
+@@ -70,9 +70,10 @@
+     // ~~~~
+     // navigation panel actions
+ 
+-    // Familiar order is Back (shell only), Home, Recents. Do not close apps to emulate Back.
+-    leftAction: familiarStyle ? shellBackAction : taskSwitcherAction
+-    rightAction: familiarStyle ? taskSwitcherAction : closeAppAction
++    // Default familiar order: Recents, Home, Back (shell only). Keep opt-out and explicit swap.
++    readonly property bool recentAppsOnLeft: ShellSettings.Settings.recentAppsOnLeft
++    leftAction: familiarStyle && !recentAppsOnLeft ? shellBackAction : taskSwitcherAction
++    rightAction: familiarStyle ? (recentAppsOnLeft ? shellBackAction : taskSwitcherAction) : closeAppAction
+ 
+     MobileShell.NavigationPanelAction {
+         id: shellBackAction
+diff --git a/kcms/navigation/ui/main.qml b/kcms/navigation/ui/main.qml
+--- a/kcms/navigation/ui/main.qml
++++ b/kcms/navigation/ui/main.qml
+@@ -195,7 +195,21 @@
+                 onClicked: ShellSettings.Settings.navigationPanelEnabled = false;
+             }
+ 
+-            FormCard.FormDelegateSeparator { visible: keyboardToggleDelegate.visible; above: gesturesRadio; below: keyboardToggleDelegate }
++            FormCard.FormDelegateSeparator { visible: recentAppsOrder.visible; above: gesturesRadio; below: recentAppsOrder }
++            FormCard.FormSwitchDelegate {
++                id: recentAppsOrder
++                visible: root.familiarButtons
++                text: i18nd("kcm_mobileshell", "Recent apps on the left")
++                description: i18nd("kcm_mobileshell", "Turn off to place Back on the left and Recent apps on the right.")
++                checked: ShellSettings.Settings.recentAppsOnLeft
++                onCheckedChanged: {
++                    if (checked !== ShellSettings.Settings.recentAppsOnLeft) {
++                        ShellSettings.Settings.recentAppsOnLeft = checked;
++                    }
++                }
++            }
++
++            FormCard.FormDelegateSeparator { visible: keyboardToggleDelegate.visible; above: recentAppsOrder.visible ? recentAppsOrder : gesturesRadio; below: keyboardToggleDelegate }
+ 
+             FormCard.FormSwitchDelegate {
+                 id: keyboardToggleDelegate
+diff --git a/kwin/mobiletaskswitcher/package/contents/ui/Task.qml b/kwin/mobiletaskswitcher/package/contents/ui/Task.qml
+--- a/kwin/mobiletaskswitcher/package/contents/ui/Task.qml
++++ b/kwin/mobiletaskswitcher/package/contents/ui/Task.qml
+@@ -26,6 +26,19 @@
+ 
+     required property real previewHeight
+     required property real previewWidth
++    property bool previewEnabled: true
++
++    // Prefer genuine KWin window caption and icon. Association only if supplied by the client.
++    function realAppLabel(caption, desktopFileName, resourceClass) {
++        if (caption) return caption;
++        if (desktopFileName) {
++            const name = desktopFileName.split(/[\\/]/).pop().replace(/\.desktop$/, "");
++            if (name) return name;
++        }
++        return resourceClass || i18nd("kcm_mobileshell", "Application");
++    }
++    readonly property string appLabel: window ? realAppLabel(window.caption, window.desktopFileName, window.resourceClass) : ""
++
+ 
+     readonly property real dragOffset: -control.y
+ 
+@@ -44,7 +57,9 @@
+ 
+ //BEGIN functions
+     function closeApp(): void {
+-        delegate.window.closeWindow();
++        if (delegate.window && delegate.window.closeable) {
++            delegate.window.closeWindow();
++        }
+     }
+ 
+     function activateApp(): void {
+@@ -97,8 +112,8 @@
+                 hasStartPosition = true;
+             }
+ 
+-            // set threshold
+-            if (!passedDragThreshold && Math.abs(y) > dragThreshold) {
++            // set threshold on the latest motion, not the stale previous y
++            if (!passedDragThreshold && Math.abs(yPos - startPosition) > dragThreshold) {
+                 passedDragThreshold = true;
+             }
+ 
+@@ -108,23 +123,28 @@
+         }
+ 
+         onPressedChanged: {
+-            yAnimator.stop();
+-
+             // reset values
+             if (pressed) {
++                yAnimator.stop();
+                 hasStartPosition = false;
+                 passedDragThreshold = false;
+             }
+ 
+-            // run animation when finger lets go
+-            if (!pressed) {
+-                if (control.movingUp && control.y < -Kirigami.Units.gridUnit * 2) {
+-                    yAnimator.to = -control.height;
+-                } else {
+-                    yAnimator.to = 0;
+-                }
+-                yAnimator.start();
+-            }
++        }
++
++        function shouldDismiss(movingUp, offset, gridUnit) {
++            return movingUp && offset < -gridUnit * 2;
++        }
++
++        // Closing is allowed only on an actual release, never when the parent steals/cancels a drag.
++        onReleased: {
++            yAnimator.to = shouldDismiss(movingUp, y, Kirigami.Units.gridUnit) ? -height : 0;
++            yAnimator.start();
++        }
++        onCanceled: {
++            passedDragThreshold = true;
++            yAnimator.to = 0;
++            yAnimator.start();
+         }
+ 
+         // if the app doesn't close within a certain time, drag it back
+@@ -186,7 +206,8 @@
+                     Layout.fillWidth: true
+                     Layout.alignment: Qt.AlignVCenter
+                     elide: Text.ElideRight
+-                    text: delegate.window.caption
++                    text: delegate.taskSwitcher.familiarStyle ? delegate.appLabel : delegate.window.caption
++                    Accessible.name: text
+                     color: "white"
+                 }
+ 
+@@ -196,6 +217,8 @@
+                     icon.name: "window-close"
+                     icon.width: Kirigami.Units.iconSizes.smallMedium
+                     icon.height: Kirigami.Units.iconSizes.smallMedium
++                    enabled: delegate.window && delegate.window.closeable
++                    Accessible.name: i18ndc("plasma_applet_org.kde.plasma.mobile.taskpanel", "@action:button", "Close app")
+                     onClicked: {
+                         delegate.taskSwitcherHelpers.lastClosedTask = delegate.currentIndex;
+                         delegate.closeApp()
+@@ -235,10 +258,12 @@
+                     id: item
+                     anchors.fill: appView
+ 
+-                    KWinComponents.WindowThumbnail {
+-                        id: thumbSource
+-                        wId: delegate.window.internalId
++                    Loader {
+                         anchors.fill: item
++                        active: delegate.previewEnabled && delegate.window !== null
++                        sourceComponent: KWinComponents.WindowThumbnail {
++                            wId: delegate.window.internalId
++                        }
+                     }
+ 
+                     Rectangle {
+diff --git a/kwin/mobiletaskswitcher/package/contents/ui/TaskList.qml b/kwin/mobiletaskswitcher/package/contents/ui/TaskList.qml
+--- a/kwin/mobiletaskswitcher/package/contents/ui/TaskList.qml
++++ b/kwin/mobiletaskswitcher/package/contents/ui/TaskList.qml
+@@ -58,6 +58,64 @@
+         for (let i = 0; i < repeater.count; i++) {
+             repeater.itemAt(i).closeApp();
+         }
++    }
++
++    // Stable visible-window IDs; never send a kill or close a separate dialog.
++    function eligibleWindow(window) {
++        return window && window.normalWindow && window.closeable && !window.dialog
++               && !window.modal && !window.transient && !window.specialWindow;
++    }
++
++    function closeableWindowIds() {
++        const blocked = new Set();
++        const ids = [];
++        for (let i = 0; i < repeater.count; ++i) {
++            const item = repeater.itemAt(i);
++            const w = item ? item.window : null;
++            if (w && (w.dialog || w.modal || w.transient) && w.transientFor) {
++                blocked.add(String(w.transientFor.internalId));
++            }
++        }
++        for (let i = 0; i < repeater.count; ++i) {
++            const item = repeater.itemAt(i);
++            const w = item ? item.window : null;
++            if (eligibleWindow(w)) {
++                const id = String(w.internalId);
++                if (id.length > 0 && !blocked.has(id) && !ids.includes(id)) {
++                    ids.push(id);
++                }
++            }
++        }
++        return ids;
++    }
++
++    function sameWindowIds(a, b) {
++        return a.length === b.length && new Set(a).size === a.length && new Set(b).size === b.length && a.every(id => b.includes(id));
++    }
++
++    function closeConfirmedWindows(ids) {
++        // A changed set invalidates confirmation. No new or unrelated window may be closed.
++        if (!ids.length || !sameWindowIds(ids, closeableWindowIds())) {
++            return false;
++        }
++        for (const id of ids) {
++            if (!closeableWindowIds().includes(id)) {
++                continue;
++            }
++            for (let i = 0; i < repeater.count; ++i) {
++                const item = repeater.itemAt(i);
++                if (item && eligibleWindow(item.window) && String(item.window.internalId) === id) {
++                    item.closeApp();
++                    break;
++                }
++            }
++        }
++        return true; // requests submitted, not proof of successful close
++    }
++
++    function shouldLoadPreview(index, selected, displayed, x, width, viewport) {
++        return index === selected || Math.abs(index - displayed) <= 1
++               || (x < viewport && x + width > 0);
+     }
+ 
+     function minimizeAll(): void {
+@@ -242,6 +300,10 @@
+             height: root.taskSwitcherHelpers.taskHeight
+             previewWidth: root.taskSwitcherHelpers.previewWidth
+             previewHeight: root.taskSwitcherHelpers.previewHeight
++            previewEnabled: !root.taskSwitcher.familiarStyle
++                            || (root.taskSwitcher.visible && root.shouldLoadPreview(currentIndex,
++                                    root.taskSwitcherState.currentTaskIndex, root.taskSwitcherHelpers.currentDisplayTask,
++                                    x, width, root.width))
+ 
+             taskSwitcher: root.taskSwitcher
+         }
+diff --git a/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcher.qml b/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcher.qml
+--- a/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcher.qml
++++ b/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcher.qml
+@@ -7,6 +7,7 @@
+ 
+ import QtQuick
+ import QtQuick.Layouts
++import QtQuick.Controls as QQC2
+ 
+ import org.kde.kirigami as Kirigami
+ import org.kde.plasma.core as PlasmaCore
+@@ -31,6 +32,7 @@
+     property TaskSwitcherPlugin.MobileTaskSwitcherState state
+     readonly property QtObject effect: KWinComponents.SceneView.effect
+     readonly property QtObject targetScreen: KWinComponents.SceneView.screen
++    readonly property bool familiarStyle: ShellSettings.Settings.familiarMobileUxEnabled && !ShellSettings.Settings.convergenceModeEnabled
+ 
+     readonly property real navBottomMargin: MobileShell.Constants.navigationPanelOnSide(width, height) ? 0 : MobileShell.Constants.navigationPanelThickness
+     readonly property real navRightMargin: MobileShell.Constants.navigationPanelOnSide(width, height) ? MobileShell.Constants.navigationPanelThickness : 0
+@@ -88,7 +90,7 @@
+     function initialSetup(): void {
+         closeAnim.stop();
+         container.opacity = 1;
+-        closeAllButton.closeRequested = false;
++        closeAllButton.resetConfirmation();
+         oldTasksCount = tasksCount;
+ 
+         taskSwitcherHelpers.cancelAnimations();
+@@ -548,7 +550,11 @@
+             rightPadding: panelSettings.navigationPanelRightPadding
+ 
+             readonly property bool familiarStyle: ShellSettings.Settings.familiarMobileUxEnabled && !ShellSettings.Settings.convergenceModeEnabled
+-            leftAction: MobileShell.NavigationPanelAction {
++            readonly property bool recentAppsOnLeft: familiarStyle && ShellSettings.Settings.recentAppsOnLeft
++            leftAction: recentAppsOnLeft ? recentAction : returnAction
++            rightAction: recentAppsOnLeft ? returnAction : recentAction
++
++            MobileShell.NavigationPanelAction {
+                 id: returnAction
+                 enabled: true
+                 iconSource: navigationPanel.familiarStyle ? "go-previous-symbolic" : "mobile-task-switcher"
+@@ -581,7 +587,8 @@
+             }
+ 
+             // close app/keyboard button
+-            rightAction: MobileShell.NavigationPanelAction {
++            MobileShell.NavigationPanelAction {
++                id: recentAction
+                 enabled: true
+                 iconSource: navigationPanel.familiarStyle ? "mobile-task-switcher" : "mobile-close-app"
+                 accessibleText: navigationPanel.familiarStyle ? i18ndc("plasma_applet_org.kde.plasma.mobile.taskpanel", "@action:button", "Recent apps") : i18ndc("plasma_applet_org.kde.plasma.mobile.taskpanel", "@action:button", "Close app")
+@@ -672,7 +679,7 @@
+             easing.type: Easing.InOutQuad
+ 
+             onFinished: {
+-                closeAllButton.closeRequested = false;
++                closeAllButton.resetConfirmation();
+             }
+         }
+ 
+@@ -814,11 +821,46 @@
+                 height: flickable.height
+             }
+ 
++            // One simple circle under the native button, only visible on the familiar overview.
++            Rectangle {
++                anchors.centerIn: closeAllButton
++                width: closeAllButton.height
++                height: width
++                radius: width / 2
++                color: Kirigami.Theme.backgroundColor
++                z: closeAllButton.z - 1
++                opacity: closeAllButton.opacity
++                visible: root.familiarStyle && closeAllButton.visible && !closeAllButton.closeRequested
++            }
++
+             PlasmaComponents.ToolButton {
+                 id: closeAllButton
+                 property bool closeRequested: false
++                property var confirmedWindowIds: []
++                property bool familiarCloseStyle: root.familiarStyle
++                onFamiliarCloseStyleChanged: resetConfirmation()
++                function resetConfirmation() {
++                    closeRequested = false;
++                    confirmedWindowIds = [];
++                }
++                function requestFamiliarClose() {
++                    if (closeRequested) {
++                        const ids = confirmedWindowIds;
++                        resetConfirmation();
++                        taskList.closeConfirmedWindows(ids);
++                    } else {
++                        confirmedWindowIds = taskList.closeableWindowIds();
++                        closeRequested = confirmedWindowIds.length > 0;
++                    }
++                }
+                 visible: root.tasksCount !== 0 && !root.taskSwitcherHelpers.isInTaskScrubMode
+                 enabled: !root.taskSwitcherHelpers.currentlyBeingClosed && !root.state.gestureInProgress
++                         && (!root.familiarStyle || (root.taskSwitcherHelpers.taskDrawerOpened && taskList.closeableWindowIds().length > 0))
++                onVisibleChanged: { if (!visible) resetConfirmation(); }
++                onEnabledChanged: { if (!enabled) resetConfirmation(); }
++                display: root.familiarStyle && !closeRequested ? QQC2.AbstractButton.IconOnly : QQC2.AbstractButton.TextBesideIcon
++                width: root.familiarStyle && !closeRequested ? Kirigami.Units.gridUnit * 3 : implicitWidth
++                height: root.familiarStyle && !closeRequested ? width : implicitHeight
+ 
+                 Kirigami.Theme.inherit: false
+                 Kirigami.Theme.colorSet: Kirigami.Theme.Complementary
+@@ -832,13 +874,18 @@
+                 opacity: (root.taskSwitcherHelpers.currentlyBeingClosed || root.state.gestureInProgress || !root.taskSwitcherHelpers.taskDrawerOpened) ? 0.0 : 1.0
+                 Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+ 
+-                icon.name: "edit-clear-history"
++                icon.name: root.familiarStyle && !closeRequested ? "window-close" : "edit-clear-history"
+                 font.bold: true
+ 
+-                text: closeRequested ? i18n("Confirm Close All") : i18n("Close All")
++                text: root.familiarStyle ? (closeRequested ? i18nd("kcm_mobileshell", "Confirm close shown apps") : i18nd("kcm_mobileshell", "Close all shown apps"))
++                                         : (closeRequested ? i18n("Confirm Close All") : i18n("Close All"))
++                Accessible.name: text
++                Accessible.description: root.familiarStyle ? i18nd("kcm_mobileshell", "Request close for displayed normal windows; apps may ask to save.") : ""
+ 
+                 onClicked: {
+-                    if (closeRequested) {
++                    if (root.familiarStyle) {
++                        requestFamiliarClose();
++                    } else if (closeRequested) {
+                         taskList.closeAll();
+                     } else {
+                         closeRequested = true;
+diff --git a/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcherHelpers.qml b/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcherHelpers.qml
+--- a/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcherHelpers.qml
++++ b/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcherHelpers.qml
+@@ -114,7 +114,7 @@
+     readonly property real taskWidth: previewWidth
+ 
+     // spacing between each task preview
+-    readonly property real taskSpacing: Kirigami.Units.gridUnit
++    readonly property real taskSpacing: taskSwitcher.familiarStyle ? Kirigami.Units.smallSpacing * 2 : Kirigami.Units.gridUnit
+ 
+     // height of the task preview header
+     readonly property real taskHeaderHeight: Kirigami.Units.gridUnit * 2 + Kirigami.Units.smallSpacing * 2
+@@ -137,9 +137,21 @@
+         }
+     }
+ 
++    function familiarScale(width, height, headerHeight, gridUnit) {
++        if (width <= 0 || height <= 0) {
++            return 0.1;
++        }
++        const preferred = width > height ? 0.44 : 0.50;
++        // Leave space for caption, dismiss affordance and shell margins.
++        return Math.max(0.1, Math.min(preferred, (height - headerHeight - 3 * gridUnit) / height));
++    }
++
+     // the scaling factor of the window preview compared to the actual window
+     // we need to ensure that window previews always fit on screen
+     readonly property real scalingFactor: {
++        if (taskSwitcher.familiarStyle) {
++            return familiarScale(windowWidth, windowHeight, taskHeaderHeight, Kirigami.Units.gridUnit);
++        }
+         let candidateFactor = 0.6;
+         let candidateTaskHeight = windowHeight * candidateFactor + taskHeaderHeight;
+         let candidateTaskWidth = windowWidth * candidateFactor;
+diff --git a/po/pt_BR/kcm_mobileshell.po b/po/pt_BR/kcm_mobileshell.po
+--- a/po/pt_BR/kcm_mobileshell.po
++++ b/po/pt_BR/kcm_mobileshell.po
+@@ -324,3 +324,21 @@
+ 
+ msgid "Larger quick settings tiles and familiar mobile navigation. Back dismisses supported shell surfaces, not arbitrary application pages."
+ msgstr "Blocos de configurações rápidas maiores e navegação móvel familiar. Voltar fecha elementos compatíveis da interface, não páginas de qualquer aplicativo."
++
++msgid "Recent apps on the left"
++msgstr "Aplicativos recentes à esquerda"
++
++msgid "Turn off to place Back on the left and Recent apps on the right."
++msgstr "Desative para posicionar Voltar à esquerda e Recentes à direita."
++
++msgid "Application"
++msgstr "Aplicativo"
++
++msgid "Close all shown apps"
++msgstr "Fechar todos os aplicativos exibidos"
++
++msgid "Confirm close shown apps"
++msgstr "Confirmar fechamento dos aplicativos exibidos"
++
++msgid "Request close for displayed normal windows; apps may ask to save."
++msgstr "Solicitar fechamento das janelas normais exibidas; aplicativos podem pedir para salvar."

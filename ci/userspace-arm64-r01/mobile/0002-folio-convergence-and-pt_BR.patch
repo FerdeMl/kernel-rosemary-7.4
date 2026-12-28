@@ -1,0 +1,60 @@
+--- a/containments/homescreens/folio/qml/AppDrawerAppGrid.qml
++++ b/containments/homescreens/folio/qml/AppDrawerAppGrid.qml
+@@ -8,6 +8,7 @@
+ import QtQuick
+ import org.kde.kirigami as Kirigami
+ import org.kde.plasma.private.mobileshell as MobileShell
++import org.kde.plasma.private.mobileshell.shellsettingsplugin as ShellSettings
+ import plasma.applet.org.kde.plasma.mobile.homescreen.folio as Folio
+ import "./delegate"
+ import "./private"
+@@ -15,10 +16,17 @@
+ AbstractAppDrawerGrid {
+     id: root
+ 
+-    readonly property int columns: baseColumns
++    // Keep the existing drawer, search model and delegates across a layout switch.
++    readonly property bool desktopLayout: ShellSettings.Settings.convergenceModeEnabled
++                                          && effectiveContentWidth >= Kirigami.Units.gridUnit * 24
++    readonly property int columns: desktopLayout
++                                   ? Math.max(1, Math.min(8, Math.floor(effectiveContentWidth / (Kirigami.Units.gridUnit * 5))))
++                                   : baseColumns
+ 
++    Accessible.name: desktopLayout ? i18n("Desktop application grid") : i18n("Mobile application grid")
+     cellWidth: Math.floor(effectiveContentWidth / columns)
+-    cellHeight: Math.max(folio.FolioSettings.delegateIconSize + folio.HomeScreenState.pageDelegateLabelHeight + Kirigami.Units.gridUnit * 2, cellWidth * 0.75)
++    cellHeight: Math.max(folio.FolioSettings.delegateIconSize + folio.HomeScreenState.pageDelegateLabelHeight + Kirigami.Units.gridUnit * 2,
++                         cellWidth * (desktopLayout ? 0.55 : 0.75))
+ 
+     // separate margins for portrait mode as aesthetically it does not look great to have excessive padding when the screen height is larger then the width
+     readonly property real __portraitHorizontalMargin: Math.max(Kirigami.Units.largeSpacing, horizontalMargin * 0.25)
+--- a/po/pt_BR/plasma_applet_org.kde.plasma.mobile.homescreen.folio.po
++++ b/po/pt_BR/plasma_applet_org.kde.plasma.mobile.homescreen.folio.po
+@@ -310,3 +310,9 @@
+ #~ msgctxt "@action:button"
+ #~ msgid "Switch between homescreens and more wallpaper options"
+ #~ msgstr "Alterne entre telas iniciais e mais opções de papel de parede"
++
++msgid "Desktop application grid"
++msgstr "Grade de aplicativos do modo desktop"
++
++msgid "Mobile application grid"
++msgstr "Grade de aplicativos do modo móvel"
+--- a/po/pt_BR/plasma_applet_org.kde.plasma.mobile.taskpanel.po
++++ b/po/pt_BR/plasma_applet_org.kde.plasma.mobile.taskpanel.po
+@@ -52,3 +52,15 @@
+ msgctxt "@action:button"
+ msgid "Show keyboard"
+ msgstr "Mostrar teclado"
++
++msgid "Mobile layout"
++msgstr "Layout móvel"
++
++msgid "Desktop layout"
++msgstr "Layout desktop"
++
++msgid "Active window"
++msgstr "Janela ativa"
++
++msgid "Window"
++msgstr "Janela"

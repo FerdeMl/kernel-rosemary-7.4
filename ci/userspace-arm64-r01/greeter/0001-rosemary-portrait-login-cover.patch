@@ -1,0 +1,406 @@
+--- a/src/frontend/greeter/qml/Main.qml
++++ b/src/frontend/greeter/qml/Main.qml
+@@ -25,6 +25,8 @@
+     // If we're using software rendering, draw outlines instead of shadows
+     // See https://bugs.kde.org/show_bug.cgi?id=398317
+     readonly property bool softwareRendering: GraphicsInfo.api === GraphicsInfo.Software
++    // Portrait-only presentation; existing keyboard, auth and multi-output state are unchanged.
++    readonly property bool rosemaryPortraitCover: width <= 720 && height > width
+ 
+     Kirigami.Theme.colorSet: Kirigami.Theme.Complementary
+     Kirigami.Theme.inherit: false
+@@ -72,8 +74,14 @@
+ 
+         cursorShape: uiVisible ? Qt.ArrowCursor : Qt.BlankCursor
+ 
+-        onPressed: PlasmaLogin.GreeterState.activateWindow(Window.window);
+-        onPositionChanged: PlasmaLogin.GreeterState.activateWindow(Window.window);
++        onPressed: {
++            if (!root.rosemaryPortraitCover || uiVisible)
++                PlasmaLogin.GreeterState.activateWindow(Window.window);
++        }
++        onPositionChanged: {
++            if (!root.rosemaryPortraitCover || uiVisible)
++                PlasmaLogin.GreeterState.activateWindow(Window.window);
++        }
+ 
+         DropShadow {
+             id: clockShadow
+@@ -97,10 +105,19 @@
+         BreezeComponents.Clock {
+             id: clock
+             property Item shadow: clockShadow
+-            visible: y > 0 && Settings.showClock
++            visible: y > 0 && Settings.showClock && (!root.rosemaryPortraitCover || loginScreenRoot.uiVisible)
+             anchors.horizontalCenter: parent.horizontalCenter
+             y: (userListComponent.userList.y + mainStack.y)/2 - height/2
+             Layout.alignment: Qt.AlignBaseline
++        }
++
++        RosemaryLockCover {
++            anchors.fill: parent
++            z: 100
++            visible: root.rosemaryPortraitCover && !loginScreenRoot.uiVisible
++            showClock: PlasmaLogin.Settings.showClock
++            statusModel: PlasmaLogin.RosemaryLockStatus
++            onRevealRequested: PlasmaLogin.GreeterState.activateWindow(loginScreenRoot.Window.window)
+         }
+ 
+         QQC2.StackView {
+--- a/src/frontend/greeter/main.cpp
++++ b/src/frontend/greeter/main.cpp
+@@ -24,6 +24,7 @@
+ 
+ #include "blurscreenbridge.h"
+ #include "greetereventfilter.h"
++#include "rosemarylockstatus.h"
+ #include "models/sessionmodel.h"
+ #include "models/usermodel.h"
+ #include "plasmaloginsettings.h"
+@@ -132,6 +133,8 @@
+     qmlRegisterSingletonInstance("org.kde.plasma.login", 0, 1, "BlurScreenBridge", new BlurScreenBridge);
+     qmlRegisterType<GreeterEventFilter>("org.kde.plasma.login", 0, 1, "GreeterEventFilter");
+ 
++    // Single shared read-only system status provider across greeter outputs.
++    qmlRegisterSingletonInstance("org.kde.plasma.login", 0, 1, "RosemaryLockStatus", new RosemaryLockStatus);
+     LoginGreeter greeter;
+     return app.exec();
+ }
+--- a/src/frontend/greeter/CMakeLists.txt
++++ b/src/frontend/greeter/CMakeLists.txt
+@@ -10,6 +10,8 @@
+     mockbackend/MockGreeterProxy.cpp
+     blurscreenbridge.cpp
+     greetereventfilter.cpp
++    rosemarylockstatus.cpp
++    rosemarylockstatus.h
+ )
+ 
+ add_definitions(-DTRANSLATION_DOMAIN="plasma_login")
+@@ -31,6 +33,8 @@
+ ecm_target_qml_sources(plasma-login-greeter
+     SOURCES
+     qml/Main.qml
++    qml/RosemaryLockCover.qml
++    qml/CoverLogic.js
+     qml/Login.qml
+     qml/SessionButton.qml
+     qml/KeyboardButton.qml
+--- /dev/null
++++ b/src/frontend/greeter/qml/RosemaryLockCover.qml
+@@ -0,0 +1,147 @@
++// SPDX-License-Identifier: LGPL-2.0-or-later
++// Passive presentation only. Never accepts, stores, submits or validates credentials.
++import QtQuick
++import "CoverLogic.js" as CoverLogic
++
++Item {
++    id: cover
++    property bool showClock: true
++    property var statusModel: null    // read-only provider; missing/invalid values stay unavailable
++    property bool preserveWallpaper: true
++    property date now: new Date()
++    signal revealRequested()
++    Accessible.role: Accessible.Button
++    Accessible.name: qsTr("Show sign-in controls")
++    Accessible.onPressAction: cover.revealRequested()
++
++    readonly property color base: "#0d1720"
++    readonly property color ink: "#e8f6f2"
++    readonly property color muted: "#a7c0c4"
++    readonly property color accent: "#9ce6d0"
++    readonly property real gutter: Math.max(16, Math.min(24, width * 0.05))
++    readonly property int batteryPercent: CoverLogic.batteryPercent(statusModel)
++    readonly property bool batteryKnown: batteryPercent >= 0
++    readonly property string networkKind: statusModel === null ? "" : (statusModel.networkKind || "")
++    readonly property string networkLabel: {
++        switch(networkKind) {
++        case "wifi": return qsTr("Wi-Fi")
++        case "mobile": return qsTr("Mobile data")
++        case "wired": return qsTr("Wired network")
++        case "offline": return qsTr("Offline")
++        default: return ""
++        }
++    }
++
++    // Preserve the real wallpaper. Contrast layer is decorative and very cheap.
++    Rectangle {
++        anchors.fill: parent
++        color: cover.base
++        opacity: cover.preserveWallpaper ? 0.53 : 1
++    }
++    Timer {
++        running: cover.visible
++        interval: 15000
++        repeat: true
++        triggeredOnStart: true
++        onTriggered: cover.now = new Date()
++    }
++    // The top row discloses only current connection class and actual battery status, not private SSID/IP.
++    Row {
++        anchors.top: parent.top
++        anchors.topMargin: Math.max(14, cover.height * 0.028)
++        anchors.right: parent.right
++        anchors.rightMargin: cover.gutter
++        spacing: 12
++        visible: cover.networkLabel !== "" || cover.batteryKnown
++        Text {
++            text: cover.networkLabel
++            visible: text !== ""
++            color: cover.ink
++            font.pixelSize: 14
++            Accessible.name: text
++        }
++        Row {
++            visible: cover.batteryKnown
++            spacing: 6
++            Text {
++                text: cover.batteryKnown ? cover.batteryPercent + "%" : ""
++                color: cover.ink
++                font.pixelSize: 14
++            }
++            Rectangle {
++                anchors.verticalCenter: parent.verticalCenter
++                width: 22; height: 10; radius: 3
++                color: "transparent"
++                border.color: cover.ink; border.width: 1
++                Rectangle {
++                    x: 2; y: 2; height: parent.height - 4
++                    width: Math.max(0, (parent.width - 4) * cover.batteryPercent / 100)
++                    radius: 1.5
++                    color: cover.accent
++                }
++                Rectangle { x: parent.width + 1; y: 3; width: 2; height: 4; radius: 1; color: cover.ink }
++            }
++        }
++    }
++    Column {
++        id: clockBlock
++        visible: cover.showClock
++        anchors.horizontalCenter: parent.horizontalCenter
++        y: Math.max(90, cover.height * 0.17)
++        width: Math.max(1, cover.width - 2 * cover.gutter)
++        spacing: 8
++        Text {
++            anchors.horizontalCenter: parent.horizontalCenter
++            width: parent.width
++            horizontalAlignment: Text.AlignHCenter
++            text: cover.now.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
++            color: cover.ink
++            font.pixelSize: Math.min(88, Math.max(52, cover.width * 0.18))
++            font.weight: Font.DemiBold
++            fontSizeMode: Text.Fit
++            minimumPixelSize: 34
++        }
++        Text {
++            anchors.horizontalCenter: parent.horizontalCenter
++            width: parent.width
++            horizontalAlignment: Text.AlignHCenter
++            text: cover.now.toLocaleDateString(Qt.locale(), Locale.LongFormat)
++            font.pixelSize: Math.min(20, Math.max(15, cover.width * 0.041))
++            wrapMode: Text.WordWrap
++            color: cover.muted
++        }
++    }
++    // Accept the gesture only to reveal KDE's existing authentication controls.
++    // There is no password or authentication state in this Item.
++    MouseArea {
++        id: gesture
++        anchors.fill: parent
++        property real pressX: 0
++        property real pressY: 0
++        property bool armed: false
++        preventStealing: true
++        onPressed: mouse => { pressX = mouse.x; pressY = mouse.y; armed = true }
++        onCanceled: armed = false
++        onReleased: mouse => {
++            if (armed && CoverLogic.shouldReveal(pressX, pressY, mouse.x, mouse.y))
++                cover.revealRequested()
++            armed = false
++        }
++    }
++    Rectangle {
++        anchors.horizontalCenter: parent.horizontalCenter
++        anchors.bottom: parent.bottom
++        anchors.bottomMargin: Math.max(20, cover.height * 0.055)
++        width: Math.min(340, cover.width - 2 * cover.gutter)
++        height: 64
++        radius: 28
++        color: "#20363d"
++        opacity: 0.92
++        Column {
++            spacing: 5
++            anchors.centerIn: parent
++            Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 30; height: 3; radius: 2; color: cover.accent }
++            Text { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Swipe up or tap to continue"); color: cover.ink; font.pixelSize: 15 }
++        }
++    }
++}
+--- /dev/null
++++ b/src/frontend/greeter/qml/CoverLogic.js
+@@ -0,0 +1,17 @@
++.pragma library
++
++// Presentation-only. Does not change authenticated state or accept credentials.
++function shouldReveal(x0, y0, x1, y1) {
++    if (![x0, y0, x1, y1].every(Number.isFinite))
++        return false
++    const dx = Math.abs(x1 - x0)
++    const dy = y0 - y1
++    // Swipe up, or a genuine tap as accessibility/fallback. Never a downward swipe.
++    return (dy >= 56 && dx <= 120) || (Math.abs(dy) <= 12 && dx <= 12)
++}
++function batteryPercent(status) {
++    if (!status || status.batteryPresent !== true || typeof status.batteryPercent !== "number" ||
++        !Number.isFinite(status.batteryPercent) || status.batteryPercent < 0 || status.batteryPercent > 100)
++        return -1
++    return Math.round(status.batteryPercent)
++}
+--- /dev/null
++++ b/src/frontend/greeter/rosemarylockstatus.cpp
+@@ -0,0 +1,112 @@
++// SPDX-License-Identifier: LGPL-2.0-or-later
++#include "rosemarylockstatus.h"
++#include <QDBusConnection>
++#include <QDBusMessage>
++#include <QDBusPendingCallWatcher>
++#include <QDBusPendingReply>
++#include <cmath>
++#include <functional>
++#include <memory>
++#include <QStringList>
++#include <QDBusVariant>
++#include <QtMath>
++
++RosemaryLockStatus::RosemaryLockStatus(QObject *parent) : QObject(parent)
++{
++    m_timer.setInterval(30000);
++    connect(&m_timer, &QTimer::timeout, this, &RosemaryLockStatus::poll);
++    m_timer.start();
++    QTimer::singleShot(0, this, &RosemaryLockStatus::poll);
++}
++
++void RosemaryLockStatus::setBattery(const QVariantMap &p)
++{
++    bool good = false;
++    const double pct = p.value(QStringLiteral("Percentage")).toDouble(&good);
++    const bool present = p.contains(QStringLiteral("IsPresent"))
++        && p.value(QStringLiteral("IsPresent")).toBool()
++        && p.value(QStringLiteral("Type")).toUInt() == 2
++        && good && std::isfinite(pct) && pct >= 0.0 && pct <= 100.0;
++    const int percent = present ? qRound(pct) : -1;
++    if (m_present != present || m_percent != percent) {
++        m_present = present;
++        m_percent = percent;
++        Q_EMIT batteryChanged();
++    }
++}
++void RosemaryLockStatus::setNetwork(const QVariantMap &p)
++{
++    bool good = false;
++    const uint state = p.value(QStringLiteral("State")).toUInt(&good);
++    const QString type = p.value(QStringLiteral("PrimaryConnectionType")).toString();
++    QString kind;
++    if (good && (state == 50 || state == 60 || state == 70)) {
++        if (type == QLatin1String("802-11-wireless")) kind = QStringLiteral("wifi");
++        else if (type == QLatin1String("gsm") || type == QLatin1String("cdma") || type == QLatin1String("wwan")) kind = QStringLiteral("mobile");
++        else if (type == QLatin1String("802-3-ethernet")) kind = QStringLiteral("wired");
++    } else if (good && (state == 10 || state == 20)) {
++        kind = QStringLiteral("offline");
++    }
++    // Unknown, transient state, VPN or unsupported primary type is omitted, not fabricated.
++    if (m_network != kind) {
++        m_network = kind;
++        Q_EMIT networkChanged();
++    }
++}
++
++namespace {
++struct PropertyBatch {
++    QVariantMap values;
++    int remaining = 0;
++    bool failed = false;
++};
++// Read only the named properties. Never enumerate connections, SSIDs, IPs, devices
++// or credentials; no privileged or state-changing method is present.
++void readProperties(QObject *owner, const QDBusConnection &bus,
++                    const QString &service, const QString &path, const QString &interface,
++                    const QStringList &names, std::function<void(const QVariantMap &)> complete)
++{
++    const auto batch = std::make_shared<PropertyBatch>();
++    batch->remaining = names.size();
++    for (const QString &name : names) {
++        auto msg = QDBusMessage::createMethodCall(service, path,
++            QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
++        msg << interface << name;
++        auto *watch = new QDBusPendingCallWatcher(bus.asyncCall(msg, 2500), owner);
++        QObject::connect(watch, &QDBusPendingCallWatcher::finished, owner,
++            [batch, name, complete](QDBusPendingCallWatcher *w) {
++                const QDBusPendingReply<QDBusVariant> reply = *w;
++                if (reply.isError()) batch->failed = true;
++                else batch->values.insert(name, reply.value().variant());
++                if (--batch->remaining == 0)
++                    complete(batch->failed ? QVariantMap{} : batch->values);
++                w->deleteLater();
++            });
++    }
++}
++}
++void RosemaryLockStatus::poll()
++{
++    const auto bus = QDBusConnection::systemBus();
++    if (!bus.isConnected()) {
++        setBattery({});
++        setNetwork({});
++        return;
++    }
++    if (!m_batteryPending) {
++        m_batteryPending = true;
++        readProperties(this, bus, QStringLiteral("org.freedesktop.UPower"),
++            QStringLiteral("/org/freedesktop/UPower/devices/DisplayDevice"),
++            QStringLiteral("org.freedesktop.UPower.Device"),
++            {QStringLiteral("IsPresent"), QStringLiteral("Type"), QStringLiteral("Percentage")},
++            [this](const QVariantMap &properties) { m_batteryPending = false; setBattery(properties); });
++    }
++    if (!m_networkPending) {
++        m_networkPending = true;
++        readProperties(this, bus, QStringLiteral("org.freedesktop.NetworkManager"),
++            QStringLiteral("/org/freedesktop/NetworkManager"),
++            QStringLiteral("org.freedesktop.NetworkManager"),
++            {QStringLiteral("State"), QStringLiteral("PrimaryConnectionType")},
++            [this](const QVariantMap &properties) { m_networkPending = false; setNetwork(properties); });
++    }
++}
+--- /dev/null
++++ b/src/frontend/greeter/rosemarylockstatus.h
+@@ -0,0 +1,30 @@
++// SPDX-License-Identifier: LGPL-2.0-or-later
++#pragma once
++#include <QObject>
++#include <QTimer>
++#include <QString>
++#include <QVariantMap>
++class RosemaryLockStatus final : public QObject
++{
++    Q_OBJECT
++    Q_PROPERTY(bool batteryPresent READ batteryPresent NOTIFY batteryChanged)
++    Q_PROPERTY(int batteryPercent READ batteryPercent NOTIFY batteryChanged)
++    Q_PROPERTY(QString networkKind READ networkKind NOTIFY networkChanged)
++public:
++    explicit RosemaryLockStatus(QObject *parent = nullptr);
++    bool batteryPresent() const { return m_present; }
++    int batteryPercent() const { return m_percent; }
++    QString networkKind() const { return m_network; }
++Q_SIGNALS:
++    void batteryChanged();
++    void networkChanged();
++private:
++    void poll();
++    void setBattery(const QVariantMap &props);
++    void setNetwork(const QVariantMap &props);
++    QTimer m_timer;
++    bool m_batteryPending = false, m_networkPending = false;
++    bool m_present = false;
++    int m_percent = -1;
++    QString m_network;
++};

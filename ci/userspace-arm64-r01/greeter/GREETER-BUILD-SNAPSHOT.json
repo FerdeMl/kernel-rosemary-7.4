@@ -1,0 +1,137 @@
+{
+  "status": "REVIEW_ONLY_NOT_A_BUILD_LOCK",
+  "target": "plasma-login-greeter",
+  "existing_runtime_snapshot": {
+    "gcc-libs": {
+      "version": "16.1.1+r12+g301eb08fa2c5-1",
+      "arch": "aarch64"
+    },
+    "gettext": {
+      "version": "1.0-2",
+      "arch": "aarch64"
+    },
+    "glibc": {
+      "version": "2.43+r22+g8362e8ce10b2-2",
+      "arch": "aarch64"
+    },
+    "kauth": {
+      "version": "6.33.0-1",
+      "arch": "aarch64"
+    },
+    "kcmutils": {
+      "version": "6.33.0-1",
+      "arch": "aarch64"
+    },
+    "kconfig": {
+      "version": "6.33.0-1",
+      "arch": "aarch64"
+    },
+    "kcoreaddons": {
+      "version": "6.33.0-1",
+      "arch": "aarch64"
+    },
+    "kdbusaddons": {
+      "version": "6.33.0-1",
+      "arch": "aarch64"
+    },
+    "ki18n": {
+      "version": "6.33.0-1",
+      "arch": "aarch64"
+    },
+    "kio": {
+      "version": "6.33.0-1",
+      "arch": "aarch64"
+    },
+    "kpackage": {
+      "version": "6.33.0-1",
+      "arch": "aarch64"
+    },
+    "kscreenlocker": {
+      "version": "6.8.4-1",
+      "arch": "aarch64"
+    },
+    "kwindowsystem": {
+      "version": "6.33.0-1",
+      "arch": "aarch64"
+    },
+    "layer-shell-qt": {
+      "version": "6.8.4-1",
+      "arch": "aarch64"
+    },
+    "libkscreen": {
+      "version": "6.8.4-1",
+      "arch": "aarch64"
+    },
+    "libplasma": {
+      "version": "6.8.4-1",
+      "arch": "aarch64"
+    },
+    "libx11": {
+      "version": "1.8.14-1",
+      "arch": "aarch64"
+    },
+    "libxau": {
+      "version": "1.0.12-1",
+      "arch": "aarch64"
+    },
+    "networkmanager": {
+      "version": "1.58.1-3",
+      "arch": "aarch64"
+    },
+    "pam": {
+      "version": "1.7.4-1",
+      "arch": "aarch64"
+    },
+    "plasma-login-manager": {
+      "version": "6.8.4-1",
+      "arch": "aarch64"
+    },
+    "plasma-workspace": {
+      "version": "6.8.4-1",
+      "arch": "aarch64"
+    },
+    "qt6-base": {
+      "version": "6.12.1-2",
+      "arch": "aarch64"
+    },
+    "qt6-declarative": {
+      "version": "6.12.1-1",
+      "arch": "aarch64"
+    },
+    "qt6-shadertools": {
+      "version": "6.12.1-1",
+      "arch": "aarch64"
+    },
+    "qt6-tools": {
+      "version": "6.12.1-1",
+      "arch": "aarch64"
+    },
+    "qt6-translations": {
+      "version": "6.12.1-1",
+      "arch": "any"
+    },
+    "systemd": {
+      "version": "263-1",
+      "arch": "aarch64"
+    },
+    "systemd-libs": {
+      "version": "263-1",
+      "arch": "aarch64"
+    },
+    "upower": {
+      "version": "1.91.6-1",
+      "arch": "aarch64"
+    }
+  },
+  "requested_build_or_runtime_items_absent_from_snapshot": [
+    "cmake",
+    "extra-cmake-modules",
+    "gcc",
+    "kscreen",
+    "libkworkspace",
+    "ninja",
+    "pkgconf",
+    "qt6-wayland"
+  ],
+  "note": "Some absent entries may not be target package names; resolve build-only dependency closure and package signatures against the dated exact Arch ARM repository before CI; do not update runtime baseline wholesale."
+}

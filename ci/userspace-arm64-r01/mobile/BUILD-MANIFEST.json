@@ -1,0 +1,55 @@
+{
+  "package": "plasma-mobile",
+  "version": "6.8.4-1.2",
+  "arch": "aarch64",
+  "baseRecipeSha256": "9c8891d4efb5601b58d1d8ff7d4458d8244e9f8f83b5441e3f5e9dbce6c76080",
+  "sourceTarSha256": "80f0b0f0d5d38c26a4898f9df3d2def9b439b7ff98d639ea21dcadd323e41067",
+  "sourceCommit": "31aaf38d87cf34b01a59773b3a8fcb2da9a5efa0",
+  "sourceSignatureAdmitted": false,
+  "baselineLockSha256": "6305868e9bafaf5ef51c2e87673fb1059ab64a0301c5bd64fb3196a79f394a8e",
+  "buildOnlyLockSha256": "e2b5bfb9155009e7933d36e5a3fb2ad191f7727815b9fffb88ae404cb31b41d9",
+  "patches": [
+    {
+      "name": "0001-native-taskpanel.patch",
+      "sha256": "03b50b305902f82e8d6f2aaab934c3fe63c859db234e23a9b22fd36e10de5e95"
+    },
+    {
+      "name": "0002-folio-convergence-and-pt_BR.patch",
+      "sha256": "ea10aed8c6fe10b635d9e1607e841356ef5d45b3b29aac325b2bea154da8874a"
+    },
+    {
+      "name": "0003-familiar-mobile-native-ux.patch",
+      "sha256": "138d18b450f94de15dcd4b96fbc9ac93c7a5bf440153e80426ae274c6d48ac83"
+    },
+    {
+      "name": "0004-familiar-recents-navigation.patch",
+      "sha256": "bddaeb33d2997ef3e2cc06f660dd253471c4214ab5b1282ad9370c171b671b3a"
+    },
+    {
+      "name": "0005-familiar-folio.patch",
+      "sha256": "78b452b906ef31e2263562f7b019ef68001af1dd7c580e640af3b19c154747d0"
+    },
+    {
+      "name": "0006-minimal-qs-statusbar.patch",
+      "sha256": "b6b2eacd7cd1aaf03dba0fb80b6ff1d1f14bf4279fddd25df73853c1b115bd03"
+    },
+    {
+      "name": "0007-task-default-parameters-compat.patch",
+      "sha256": "ef65b58c0f450a2b9f372a8b04a0afc10ba9af7c87cf0d5f435f4e7d46cc8872"
+    }
+  ],
+  "recipeSha256": "963ad27ab56aa5c41b9d8319e8b96685bf2a8f9d7ce8c0cf0d79f4c8ab93e40c",
+  "buildTargetsImpacted": [
+    "mobileshellplugin",
+    "shellsettingsplugin",
+    "org.kde.plasma.mobile.homescreen.folio",
+    "org.kde.plasma.mobile.taskpanel",
+    "kcm_mobileshell",
+    "kcm_navigation",
+    "KPackage:mobiletaskswitcher",
+    "locale catalogs"
+  ],
+  "buildExecuted": false,
+  "packageInstalled": false,
+  "fullSnapshotSignatureAndResolution": "HOLD"
+}

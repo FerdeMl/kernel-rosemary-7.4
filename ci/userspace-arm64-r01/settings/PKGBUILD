@@ -1,0 +1,46 @@
+# Rosemary Settings review candidate. Not official Arch package.
+pkgname=plasma-settings
+pkgver=26.12.0
+pkgrel=1.2
+pkgdesc='Touch-friendly Plasma Settings with Rosemary mobile presentation'
+arch=(aarch64)
+url='https://invent.kde.org/plasma-mobile/plasma-settings'
+license=(GPL-2.0-or-later)
+depends=(glibc hicolor-icon-theme kcmutils kconfig kcoreaddons kcrash kdbusaddons ki18n kirigami kirigami-addons kitemmodels kitemviews kservice libstdc++ qqc2-desktop-style qt6-base qt6-declarative)
+makedepends=(base-devel cmake extra-cmake-modules ninja)
+checkdepends=(dbus)
+options=('!debug')
+source=("plasma-settings-$pkgver.tar.xz" 'plasma-settings-material-r01.patch')
+sha256sums=('af36de926caf9e5ac15c24cee9fe90bc02af982620b118db3e549e9adeeb69ed'
+            '04c22a730d294b1d358c10f617e580157c3fa74f4599c9c72bb0d5df7e6de95b')
+
+prepare() {
+    cd "$srcdir/plasma-settings-$pkgver"
+    patch --batch --forward --fuzz=0 --dry-run -p1 < "$srcdir/plasma-settings-material-r01.patch"
+    patch --batch --forward --fuzz=0 -p1 < "$srcdir/plasma-settings-material-r01.patch"
+}
+
+build() {
+    cmake -S "$srcdir/plasma-settings-$pkgver" -B "$srcdir/build" -G Ninja \
+        -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=None -DBUILD_TESTING=ON \
+        -DKDE_INSTALL_LIBDIR=lib -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
+    cmake --build "$srcdir/build" --parallel 2
+}
+
+check() {
+    local smoke="$srcdir/rosemary-settings-ctest.log"
+    if ! dbus-run-session -- env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+        QML_DISABLE_DISK_CACHE=1 ctest --test-dir "$srcdir/build" -V -R '^smoketest$' --no-tests=error > "$smoke" 2>&1; then
+        cat "$smoke"
+        return 1
+    fi
+    cat "$smoke"
+    if grep -E 'TypeError:|ReferenceError:|[Tt]ype .+ unavailable|module ".+" is not installed|failed to load component' "$smoke"; then
+        return 1
+    fi
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+}
+

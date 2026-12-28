@@ -1,0 +1,508 @@
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index b0e1b54..45e2b88 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -22,6 +22,7 @@ qt_target_qml_sources(plasma-settings
+         qml/SidebarDelegate.qml
+         qml/SidebarSubCategoryPage.qml
+         qml/Main.qml
++        qml/MaterialTokens.js
+         qml/components/PageContainer.qml
+         qml/components/PageHeader.qml
+         qml/components/PageStack.qml
+diff --git a/src/modulesproxymodel.cpp b/src/modulesproxymodel.cpp
+index 4e22090..e2b8ba5 100644
+--- a/src/modulesproxymodel.cpp
++++ b/src/modulesproxymodel.cpp
+@@ -7,6 +7,8 @@
+ 
+ #include "modulesproxymodel.h"
+ 
++#include <QRegularExpression>
++
+ ModulesProxyModel::ModulesProxyModel(QObject *parent)
+     : KCategorizedSortFilterProxyModel{parent}
+ {
+@@ -31,7 +33,7 @@ void ModulesProxyModel::setFilterString(QString filterString)
+ {
+     if (filterString != m_filterString) {
+         m_filterString = filterString;
+-        KCategorizedSortFilterProxyModel::setFilterRegularExpression(QStringLiteral(".*") + m_filterString + QStringLiteral(".*"));
++        KCategorizedSortFilterProxyModel::setFilterRegularExpression(QRegularExpression::escape(m_filterString));
+         Q_EMIT filterStringChanged();
+     }
+ }
+diff --git a/src/qml/KCMPageContainer.qml b/src/qml/KCMPageContainer.qml
+index c3a0f75..a824320 100644
+--- a/src/qml/KCMPageContainer.qml
++++ b/src/qml/KCMPageContainer.qml
+@@ -24,21 +24,22 @@ Kirigami.Page {
+ 
+     signal applyClicked()
+ 
+-    title: internalPage.title
++    title: internalPage?.title ?? ""
+ 
+     topPadding: 0
+     leftPadding: 0
+     rightPadding: 0
+     bottomPadding: 0
+ 
+-    flickable: internalPage.flickable
++    flickable: internalPage?.flickable ?? null
+ 
+     onInternalPageChanged: {
++        if (!internalPage) return;
+         internalPage.parent = contentItem;
+         internalPage.anchors.fill = contentItem;
+     }
+     onActiveFocusChanged: {
+-        if (activeFocus) {
++        if (activeFocus && internalPage) {
+             internalPage.forceActiveFocus();
+         }
+     }
+@@ -54,9 +55,9 @@ Kirigami.Page {
+         Connections {
+             target: internalPage
+             function onActionsChanged() {
+-                root.actions.clear();
++                container.actions.length = 0;
+                 for (let action of internalPage.actions) {
+-                    root.actions.push(action);
++                    container.actions.push(action);
+                 }
+             }
+         },
+diff --git a/src/qml/Main.qml b/src/qml/Main.qml
+index 53a28fe..149768e 100644
+--- a/src/qml/Main.qml
++++ b/src/qml/Main.qml
+@@ -133,7 +133,6 @@ Kirigami.AbstractApplicationWindow {
+ 
+     function openModule(index) {
+         SettingsApp.loadModule(index);
+-        console.log('load new module ' + index);
+ 
+         clearKCMPages();
+         loadActiveKCMPage();
+@@ -142,9 +141,9 @@ Kirigami.AbstractApplicationWindow {
+     function clearKCMPages() {
+         while (pageStack.depth > root.popKCMDepth()) {
+             if (pageStack.depth === 1) {
+-                pageStack.clear();
++                pageStack.clear(QQC2.StackView.Immediate);
+             } else {
+-                pageStack.pop();
++                pageStack.pop(pageStack.get(pageStack.depth - 2), QQC2.StackView.Immediate);
+             }
+         }
+     }
+@@ -170,7 +169,8 @@ Kirigami.AbstractApplicationWindow {
+         }
+ 
+         // Only add the kcm page if it is valid
+-        if (SettingsApp.activeModule.valid) {
++        const module = SettingsApp.activeModule;
++        if (module.valid && module.kcm && module.kcm.mainUi) {
+             // Destroy old kcm page
+             if (loadedKCMPage) {
+                 loadedKCMPage.destroy();
+@@ -178,7 +178,7 @@ Kirigami.AbstractApplicationWindow {
+ 
+             loadedKCMPage = kcmContainer.createObject(
+                 pageStack,
+-                {"kcm": SettingsApp.activeModule.kcm, "internalPage": SettingsApp.activeModule.kcm.mainUi}
++                {"kcm": module.kcm, "internalPage": module.kcm.mainUi}
+             );
+             loadedKCMPage.loadKCM();
+ 
+diff --git a/src/qml/MaterialTokens.js b/src/qml/MaterialTokens.js
+new file mode 100644
+index 0000000..1848e28
+--- /dev/null
++++ b/src/qml/MaterialTokens.js
+@@ -0,0 +1,15 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++.pragma library
++var baseDark = "#0d1720"
++var surfaceDark = "#1b2b36"
++var surfaceRaisedDark = "#263e48"
++var iconDark = "#314c56"
++var textDark = "#e8f6f2"
++var textSubtleDark = "#a7c0c4"
++var accentDark = "#9ce6d0"
++var gutter = 24
++var radius = 24
++var minimumTarget = 48
++function dark(c) {
++    return c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722 < 0.45
++}
+diff --git a/src/qml/SidebarCategoriesPage.qml b/src/qml/SidebarCategoriesPage.qml
+index c8a19ac..6a68ee6 100644
+--- a/src/qml/SidebarCategoriesPage.qml
++++ b/src/qml/SidebarCategoriesPage.qml
+@@ -10,6 +10,7 @@ import QtQuick.Controls as QQC2
+ import org.kde.kirigami as Kirigami
+ 
+ import org.kde.plasma.settings
++import "MaterialTokens.js" as Material
+ 
+ Kirigami.ScrollablePage {
+     id: root
+@@ -19,6 +20,11 @@ Kirigami.ScrollablePage {
+     Kirigami.Theme.inherit: false
+ 
+     property bool searchMode: false
++    readonly property bool darkPalette: Material.dark(Kirigami.Theme.backgroundColor)
++    readonly property int horizontalGutter: Math.min(Material.gutter, Math.max(8, Math.floor(width / 18)))
++    readonly property color pageColor: darkPalette ? Material.baseDark : Kirigami.Theme.backgroundColor
++
++    background: Rectangle { color: root.pageColor }
+ 
+     leftPadding: 0
+     rightPadding: 0
+@@ -27,39 +33,53 @@ Kirigami.ScrollablePage {
+ 
+     signal delegateClicked(index: var, pluginId: string, isCategory: bool)
+ 
+-    header: QQC2.ToolBar {
+-        Layout.fillWidth: true
+-        position: QQC2.ToolBar.Header
+-
++    header: ColumnLayout {
++        spacing: 8
++        Item { Layout.preferredHeight: 8 }
++        Kirigami.Heading {
++            Layout.fillWidth: true
++            Layout.leftMargin: root.horizontalGutter
++            Layout.rightMargin: root.horizontalGutter
++            text: i18n("Settings")
++            level: 1
++            font.pixelSize: applicationWindow().isWidescreen ? 25 : 33
++            font.weight: Font.DemiBold
++            color: root.darkPalette ? Material.textDark : Kirigami.Theme.textColor
++            elide: Text.ElideRight
++            Accessible.role: Accessible.Heading
++        }
+         RowLayout {
+-            spacing: Kirigami.Units.smallSpacing
+-            anchors.fill: parent
+-
+-            Item {
+-                id: heightMetrics
+-                implicitHeight: applicationWindow().pageHeaderTextHeight
+-            }
+-
++            Layout.fillWidth: true
++            Layout.leftMargin: root.horizontalGutter
++            Layout.rightMargin: root.horizontalGutter
++            spacing: 4
+             Kirigami.SearchField {
+                 id: searchField
+                 Layout.fillWidth: true
++                Layout.minimumHeight: Material.minimumTarget
+                 autoAccept: true
+-                placeholderText: i18n("Search…")
++                placeholderText: i18n("Search.")
+                 onAccepted: SettingsApp.filterString = searchField.text
+-
+-                Kirigami.Theme.inherit: false
+-                Kirigami.Theme.colorSet: Kirigami.Theme.View
++                color: root.darkPalette ? Material.textDark : Kirigami.Theme.textColor
++                placeholderTextColor: root.darkPalette ? Material.textSubtleDark : Kirigami.Theme.disabledTextColor
++                background: Rectangle {
++                    color: root.darkPalette ? Material.surfaceDark
++                        : Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.06)
++                    radius: Material.radius
++                    border.width: searchField.activeFocus ? 2 : 0
++                    border.color: root.darkPalette ? Material.accentDark : Kirigami.Theme.highlightColor
++                }
+             }
+-
+             QQC2.ToolButton {
+-                icon.name: 'application-menu'
++                Layout.minimumWidth: Material.minimumTarget
++                Layout.minimumHeight: Material.minimumTarget
++                icon.name: "application-menu"
+ 
+                 Accessible.role: Accessible.ButtonMenu
+                 Accessible.name: i18n("Show menu")
+                 QQC2.ToolTip.text: Accessible.name
+                 QQC2.ToolTip.visible: hovered && !pressed
+                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+-
+                 onClicked: {
+                     if (!menu.visible) {
+                         menu.open()
+@@ -69,32 +89,27 @@ Kirigami.ScrollablePage {
+                 QQC2.Menu {
+                     id: menu
+                     y: parent.height
+-
+                     QQC2.MenuItem {
+                         text: i18n("Show Modules for All Platforms")
+-                        icon.name: 'show-all-effects'
++                        icon.name: "show-all-effects"
+                         checkable: true
+-                        onTriggered: {
+-                            SettingsApp.showAllModules = checked;
+-                        }
+-
+-                        Binding on checked {
+-                            value: SettingsApp.showAllModules
+-                        }
++                        onTriggered: SettingsApp.showAllModules = checked
++                        Binding on checked { value: SettingsApp.showAllModules }
+                     }
+                     QQC2.MenuItem {
+                         text: i18n("About Plasma Settings")
+-                        icon.name: 'org.kde.mobile.plasmasettings'
++                        icon.name: "org.kde.mobile.plasmasettings"
+                         onTriggered: applicationWindow().pageStack.push(Qt.createComponent("org.kde.kirigamiaddons.formcard", "AboutPage"))
+                     }
+                     QQC2.MenuItem {
+                         text: i18n("About KDE")
+-                        icon.name: 'kde'
++                        icon.name: "kde"
+                         onTriggered: applicationWindow().pageStack.push(Qt.createComponent("org.kde.kirigamiaddons.formcard", "AboutKDEPage"))
+                     }
+                 }
+             }
+         }
++        Item { Layout.preferredHeight: 4 }
+     }
+ 
+     // Bind active index of listview
+@@ -132,12 +147,14 @@ Kirigami.ScrollablePage {
+             required property int index
+             required property string pluginId
+             required property string name
++            required property string description
+             required property string iconName
+             required property bool isCategory
+             required property bool isKCM
+             property string categoryDisplayRole
+ 
+             text: name
++            subtitle: description
+             icon.name: iconName
+ 
+             highlighted: ListView.isCurrentItem
+diff --git a/src/qml/SidebarDelegate.qml b/src/qml/SidebarDelegate.qml
+index 4c4d40b..a549074 100644
+--- a/src/qml/SidebarDelegate.qml
++++ b/src/qml/SidebarDelegate.qml
+@@ -9,62 +9,104 @@ import QtQuick.Controls as Controls
+ import QtQuick.Layouts
+ import org.kde.kirigami as Kirigami
+ import org.kde.kirigamiaddons.delegates as Delegates
++import "MaterialTokens.js" as Material
+ 
+ Delegates.RoundedItemDelegate {
+     id: root
+ 
+-    // Avoids annoying hover feedback being left behind when scrolling with touch
+     hoverEnabled: !Kirigami.Settings.isMobile
+ 
+     property bool showArrow: false
+-
+-    padding: Kirigami.Settings.isMobile ? (Kirigami.Units.largeSpacing + Kirigami.Units.smallSpacing) : Kirigami.Units.largeSpacing
+-    spacing: Kirigami.Settings.isMobile ? Kirigami.Units.gridUnit : Kirigami.Units.largeSpacing
+-    icon.width: Kirigami.Units.iconSizes.smallMedium
+-    icon.height: Kirigami.Units.iconSizes.smallMedium
++    property string subtitle: ""
++    readonly property bool darkPalette: Material.dark(Kirigami.Theme.backgroundColor)
++    readonly property int horizontalGutter: Math.min(Material.gutter, Math.max(8, Math.floor(width / 18)))
++    readonly property color normalText: darkPalette ? Material.textDark : Kirigami.Theme.textColor
++    readonly property color mutedText: darkPalette ? Material.textSubtleDark : Kirigami.Theme.disabledTextColor
++    readonly property color accent: darkPalette ? Material.accentDark : Kirigami.Theme.highlightColor
++
++    Accessible.name: text
++    Accessible.description: subtitle
++
++    implicitHeight: Math.max(Material.minimumTarget + 12, implicitContentHeight + topPadding + bottomPadding)
++    leftInset: horizontalGutter
++    rightInset: horizontalGutter
++    topInset: 3
++    bottomInset: 3
++    leftPadding: horizontalGutter + 12
++    rightPadding: horizontalGutter + 12
++    topPadding: 8
++    bottomPadding: 8
++    spacing: 12
++
++    background: Rectangle {
++        radius: Material.radius
++        color: root.darkPalette
++            ? (root.highlighted || root.down || root.hovered ? Material.surfaceRaisedDark : Material.surfaceDark)
++            : (root.highlighted || root.down || root.hovered
++                ? Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, root.accent, 0.18)
++                : Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.06))
++        border.width: root.visualFocus ? 2 : 0
++        border.color: root.accent
++    }
+ 
+     contentItem: RowLayout {
+         spacing: root.spacing
+ 
+-        Kirigami.Icon {
+-            implicitWidth: root.icon.width
+-            implicitHeight: root.icon.height
+-            source: root.icon.name ?? "question"
+-
++        Rectangle {
++            Layout.preferredWidth: 36
++            Layout.preferredHeight: 36
++            Layout.alignment: Qt.AlignVCenter
++            radius: width / 2
++            color: root.darkPalette ? Material.iconDark
++                : Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, root.accent, 0.20)
+             Accessible.ignored: true
+ 
+-            Layout.leftMargin: Kirigami.Units.smallSpacing
+-            Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
++            Kirigami.Icon {
++                anchors.centerIn: parent
++                width: 20
++                height: 20
++                source: root.icon.name || "preferences-system"
++                color: root.accent
++                Accessible.ignored: true
++            }
+         }
+ 
+-        Controls.Label {
+-            id: label
+-
+-            text: root.text
+-            elide: Text.ElideRight
+-            opacity: root.display !== Controls.AbstractButton.TextOnly ? 1 : 0
+-
+-            Accessible.ignored: true
+-
++        ColumnLayout {
+             Layout.fillWidth: true
+             Layout.alignment: Qt.AlignVCenter
++            spacing: 2
++
++            Controls.Label {
++                Layout.fillWidth: true
++                text: root.text
++                color: root.normalText
++                font.pixelSize: 16
++                font.weight: Font.DemiBold
++                elide: Text.ElideRight
++                textFormat: Text.PlainText
++                Accessible.ignored: true
++            }
+ 
+-            Behavior on opacity {
+-                NumberAnimation {
+-                    duration: Kirigami.Units.longDuration
+-                    easing.type: Easing.InOutQuad
+-                }
++            Controls.Label {
++                Layout.fillWidth: true
++                visible: root.subtitle.length > 0
++                text: root.subtitle
++                color: root.mutedText
++                font.pixelSize: 12
++                elide: Text.ElideRight
++                textFormat: Text.PlainText
++                Accessible.ignored: true
+             }
+         }
+ 
+         Kirigami.Icon {
+-            opacity: delegate.showArrow ? 0.7 : 0.0
++            visible: root.showArrow
+             source: LayoutMirroring.enabled ? "go-next-symbolic-rtl" : "go-next-symbolic"
+-
+-            Layout.rightMargin: Kirigami.Units.smallSpacing
++            color: root.accent
+             Layout.alignment: Qt.AlignVCenter
+-            Layout.preferredWidth: Kirigami.Units.iconSizes.small
+-            Layout.preferredHeight: Kirigami.Units.iconSizes.small
++            Layout.preferredWidth: 16
++            Layout.preferredHeight: 16
++            Accessible.ignored: true
+         }
+     }
+ }
+diff --git a/src/qml/SidebarSubCategoryPage.qml b/src/qml/SidebarSubCategoryPage.qml
+index 3580331..d9a124f 100644
+--- a/src/qml/SidebarSubCategoryPage.qml
++++ b/src/qml/SidebarSubCategoryPage.qml
+@@ -10,6 +10,7 @@ import QtQuick.Controls as QQC2
+ import org.kde.kirigami as Kirigami
+ 
+ import org.kde.plasma.settings
++import "MaterialTokens.js" as Material
+ 
+ Kirigami.ScrollablePage {
+     id: root
+@@ -25,14 +26,18 @@ Kirigami.ScrollablePage {
+     bottomPadding: 0
+ 
+     signal popPage()
++    readonly property bool darkPalette: Material.dark(Kirigami.Theme.backgroundColor)
++    readonly property color pageColor: darkPalette ? Material.baseDark : Kirigami.Theme.backgroundColor
++    background: Rectangle { color: root.pageColor }
+ 
+     header: QQC2.ToolBar {
+         Layout.fillWidth: true
+         position: QQC2.ToolBar.Header
++        background: Rectangle { color: root.pageColor }
+ 
+         QQC2.ToolButton {
+             id: backButton
+-            implicitHeight: applicationWindow().pageHeaderTextHeight
++            implicitHeight: Math.max(Material.minimumTarget, applicationWindow().pageHeaderTextHeight)
+ 
+             anchors.left: parent.left
+             anchors.top: parent.top
+@@ -53,6 +58,7 @@ Kirigami.ScrollablePage {
+                 Kirigami.Heading {
+                     level: 1
+                     text: root.title
++                    color: root.darkPalette ? Material.textDark : Kirigami.Theme.textColor
+                     elide: Text.ElideRight
+                     Layout.alignment: Qt.AlignVCenter
+                     Layout.fillWidth: true
+@@ -76,6 +82,8 @@ Kirigami.ScrollablePage {
+     ListView {
+         id: listView
+         model: SettingsApp.subCategoryModel
++        reuseItems: true
++        boundsBehavior: Flickable.StopAtBounds
+ 
+         activeFocusOnTab: true
+         keyNavigationWraps: true
+@@ -88,9 +96,11 @@ Kirigami.ScrollablePage {
+             required property int index
+             required property string pluginId
+             required property var name
++            required property string description
+             required property string iconName
+ 
+             text: name
++            subtitle: description
+             icon.name: iconName
+ 
+             highlighted: ListView.isCurrentItem
+diff --git a/src/settingsapp.cpp b/src/settingsapp.cpp
+index 933567d..bacf047 100644
+--- a/src/settingsapp.cpp
++++ b/src/settingsapp.cpp
+@@ -86,6 +86,10 @@ QString SettingsApp::filterString() const
+ 
+ void SettingsApp::setFilterString(QString filterString)
+ {
++    filterString = filterString.trimmed();
++    if (m_filterString == filterString) {
++        return;
++    }
+     m_filterString = filterString;
+     m_searchModel->setFilterString(m_filterString);
+     Q_EMIT filterStringChanged();

@@ -1,0 +1,658 @@
+{
+  "source_review_lock_sha256": "e2b5bfb9155009e7933d36e5a3fb2ad191f7727815b9fffb88ae404cb31b41d9",
+  "archives": {
+    "autoconf": {
+      "ARCH": "any",
+      "FILENAME": "autoconf-2.73-1-any.pkg.tar.xz",
+      "NAME": "autoconf",
+      "SHA256SUM": "c8acb38a598cff1d5c9c835d3cbdf15c899e9c3491d6bb5b82848142f12775f4",
+      "VERSION": "2.73-1",
+      "depends": [
+        "awk",
+        "m4",
+        "diffutils",
+        "perl",
+        "sh"
+      ],
+      "pgp_metadata_sha256": "fa9166861723b12004a34473f5bd0cd04fe856895def0ec6e27d1c0ababd5820",
+      "provides": [],
+      "repo": "core"
+    },
+    "automake": {
+      "ARCH": "any",
+      "FILENAME": "automake-1.20-1-any.pkg.tar.xz",
+      "NAME": "automake",
+      "SHA256SUM": "a0cdfb48a5dab95d75af658423d2fc365c04321204455c3c149443cc74f36d15",
+      "VERSION": "1.20-1",
+      "depends": [
+        "perl",
+        "bash"
+      ],
+      "pgp_metadata_sha256": "5ff7803d12a8366bb6be59c936fcc6b4b2aca2d9ac17abf0fb370262ad01f12b",
+      "provides": [],
+      "repo": "core"
+    },
+    "base-devel": {
+      "ARCH": "any",
+      "FILENAME": "base-devel-1-2-any.pkg.tar.xz",
+      "NAME": "base-devel",
+      "SHA256SUM": "b6c4d21b8fbea0d5c31d4aceefa7e9593f433b702c3e419678065a4856ea0b38",
+      "VERSION": "1-2",
+      "depends": [
+        "archlinux-keyring",
+        "autoconf",
+        "automake",
+        "binutils",
+        "bison",
+        "debugedit",
+        "fakeroot",
+        "file",
+        "findutils",
+        "flex",
+        "gawk",
+        "gcc",
+        "gettext",
+        "grep",
+        "groff",
+        "gzip",
+        "libtool",
+        "m4",
+        "make",
+        "pacman",
+        "patch",
+        "pkgconf",
+        "sed",
+        "sudo",
+        "texinfo",
+        "which"
+      ],
+      "pgp_metadata_sha256": "ce0b6cfb4ea87fb7b52adadc73fe06aa5324411f6000d8b8cf4583108f368c85",
+      "provides": [],
+      "repo": "core"
+    },
+    "bison": {
+      "ARCH": "aarch64",
+      "FILENAME": "bison-3.8.2-8-aarch64.pkg.tar.xz",
+      "NAME": "bison",
+      "SHA256SUM": "a53f8b72c6d58715a822754311ab20dd4fc8468183bb3ab459cf564503dbbe8c",
+      "VERSION": "3.8.2-8",
+      "depends": [
+        "gettext",
+        "glibc",
+        "m4",
+        "sh"
+      ],
+      "pgp_metadata_sha256": "84528c45bc10862792b173eec76d19d3c583c20266be8a1c9c05cf6129c007f5",
+      "provides": [],
+      "repo": "core"
+    },
+    "boost-libs": {
+      "ARCH": "aarch64",
+      "FILENAME": "boost-libs-1.93.0-1-aarch64.pkg.tar.xz",
+      "NAME": "boost-libs",
+      "SHA256SUM": "c0c902f6796bff337eb6d54227abb6aed315064e8bebf687c0c111fc7ca1bec5",
+      "VERSION": "1.93.0-1",
+      "depends": [
+        "bzip2",
+        "glibc",
+        "icu",
+        "libgcc",
+        "libstdc++",
+        "xz",
+        "zlib",
+        "zstd"
+      ],
+      "pgp_metadata_sha256": "6bcaf72ed8d03e5855be5cf3691bb54263dbd727202c26f0f6cef2c5e77dd798",
+      "provides": [
+        "libboost_atomic.so=1.93.0-64",
+        "libboost_charconv.so=1.93.0-64",
+        "libboost_chrono.so=1.93.0-64",
+        "libboost_cobalt.so=1.93.0-64",
+        "libboost_context.so=1.93.0-64",
+        "libboost_contract.so=1.93.0-64",
+        "libboost_coroutine.so=1.93.0-64",
+        "libboost_date_time.so=1.93.0-64",
+        "libboost_fiber.so=1.93.0-64",
+        "libboost_filesystem.so=1.93.0-64",
+        "libboost_graph.so=1.93.0-64",
+        "libboost_graph_parallel.so=1.93.0-64",
+        "libboost_iostreams.so=1.93.0-64",
+        "libboost_json.so=1.93.0-64",
+        "libboost_locale.so=1.93.0-64",
+        "libboost_log.so=1.93.0-64",
+        "libboost_log_setup.so=1.93.0-64",
+        "libboost_math_c99.so=1.93.0-64",
+        "libboost_math_c99f.so=1.93.0-64",
+        "libboost_math_c99l.so=1.93.0-64",
+        "libboost_math_tr1.so=1.93.0-64",
+        "libboost_math_tr1f.so=1.93.0-64",
+        "libboost_math_tr1l.so=1.93.0-64",
+        "libboost_mpi.so=1.93.0-64",
+        "libboost_mpi_python314.so=1.93.0-64",
+        "libboost_nowide.so=1.93.0-64",
+        "libboost_numpy314.so=1.93.0-64",
+        "libboost_prg_exec_monitor.so=1.93.0-64",
+        "libboost_process.so=1.93.0-64",
+        "libboost_program_options.so=1.93.0-64",
+        "libboost_python314.so=1.93.0-64",
+        "libboost_random.so=1.93.0-64",
+        "libboost_regex.so=1.93.0-64",
+        "libboost_serialization.so=1.93.0-64",
+        "libboost_stacktrace_addr2line.so=1.93.0-64",
+        "libboost_stacktrace_basic.so=1.93.0-64",
+        "libboost_stacktrace_from_exception.so=1.93.0-64",
+        "libboost_stacktrace_noop.so=1.93.0-64",
+        "libboost_thread.so=1.93.0-64",
+        "libboost_timer.so=1.93.0-64",
+        "libboost_type_erasure.so=1.93.0-64",
+        "libboost_unit_test_framework.so=1.93.0-64",
+        "libboost_url.so=1.93.0-64",
+        "libboost_wave.so=1.93.0-64",
+        "libboost_wserialization.so=1.93.0-64"
+      ],
+      "repo": "extra"
+    },
+    "cmake": {
+      "ARCH": "aarch64",
+      "FILENAME": "cmake-4.5.2-1-aarch64.pkg.tar.xz",
+      "NAME": "cmake",
+      "SHA256SUM": "7069efcf99c0f2c42064170cc5b1d38282ef0c16c27368721ed21ff5599ca4b2",
+      "VERSION": "4.5.2-1",
+      "depends": [
+        "cppdap",
+        "curl",
+        "expat",
+        "glibc",
+        "hicolor-icon-theme",
+        "jsoncpp",
+        "libarchive",
+        "libgcc",
+        "libstdc++",
+        "libuv",
+        "ncurses",
+        "rhash",
+        "zlib"
+      ],
+      "pgp_metadata_sha256": "529bcd909a7f2829807c86169217f0e297fcd1bc70fb21d0db8a72a80d80ad32",
+      "provides": [],
+      "repo": "extra"
+    },
+    "cpio": {
+      "ARCH": "aarch64",
+      "FILENAME": "cpio-2.15-3-aarch64.pkg.tar.xz",
+      "NAME": "cpio",
+      "SHA256SUM": "596b6371550dce4a855b5c14396d291b26848f3493d76dcb3298a83e780a90e0",
+      "VERSION": "2.15-3",
+      "depends": [
+        "glibc"
+      ],
+      "pgp_metadata_sha256": "dc516604f148d7c5fe415fa31becdf57ab6a36640f1df130e041421ff11f309c",
+      "provides": [],
+      "repo": "extra"
+    },
+    "cppdap": {
+      "ARCH": "aarch64",
+      "FILENAME": "cppdap-1.58.0-3-aarch64.pkg.tar.xz",
+      "NAME": "cppdap",
+      "SHA256SUM": "daf4c7990af45016ffa92b9af8f995dd816ef9755e181dc634a6aab15452cdab",
+      "VERSION": "1.58.0-3",
+      "depends": [
+        "glibc",
+        "libgcc",
+        "libstdc++"
+      ],
+      "pgp_metadata_sha256": "b1143c49923555f5f5c997f384ec5c23f4a561ea05c37b7d526000dea8c2c843",
+      "provides": [],
+      "repo": "extra"
+    },
+    "debugedit": {
+      "ARCH": "aarch64",
+      "FILENAME": "debugedit-5.4-1-aarch64.pkg.tar.xz",
+      "NAME": "debugedit",
+      "SHA256SUM": "fb12458915bd3e7601603342c64cd247bdab5a1404d5afba4028d9f175cef2b0",
+      "VERSION": "5.4-1",
+      "depends": [
+        "glibc",
+        "libelf",
+        "xxhash",
+        "cpio",
+        "elfutils",
+        "gdb"
+      ],
+      "pgp_metadata_sha256": "66956840f54543ec9599556a607c3994e7d536e5b6eae14d8123eb7173649d1f",
+      "provides": [],
+      "repo": "core"
+    },
+    "diffutils": {
+      "ARCH": "aarch64",
+      "FILENAME": "diffutils-3.12-2-aarch64.pkg.tar.xz",
+      "NAME": "diffutils",
+      "SHA256SUM": "9ad7b66fac2b6094f14d924476fa4efadf81536efde06b29ef5a3e5737e22924",
+      "VERSION": "3.12-2",
+      "depends": [
+        "glibc",
+        "bash"
+      ],
+      "pgp_metadata_sha256": "e3be37c680386a36acd7542c53a378bb7d35b55103c79168b181dbcdd3409607",
+      "provides": [],
+      "repo": "core"
+    },
+    "elfutils": {
+      "ARCH": "aarch64",
+      "FILENAME": "elfutils-0.197-1-aarch64.pkg.tar.xz",
+      "NAME": "elfutils",
+      "SHA256SUM": "dd2b30b9047f37aa3059c5c314681d00888cc3b31320a4f530b1f13bc7a4f24d",
+      "VERSION": "0.197-1",
+      "depends": [
+        "glibc",
+        "json-c",
+        "libjson-c.so=5-64",
+        "libarchive",
+        "libarchive.so=13-64",
+        "libelf=0.197",
+        "libgcc",
+        "libstdc++",
+        "sh"
+      ],
+      "pgp_metadata_sha256": "c31f47b6fc8cf1b5c2c488e946e1630c1a4257e80a8987880120842bea1669c0",
+      "provides": [],
+      "repo": "core"
+    },
+    "extra-cmake-modules": {
+      "ARCH": "any",
+      "FILENAME": "extra-cmake-modules-6.33.0-1-any.pkg.tar.xz",
+      "NAME": "extra-cmake-modules",
+      "SHA256SUM": "7faa978053fdc76221669e2d7c3cdaaf356b5aff913efd651f917cc058e2729d",
+      "VERSION": "6.33.0-1",
+      "depends": [
+        "cmake"
+      ],
+      "pgp_metadata_sha256": "47d0c3f87af27b32bb4edb9ff5b27c0f55f7746e32d99a98762e156c25ef6569",
+      "provides": [],
+      "repo": "extra"
+    },
+    "fakeroot": {
+      "ARCH": "aarch64",
+      "FILENAME": "fakeroot-2:1.37.2-1-aarch64.pkg.tar.xz",
+      "NAME": "fakeroot",
+      "SHA256SUM": "04566092fc250f4117120b241fca461310fcdb96f5681520442731207887c339",
+      "VERSION": "2:1.37.2-1",
+      "depends": [
+        "glibc",
+        "filesystem",
+        "sed",
+        "util-linux",
+        "sh"
+      ],
+      "pgp_metadata_sha256": "f5d109d390c6ce07938a291089282cecf7b83a1321c5c20f2ea3092e531042b9",
+      "provides": [],
+      "repo": "core"
+    },
+    "flex": {
+      "ARCH": "aarch64",
+      "FILENAME": "flex-2.7.20-1-aarch64.pkg.tar.xz",
+      "NAME": "flex",
+      "SHA256SUM": "d34d0fc866f342532fe230b29351bc75073cba8ca9e460c51fa4e5a1d10543e0",
+      "VERSION": "2.7.20-1",
+      "depends": [
+        "glibc",
+        "m4",
+        "sh"
+      ],
+      "pgp_metadata_sha256": "54d5d8250d23ab8721d69622e4c856b0b6e923fb5f703cb923460a6a1128227c",
+      "provides": [],
+      "repo": "core"
+    },
+    "gc": {
+      "ARCH": "aarch64",
+      "FILENAME": "gc-8.2.12-2-aarch64.pkg.tar.xz",
+      "NAME": "gc",
+      "SHA256SUM": "d39155c58892f03ef48bf7c95c46a02feb4628aa08e84183e07d5546a4d88ea0",
+      "VERSION": "8.2.12-2",
+      "depends": [
+        "libstdc++"
+      ],
+      "pgp_metadata_sha256": "a75ca891ca838302584e8ea48801c78332e5a8120decf9a2a54c1aa903441e69",
+      "provides": [],
+      "repo": "core"
+    },
+    "gcc": {
+      "ARCH": "aarch64",
+      "FILENAME": "gcc-16.1.1+r12+g301eb08fa2c5-1-aarch64.pkg.tar.xz",
+      "NAME": "gcc",
+      "SHA256SUM": "067a2aa64f5c7e626e3910fed6fd1f173a1fd9eb6bebaebdd7a7f5be58e170c4",
+      "VERSION": "16.1.1+r12+g301eb08fa2c5-1",
+      "depends": [
+        "libasan=16.1.1+r12+g301eb08fa2c5-1",
+        "libgcc=16.1.1+r12+g301eb08fa2c5-1",
+        "liblsan=16.1.1+r12+g301eb08fa2c5-1",
+        "libstdc++=16.1.1+r12+g301eb08fa2c5-1",
+        "libtsan=16.1.1+r12+g301eb08fa2c5-1",
+        "libubsan=16.1.1+r12+g301eb08fa2c5-1",
+        "binutils>=2.28",
+        "glibc>=2.27",
+        "gmp",
+        "libisl.so=23-64",
+        "libmpc",
+        "mpfr",
+        "zlib",
+        "zstd"
+      ],
+      "pgp_metadata_sha256": "f3df179e379e2d66ad8dcb998bcea8b7331172276a525ccf5fa78f8146342204",
+      "provides": [],
+      "repo": "core"
+    },
+    "gdb": {
+      "ARCH": "aarch64",
+      "FILENAME": "gdb-18.1-5-aarch64.pkg.tar.xz",
+      "NAME": "gdb",
+      "SHA256SUM": "394836f4554beb85907bdbef82d03895e5b4f7d5b7b4122b27c0caaae8c1d1cb",
+      "VERSION": "18.1-5",
+      "depends": [
+        "bash",
+        "expat",
+        "libgcc",
+        "libstdc++",
+        "gdb-common=18.1",
+        "glibc",
+        "gmp",
+        "libelf",
+        "liblzma.so=5-64",
+        "libmpfr.so=6-64",
+        "libncursesw.so=6-64",
+        "libreadline.so=8-64",
+        "libxxhash.so=0-64",
+        "libzstd.so=1-64",
+        "mpfr",
+        "ncurses",
+        "python",
+        "readline",
+        "source-highlight",
+        "xxhash",
+        "xz",
+        "zstd"
+      ],
+      "pgp_metadata_sha256": "a2f25914184e7bce3bb26714ac2857a1f063f0fae4ffff0461dc11e1fd0f187f",
+      "provides": [
+        "gdb-minimal"
+      ],
+      "repo": "extra"
+    },
+    "gdb-common": {
+      "ARCH": "aarch64",
+      "FILENAME": "gdb-common-18.1-5-aarch64.pkg.tar.xz",
+      "NAME": "gdb-common",
+      "SHA256SUM": "b2c46b64605931c81cd1a0deee283cbdb5f0285aff705dc88554f3cee68f6066",
+      "VERSION": "18.1-5",
+      "depends": [
+        "python"
+      ],
+      "pgp_metadata_sha256": "c745ba1dd134b7f334ea2c84c034b9b06d9c6f38deec45b6c8b37abc6b1d86d8",
+      "provides": [],
+      "repo": "extra"
+    },
+    "groff": {
+      "ARCH": "aarch64",
+      "FILENAME": "groff-1.24.2-1-aarch64.pkg.tar.xz",
+      "NAME": "groff",
+      "SHA256SUM": "a68225c6b46bb72f80e2bf7349588042785fabf32b1c9f60e8e59919085a762c",
+      "VERSION": "1.24.2-1",
+      "depends": [
+        "glibc",
+        "libgcc",
+        "libstdc++",
+        "perl"
+      ],
+      "pgp_metadata_sha256": "7bbcce9dbce14f1701763b8ee259060f2be58a5c727482edea5a82d6cb289783",
+      "provides": [],
+      "repo": "core"
+    },
+    "guile": {
+      "ARCH": "aarch64",
+      "FILENAME": "guile-3.0.12-1-aarch64.pkg.tar.xz",
+      "NAME": "guile",
+      "SHA256SUM": "7230d6a893b7222098a919dc2f5ef1b36c1f9a476e68049cb2f3f33ca0118a0a",
+      "VERSION": "3.0.12-1",
+      "depends": [
+        "gmp",
+        "ncurses",
+        "libunistring",
+        "gc",
+        "libffi",
+        "libxcrypt"
+      ],
+      "pgp_metadata_sha256": "465deb8be5bffe22bcbee5c020dcd84ada2a4e662d6ee94b0838a3fa4ed947c6",
+      "provides": [],
+      "repo": "core"
+    },
+    "jsoncpp": {
+      "ARCH": "aarch64",
+      "FILENAME": "jsoncpp-1.9.8-1-aarch64.pkg.tar.xz",
+      "NAME": "jsoncpp",
+      "SHA256SUM": "d013ab87d21e0cbcf284772523f08c373d14c0a50ad708bdd28e5f727a684395",
+      "VERSION": "1.9.8-1",
+      "depends": [
+        "glibc",
+        "libgcc",
+        "libstdc++"
+      ],
+      "pgp_metadata_sha256": "9575634b3a4c163613aff7c72d818a094d8f43db966a65bf18b67b3d90fffdd9",
+      "provides": [
+        "libjsoncpp.so=27-64"
+      ],
+      "repo": "extra"
+    },
+    "libisl": {
+      "ARCH": "aarch64",
+      "FILENAME": "libisl-0.28-1-aarch64.pkg.tar.xz",
+      "NAME": "libisl",
+      "SHA256SUM": "09fbdc36a162be970ca6a2bdf95e778b998eeaacfc1655a8d73ae262ad1f9298",
+      "VERSION": "0.28-1",
+      "depends": [
+        "gmp"
+      ],
+      "pgp_metadata_sha256": "7030023de60c3800e76cf40cb02e99eba2b8798bc7a274c9e720248888135ad5",
+      "provides": [
+        "isl",
+        "libisl.so=23-64"
+      ],
+      "repo": "core"
+    },
+    "libmpc": {
+      "ARCH": "aarch64",
+      "FILENAME": "libmpc-1.4.1-1-aarch64.pkg.tar.xz",
+      "NAME": "libmpc",
+      "SHA256SUM": "91c23ad752247d9784bbd2c3da96f379efd6360a5a88c2316d458bb2ecda093c",
+      "VERSION": "1.4.1-1",
+      "depends": [
+        "glibc",
+        "gmp",
+        "mpfr"
+      ],
+      "pgp_metadata_sha256": "b5bcc150907450da41b974f18682eb8cdaa0a6a862cf9b48c8144bc6db163173",
+      "provides": [],
+      "repo": "core"
+    },
+    "libuv": {
+      "ARCH": "aarch64",
+      "FILENAME": "libuv-1.53.0-1-aarch64.pkg.tar.xz",
+      "NAME": "libuv",
+      "SHA256SUM": "66febf7c732337930f624bb69b1975b46041353c74d8a23820163a3209689180",
+      "VERSION": "1.53.0-1",
+      "depends": [
+        "glibc",
+        "libnsl"
+      ],
+      "pgp_metadata_sha256": "93a34d0e02df0eee74bd7eb6aeb18e5e3ef4709242bf83caa92f97a73b4731ae",
+      "provides": [],
+      "repo": "extra"
+    },
+    "m4": {
+      "ARCH": "aarch64",
+      "FILENAME": "m4-1.4.21-2-aarch64.pkg.tar.xz",
+      "NAME": "m4",
+      "SHA256SUM": "9bb3f7d0c943311c4e0423e4b723a7f4d62b1bd1b955e4b2b95c83fb01434028",
+      "VERSION": "1.4.21-2",
+      "depends": [
+        "glibc"
+      ],
+      "pgp_metadata_sha256": "cb89b25e45664d68d8377786655a54b67a9f807597f2f550ef7ad2d5c31487b8",
+      "provides": [],
+      "repo": "core"
+    },
+    "make": {
+      "ARCH": "aarch64",
+      "FILENAME": "make-4.4.1-3-aarch64.pkg.tar.xz",
+      "NAME": "make",
+      "SHA256SUM": "c5c8b56bfbacd875d72823f10c910747714730c4180994d94a176c89ecea1e06",
+      "VERSION": "4.4.1-3",
+      "depends": [
+        "glibc",
+        "guile"
+      ],
+      "pgp_metadata_sha256": "bc46202da894356b2f7c22dd4c525e785505084e66202f94ed26a8a283b47189",
+      "provides": [],
+      "repo": "core"
+    },
+    "ninja": {
+      "ARCH": "aarch64",
+      "FILENAME": "ninja-1.13.2-3-aarch64.pkg.tar.xz",
+      "NAME": "ninja",
+      "SHA256SUM": "4455a6c92fb38e8d5d0172176bb19d9ee6e9f2c6acae9aced5d65752fdd47290",
+      "VERSION": "1.13.2-3",
+      "depends": [
+        "glibc",
+        "libgcc",
+        "libstdc++"
+      ],
+      "pgp_metadata_sha256": "b02c2d9211acba7d6ac1eb75b2eb33badda0ff9b1dbf8943e963877dbffa7eef",
+      "provides": [],
+      "repo": "extra"
+    },
+    "patch": {
+      "ARCH": "aarch64",
+      "FILENAME": "patch-2.8.1-1-aarch64.pkg.tar.xz",
+      "NAME": "patch",
+      "SHA256SUM": "7f4463475dec756cab93cdfc678eb612177ea1ffa734d74585aa5b6cc4f4dde9",
+      "VERSION": "2.8.1-1",
+      "depends": [
+        "glibc",
+        "attr"
+      ],
+      "pgp_metadata_sha256": "58d49901ff5a951bff15d2756cc63edc0a55636da1fe04c0e1cb1b90ec76fdc0",
+      "provides": [],
+      "repo": "core"
+    },
+    "pkgconf": {
+      "ARCH": "aarch64",
+      "FILENAME": "pkgconf-3.0.11-1-aarch64.pkg.tar.xz",
+      "NAME": "pkgconf",
+      "SHA256SUM": "8e924d6a29f684536632033434e9c0efe76d4f127532d09ff8cf61587a517420",
+      "VERSION": "3.0.11-1",
+      "depends": [
+        "glibc"
+      ],
+      "pgp_metadata_sha256": "0430666c5185d6ce0cbb66955f37ad231747d3d91e1fb534f40805b222e8ebe7",
+      "provides": [
+        "libpkgconf.so=8-64",
+        "pkg-config",
+        "pkgconfig"
+      ],
+      "repo": "core"
+    },
+    "plasma-wayland-protocols": {
+      "ARCH": "any",
+      "FILENAME": "plasma-wayland-protocols-1.23.0-1-any.pkg.tar.xz",
+      "NAME": "plasma-wayland-protocols",
+      "SHA256SUM": "bff9cee9769dd1cf5bd2c291ce6f81184d0529ee01b2789d6f85d1e3acdb757d",
+      "VERSION": "1.23.0-1",
+      "depends": [],
+      "pgp_metadata_sha256": "e72f5ddae4e2b7ab75d592ad28a357375359dd7e374d1397cb6070bc24aa0dfb",
+      "provides": [],
+      "repo": "extra"
+    },
+    "rhash": {
+      "ARCH": "aarch64",
+      "FILENAME": "rhash-1.4.6-1-aarch64.pkg.tar.xz",
+      "NAME": "rhash",
+      "SHA256SUM": "ceaaa210a8a222d724971709e928b9a0c1cbb3d7838c94ec8719b14a37280260",
+      "VERSION": "1.4.6-1",
+      "depends": [
+        "glibc"
+      ],
+      "pgp_metadata_sha256": "a74c6ec9392a6cfc7137c5584d14ddc589e1ca4f763e395030d523791d685e56",
+      "provides": [
+        "librhash.so=1-64"
+      ],
+      "repo": "extra"
+    },
+    "source-highlight": {
+      "ARCH": "aarch64",
+      "FILENAME": "source-highlight-3.1.9-21-aarch64.pkg.tar.xz",
+      "NAME": "source-highlight",
+      "SHA256SUM": "b10fd36891b25417fca69e359cf2757affb47c1616cad51bdcb4ad53336b99f3",
+      "VERSION": "3.1.9-21",
+      "depends": [
+        "bash",
+        "boost-libs"
+      ],
+      "pgp_metadata_sha256": "bb748f862715ce794fe3ef60f110aeac7914b94840b08008cc49e0831c07dbaa",
+      "provides": [],
+      "repo": "extra"
+    },
+    "sudo": {
+      "ARCH": "aarch64",
+      "FILENAME": "sudo-1.9.17.p2-7-aarch64.pkg.tar.xz",
+      "NAME": "sudo",
+      "SHA256SUM": "69da26eb8e8f7f5c86a00a3d9fd4682486dde02e74102fd2e18a8fbf4445e059",
+      "VERSION": "1.9.17.p2-7",
+      "depends": [
+        "glibc",
+        "openssl",
+        "pam",
+        "libldap",
+        "zlib",
+        "libcrypto.so=4-64",
+        "libssl.so=4-64"
+      ],
+      "pgp_metadata_sha256": "d71c452571d999fa7f8f8448a0d092dc144d96e9b2a9c7202c323491eaaa57ad",
+      "provides": [],
+      "repo": "core"
+    },
+    "texinfo": {
+      "ARCH": "aarch64",
+      "FILENAME": "texinfo-7.3-3-aarch64.pkg.tar.xz",
+      "NAME": "texinfo",
+      "SHA256SUM": "765e7608fd3a15f60f1ed76063bf14b71301073a68c094312f849790fa635791",
+      "VERSION": "7.3-3",
+      "depends": [
+        "ncurses",
+        "gzip",
+        "perl",
+        "sh"
+      ],
+      "pgp_metadata_sha256": "8d5c640a9885dc02552ac473eaca0dd5561b01baf7d763ff9470a785912b6d59",
+      "provides": [],
+      "repo": "core"
+    },
+    "vulkan-headers": {
+      "ARCH": "any",
+      "FILENAME": "vulkan-headers-1:1.4.370.0-1-any.pkg.tar.xz",
+      "NAME": "vulkan-headers",
+      "SHA256SUM": "4320f09355319879717d857e4bc861eaf6e51d5114ea0c16d15815d1c7cf7cf3",
+      "VERSION": "1:1.4.370.0-1",
+      "depends": [],
+      "pgp_metadata_sha256": "b685382064fb62884f50f2b76b1bc6c124b9487e050ecf28f48d3066f76736f3",
+      "provides": [
+        "vulkan-hpp=1.4.370.0"
+      ],
+      "repo": "extra"
+    }
+  },
+  "database_sha256": {
+    "alarm": "dee02e2752041350b8b3d5516c8a82046451c15ad205678574dc8cb2c678cc13",
+    "core": "db71c8a1b4984ea5e9a157864f7ee8c34e806f7d422cba2e887e6b7545d102b0",
+    "extra": "a37df353af1f7df3c4bf6d922618923a6e67be3146d2eee219cf186bc6224d70"
+  },
+  "status": "EXPECTED_ONLY_REQUIRE_AUTHENTICATED_OFFLINE_TRANSACTION"
+}

@@ -1,0 +1,19 @@
+--- a/kwin/mobiletaskswitcher/package/contents/ui/TaskList.qml
++++ b/kwin/mobiletaskswitcher/package/contents/ui/TaskList.qml
+@@ -128,3 +128,3 @@
+     // set the task offset value with an animation unless specified otherwise
+-    function setTaskOffsetValue(value: int, immediately = false, taskEasing = ((taskSwitcherHelpers.notHomeScreenState || (value != 0)) && (baseTaskOffset != taskSwitcherHelpers.taskOffsetValue)) ? Easing.InOutQuart : Easing.OutQuart): void {
++    function setTaskOffsetValue(value, immediately = false, taskEasing = ((taskSwitcherHelpers.notHomeScreenState || (value != 0)) && (baseTaskOffset != taskSwitcherHelpers.taskOffsetValue)) ? Easing.InOutQuart : Easing.OutQuart): void {
+         if (baseTaskOffset == value && immediately) {
+--- a/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcherHelpers.qml
++++ b/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcherHelpers.qml
+@@ -234,3 +234,3 @@
+ 
+-    function openApp(index: int, duration = Kirigami.Units.shortDuration, horizontalEasing = Easing.OutBack): void {
++    function openApp(index, duration = Kirigami.Units.shortDuration, horizontalEasing = Easing.OutBack): void {
+         // cancel any opening animations ongoing
+@@ -255,3 +255,3 @@
+     // go to the task index, animated
+-    function animateGoToTaskIndex(index: int, duration = Kirigami.Units.longDuration * 2, easing = Easing.OutExpo): void {
++    function animateGoToTaskIndex(index, duration = Kirigami.Units.longDuration * 2, easing = Easing.OutExpo): void {
+         xAnimDuration = duration;

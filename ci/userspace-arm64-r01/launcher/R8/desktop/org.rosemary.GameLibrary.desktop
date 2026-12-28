@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Rosemary Game Library
+Name[pt_BR]=Biblioteca de jogos Rosemary
+Comment=Manage game files and preferences
+Comment[pt_BR]=Organize seus jogos e preferências
+Icon=org.rosemary.GameLibrary
+Exec=rosemary-games
+Terminal=false
+Categories=Game;
+StartupNotify=true

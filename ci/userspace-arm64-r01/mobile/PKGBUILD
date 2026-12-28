@@ -1,0 +1,120 @@
+# REVIEW ONLY: native Arch Linux ARM packaging candidate.
+pkgname=plasma-mobile
+pkgver=6.8.4
+pkgrel=1.2
+pkgdesc='Plasma shell for mobile devices (Rosemary convergence lab)'
+arch=('aarch64')
+options=('!debug' '!lto')
+url='https://plasma-mobile.org/'
+license=('GPL-3.0-or-later')
+depends=(
+  'bash=5.3.20-1'
+  'bluez-qt=6.33.0-1'
+  'glibc=2.43+r22+g8362e8ce10b2-2'
+  'kauth=6.33.0-1'
+  'kcmutils=6.33.0-1'
+  'kconfig=6.33.0-1'
+  'kcoreaddons=6.33.0-1'
+  'kdbusaddons=6.33.0-1'
+  'kdeclarative=6.33.0-1'
+  'ki18n=6.33.0-1'
+  'kio=6.33.0-1'
+  'kirigami=6.33.0-1'
+  'kirigami-addons=1.16.2-1'
+  'kitemmodels=6.33.0-1'
+  'kjobwidgets=6.33.0-1'
+  'knewstuff=6.33.0-1'
+  'knotifications=6.33.0-1'
+  'kpackage=6.33.0-1'
+  'kpipewire=6.8.4-1'
+  'kservice=6.33.0-1'
+  'ksvg=6.33.0-1'
+  'kwayland=6.8.4-1'
+  'kwin=6.8.4-3'
+  'kwindowsystem=6.33.0-1'
+  'layer-shell-qt=6.8.4-1'
+  'libgcc=16.1.1+r12+g301eb08fa2c5-1'
+  'libkscreen=6.8.4-1'
+  'libplasma=6.8.4-1'
+  'libstdc++=16.1.1+r12+g301eb08fa2c5-1'
+  'milou=6.8.4-1'
+  'modemmanager-qt=6.33.0-1'
+  'networkmanager-qt=6.33.0-1'
+  'plasma-keyboard=6.8.4-1'
+  'plasma-nano=6.8.4-1'
+  'plasma-nm=6.8.4-1'
+  'plasma-pa=6.8.4-1'
+  'plasma-workspace=6.8.4-1'
+  'powerdevil=6.8.4-1'
+  'qcoro=0.13.0-2'
+  'qt6-5compat=6.12.1-1.1'
+  'qt6-base=6.12.1-2'
+  'qt6-declarative=6.12.1-1'
+  'qt6-sensors=6.12.1-1'
+  'solid=6.33.0-1'
+  'systemd-libs=263-1'
+  'wayland=1.26.0-1'
+)
+makedepends=(
+  'cmake=4.5.2-1'
+  'extra-cmake-modules=6.33.0-1'
+  'plasma-wayland-protocols=1.23.0-1'
+  'vulkan-headers=1:1.4.370.0-1'
+  'ninja=1.13.2-3'
+)
+optdepends=(
+  'bluedevil: Bluetooth management'
+  'kscreen: Screen management'
+  'plasma-settings: System settings'
+)
+# Local admitted source bundle only; no automatic network acquisition.
+source=("plasma-mobile-$pkgver.tar.xz" "plasma-mobile-$pkgver.tar.xz.sig"
+        '0001-native-taskpanel.patch'
+        '0002-folio-convergence-and-pt_BR.patch'
+        '0003-familiar-mobile-native-ux.patch'
+        '0004-familiar-recents-navigation.patch'
+        '0005-familiar-folio.patch'
+        '0006-minimal-qs-statusbar.patch'
+        '0007-task-default-parameters-compat.patch'
+)
+sha256sums=(
+  '80f0b0f0d5d38c26a4898f9df3d2def9b439b7ff98d639ea21dcadd323e41067'
+  'SKIP'
+  '03b50b305902f82e8d6f2aaab934c3fe63c859db234e23a9b22fd36e10de5e95'
+  'ea10aed8c6fe10b635d9e1607e841356ef5d45b3b29aac325b2bea154da8874a'
+  '138d18b450f94de15dcd4b96fbc9ac93c7a5bf440153e80426ae274c6d48ac83'
+  'bddaeb33d2997ef3e2cc06f660dd253471c4214ab5b1282ad9370c171b671b3a'
+  '78b452b906ef31e2263562f7b019ef68001af1dd7c580e640af3b19c154747d0'
+  'b6b2eacd7cd1aaf03dba0fb80b6ff1d1f14bf4279fddd25df73853c1b115bd03'
+  'ef65b58c0f450a2b9f372a8b04a0afc10ba9af7c87cf0d5f435f4e7d46cc8872'
+)
+
+# Admit the independently verified KDE primary-key fingerprint in the
+# isolated builder. The default prevents using an unreviewed signer.
+validpgpkeys=("${ROSEMARY_KDE_RELEASE_FPR:-SOURCE_SIGNER_NOT_ADMITTED}")
+
+prepare() {
+  if [[ "${ROSEMARY_ARM64_BUILDER_ADMITTED:-}" != yes || "$(uname -m)" != aarch64 ]]; then
+    printf '%s\n' 'Blocked: admitted disposable ARM64 userspace builder required.' >&2
+    return 1
+  fi
+  cd "$srcdir/plasma-mobile-$pkgver"
+  patch -p1 --fuzz=0 < "$srcdir/0001-native-taskpanel.patch"
+  patch -p1 --fuzz=0 < "$srcdir/0002-folio-convergence-and-pt_BR.patch"
+  patch -p1 --fuzz=0 < "$srcdir/0003-familiar-mobile-native-ux.patch"
+  patch -p1 --fuzz=0 < "$srcdir/0004-familiar-recents-navigation.patch"
+  patch -p1 --fuzz=0 < "$srcdir/0005-familiar-folio.patch"
+  patch -p1 --fuzz=0 < "$srcdir/0006-minimal-qs-statusbar.patch"
+  patch -p1 --fuzz=0 < "$srcdir/0007-task-default-parameters-compat.patch"
+}
+
+build() {
+  cmake -S "$srcdir/plasma-mobile-$pkgver" -B "$srcdir/build" -G Ninja \
+    -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib -DBUILD_TESTING=OFF
+  cmake --build "$srcdir/build"
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+}

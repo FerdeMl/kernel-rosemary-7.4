@@ -1,0 +1,134 @@
+{
+  "status": "REVIEW_ONLY",
+  "changed": {
+    "po/pt_BR/kcm_mobileshell.po": {
+      "preimage": "4d1d2dcb48d00ac672615f6e4951eec36ae308b80ffe26a1f3c345d24e79a194",
+      "patchedSourceSha256": "352c1e7d7576f9f52b3270ff732289ab7bfe52e1aea2f09b66259e37e318061c"
+    },
+    "po/pt_BR/plasma_applet_org.kde.plasma.mobile.homescreen.folio.po": {
+      "preimage": "532c32013a61e0581a80d58c30808713d211cce46f7b137212c5f0f18ab0f7e9",
+      "patchedSourceSha256": "0436a40eadd511e98ef5eefbb0afc836116a44e59c24c8f15dcf54e790c94bb3"
+    },
+    "po/pt_BR/plasma_applet_org.kde.plasma.mobile.taskpanel.po": {
+      "preimage": "6b5add0e4703620a92f30a8cbb8e714981b6ea638af0c5754aad60792677ec29",
+      "patchedSourceSha256": "1e6d6c9fb6be39c7efa36ba98c0d1c98f831d2daa306ec59e4c6fed14d1c6a17"
+    },
+    "po/pt_BR/plasma_org.kde.plasma.private.mobileshell.po": {
+      "preimage": "df8de2098e46ebc62bd0748765fdc4b7c35d2d0ed4fe89822d3d1a6e0bdeb130",
+      "patchedSourceSha256": "56a31498887b65c7f825850bbd2c8a4cc9c9963ca47d7ba803ba2a3f558b5a9d"
+    },
+    "kwin/mobiletaskswitcher/package/contents/ui/Task.qml": {
+      "preimage": "3da9570984d778da3456185b540cbc091d5c419a8fcec6205ba403d81fcd53f0",
+      "patchedSourceSha256": "556f4616329b7be44c6491cabae160105af7e41f38cf158a7578284bc95c5d86"
+    },
+    "kwin/mobiletaskswitcher/package/contents/ui/TaskList.qml": {
+      "preimage": "d64c29d4af10c4aa1f0fdbfcfcc79c04790b2061ad8d8ce14568bd9a3a3f45b5",
+      "patchedSourceSha256": "8dbaf6173bd3c99a567a8b7cd5178ad8603ca23b136bcf5a76a641fbe837e27e"
+    },
+    "kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcher.qml": {
+      "preimage": "fd4bbd959902c447c8f13abe898f9b2a55cbf54df19e2ac3234638438c832d81",
+      "patchedSourceSha256": "9b38d46406fd2a6b948e5483514e070602b949482d8e3436398520b93077f969"
+    },
+    "kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcherHelpers.qml": {
+      "preimage": "57b711794a06c0a619d98965e8cda1beb1bac44c39615599f503aea58f23397b",
+      "patchedSourceSha256": "d36867d9747220e1c92ccc13ba10384317aaac56104c9fe3c35653c99969fc90"
+    },
+    "kcms/navigation/ui/main.qml": {
+      "preimage": "426a6df41ca4c3ffac1ce9a67bb74c709b0d2aa7c7b2e6f66761051aba9eb905",
+      "patchedSourceSha256": "927d8f8ff27d5362ec371973f38ab1c43d53a28df6905bb4d18df8be02480d3f"
+    },
+    "kcms/mobileshell/ui/main.qml": {
+      "preimage": "fc7ddf015c9dc6d460a651417d96cd5ddf5438b021b5c36b3bedc769d62ab08f",
+      "patchedSourceSha256": "e4c4491e10d8225be637118875bebbf2eaf73af1e0b0b6e90cf1cb24ad2d5f12"
+    },
+    "containments/taskpanel/CMakeLists.txt": {
+      "preimage": "7f96c862ea1da2614649e5fa3d589bb8169890cc8a89ea451bb92f6b5416d333",
+      "patchedSourceSha256": "a43cf71658b84f072c0ddb29bd163f1b2b7714b47e22a791bd88c5e67cdc89c1"
+    },
+    "containments/taskpanel/qml/GesturePanelComponent.qml": {
+      "preimage": "e597c45763bcb8fcdcbde8b4454791295096a69b7c879a143cc981124ae2d351",
+      "patchedSourceSha256": "327e29a1b56e2aa03dc36f7e1f93b18fcc5a0f0251702c5155cbda3e372eb5fb"
+    },
+    "containments/taskpanel/qml/main.qml": {
+      "preimage": "eca73631534583e231bc9473e2572354fd564ba762eb9d722041dd09e6325de7",
+      "patchedSourceSha256": "ea43ef3c40bd790fb9a678d7d9d39c994773cd2c9933935b9623adac9c671c6f"
+    },
+    "containments/taskpanel/qml/NavigationPanelComponent.qml": {
+      "preimage": "a013b9ff0eb1b232fb8ce443daad7035ddcae54a4e17c79b44148c2ccbbbdd91",
+      "patchedSourceSha256": "6b4b164cbcff2cbec418b4185541fb2d95edd1bcfa2d2a220d67ca64332cb5e9"
+    },
+    "containments/taskpanel/qml/ResponsiveDesktopTaskBar.qml": {
+      "preimage": null,
+      "patchedSourceSha256": "098fdd3423c88493b9d230ab66ffa98ce7717062df82a2e121d02ff447344393"
+    },
+    "containments/homescreens/folio/windowlistener.cpp": {
+      "preimage": "eb9e3b51a08640801f5636ee7b19ae50896ec97e964359e8d643d264cf92c2bf",
+      "patchedSourceSha256": "8c61cb9a74a14c0360fc98220fed44c7dcb8b54442c51a9af749bfd14ce6c75b"
+    },
+    "containments/homescreens/folio/qml/AppDrawer.qml": {
+      "preimage": "bfc548bb58d146213911957638a6c3e02e5b8096c5681ce409cebaee142737f4",
+      "patchedSourceSha256": "d87d6d530b0e819405b78f597fe7b9cc5dc97a2e35c04fe2cdb66d1c6005800b"
+    },
+    "containments/homescreens/folio/qml/AppDrawerAppGrid.qml": {
+      "preimage": "e4c42a590a23830314e584b3e77cb06549bd6bc46be0963e9bdef0e8290337b1",
+      "patchedSourceSha256": "fa88f3bcb825a4445985dc630a1c907c778cdccde1729def6979c2b74d515a76"
+    },
+    "containments/homescreens/folio/qml/AppDrawerHeader.qml": {
+      "preimage": "85e18de408fc0814b00942634e284270ee5610baf1fb156b1021da62fd001469",
+      "patchedSourceSha256": "881256d63e2c2501412b312e93919f9023963e8d6a54d522c1b0be941380f8cf"
+    },
+    "containments/homescreens/folio/qml/FolioHomeScreen.qml": {
+      "preimage": "84a6a7e4d2f915ee255371b016025061dba4c76682b20b45eda7b729c1507ead",
+      "patchedSourceSha256": "9edd39cad99ee35bccea9f95630bfa9c301daf4ac56a705bf71f66b260906572"
+    },
+    "containments/homescreens/folio/qml/private/AbstractAppDrawerGrid.qml": {
+      "preimage": "3e0edeea29ebe91ab19bdb982f56d8be4498717f7396f94f1721782ea114f123",
+      "patchedSourceSha256": "b153a514a435063cc32de05e29ac635852c053df4ff0aa5bebb1eb81bca77324"
+    },
+    "components/shellsettingsplugin/mobileshellsettings.cpp": {
+      "preimage": "90504395892d97cac17f8fe090c38e10e1634cf1f48ce1eb62d54e33ee37e72a",
+      "patchedSourceSha256": "94c4a6dfcb591cee89911afeb2256dc887251ca97405a81e9efce61f8e83ff92"
+    },
+    "components/shellsettingsplugin/mobileshellsettings.h": {
+      "preimage": "a6b62cc271286409cab79eb9fefc1e3014ba58257aa98d3a1f2909f34a9d053a",
+      "patchedSourceSha256": "13e9143f5a98104f84ee2e4a9862ff17da3b10dfd6bd498b9f37724102f44c39"
+    },
+    "components/mobileshell/qml/components/MarqueeLabel.qml": {
+      "preimage": "c72dd3f78614ac11831617eff50309445939bed52c5e3a135b75492f9a2281a5",
+      "patchedSourceSha256": "f3401bbd13940c667868f092302b927fb2e13701abee57722c6100f70c2b35f9"
+    },
+    "components/mobileshell/qml/navigationpanel/GesturePanel.qml": {
+      "preimage": "08320c2505d6526a2132c987466f4bd9490bff693d16da8bdac22b22bdbaf958",
+      "patchedSourceSha256": "deec5fd3bfdb3ab2ca09155f798ae606b55929f12a81abe27288812370c0ff8c"
+    },
+    "components/mobileshell/qml/statusbar/StatusBar.qml": {
+      "preimage": "bcd3efee64680616fcfab575ea68b4e68daca0767ca0e801038c34a873fc136c",
+      "patchedSourceSha256": "65e4007546385336f997b8417087cc41884b40e8255517049c30f376f61df647"
+    },
+    "components/mobileshell/qml/statusbar/indicators/BatteryIndicator.qml": {
+      "preimage": "1a187f0baa228740622780be25610fb631b4af8de9209dd26ac166d073cea41d",
+      "patchedSourceSha256": "6d1e5c5c8b41021f6981e344c5655aa0b4d5f39e5e3d0e85f17befe6263dda30"
+    },
+    "components/mobileshell/qml/statusbar/indicators/InternetIndicator.qml": {
+      "preimage": "83e4f520da779dcecd5b9304a429d29083408c84b8d660c95addf2b89f4d520d",
+      "patchedSourceSha256": "a568ec107f445ceb639f73fe4ef2b84019810d303db3cecf0dc791b13e6b6a78"
+    },
+    "components/mobileshell/qml/statusbar/indicators/SignalStrengthIndicator.qml": {
+      "preimage": "e7e36f3973059a4f4f6aa3ff1ead808bd373ff5193fbf22f7841989d891a988e",
+      "patchedSourceSha256": "096efe92cabd78be031d32c42b7fc705ca46d6c7d97c6d5985859546b8477a96"
+    },
+    "components/mobileshell/qml/actiondrawer/private/QuickSettings.qml": {
+      "preimage": "04efb09e0ed16082294c4c2d7c1c32cc93d4bdab3ffec9b30d0bffa8cbaa8b40",
+      "patchedSourceSha256": "995a46d11d24e080dfb3be798278e7b58e6af2320f7b2ad1b9d84b0405678b7a"
+    },
+    "components/mobileshell/qml/actiondrawer/private/QuickSettingsFullDelegate.qml": {
+      "preimage": "eeafba79ee4c92e3bc01b95d14d80223d51f447a2f9b82cf217dc7381e5a6bcf",
+      "patchedSourceSha256": "ca42a78d0e692f21a4b8550a2633b2c10e0db2e827b4224706b5d5593d3539cd"
+    },
+    "components/mobileshell/qml/actiondrawer/private/QuickSettingsMinimizedDelegate.qml": {
+      "preimage": "07c6bd2675f922392008784f77aa134825d206ae85cd6c193b208c04a0d71f80",
+      "patchedSourceSha256": "f6e5b8a20e22a64a7d109912267c38030927a9139506ed175603f10b7c602e18"
+    }
+  },
+  "nativeBuildExecuted": false
+}

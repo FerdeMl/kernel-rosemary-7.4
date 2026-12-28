@@ -1,0 +1,33 @@
+{
+  "pinned_prior_sample_verified": 9,
+  "plasma_mobile_6_8_4_tag_pin": "31aaf38d87cf34b01a59773b3a8fcb2da9a5efa0",
+  "source_archive_bytes": 6596556,
+  "source_member_sha256": {
+    "CMakeLists.txt": "e08bb031944f5ef793d3ea2b9c30e00dc116f4ee38709bc50ff586e0a50649b8",
+    "LICENSES/GPL-2.0-or-later.txt": "b58671fb4d9e9efeb9a6af1bdba02e61ac69af654855b45a372efe8f52413f83",
+    "components/shellsettingsplugin/mobileshellsettings.cpp": "90504395892d97cac17f8fe090c38e10e1634cf1f48ce1eb62d54e33ee37e72a",
+    "components/shellsettingsplugin/mobileshellsettings.h": "a6b62cc271286409cab79eb9fefc1e3014ba58257aa98d3a1f2909f34a9d053a",
+    "containments/homescreens/folio/CMakeLists.txt": "4fbae3bd529c8fcc1c599664feb7340875363e4f513ec76933f43b542ce8e168",
+    "containments/homescreens/folio/qml/AppDrawer.qml": "bfc548bb58d146213911957638a6c3e02e5b8096c5681ce409cebaee142737f4",
+    "containments/homescreens/folio/qml/AppDrawerAppGrid.qml": "e4c42a590a23830314e584b3e77cb06549bd6bc46be0963e9bdef0e8290337b1",
+    "containments/homescreens/folio/qml/AppDrawerHeader.qml": "85e18de408fc0814b00942634e284270ee5610baf1fb156b1021da62fd001469",
+    "containments/homescreens/folio/qml/FolioHomeScreen.qml": "84a6a7e4d2f915ee255371b016025061dba4c76682b20b45eda7b729c1507ead",
+    "containments/taskpanel/CMakeLists.txt": "7f96c862ea1da2614649e5fa3d589bb8169890cc8a89ea451bb92f6b5416d333",
+    "containments/taskpanel/qml/main.qml": "eca73631534583e231bc9473e2572354fd564ba762eb9d722041dd09e6325de7",
+    "envmanager/config.h": "157b194f985ea59d33f1f53e4134967e6f7f132757281128226d2817653d6396",
+    "envmanager/settings.cpp": "e3ffa731369ed20bc94d9b97207cc4902e54a836d6335bf24af7b1f8bf9b50ae",
+    "kwin/scripts/convergentwindows/contents/ui/main.qml": "0a6eead863ca224ed625c85bb14cbe26331010ce8571ed4e985e4f210ebb9ff3",
+    "po/pt_BR/plasma_applet_org.kde.plasma.mobile.homescreen.folio.po": "532c32013a61e0581a80d58c30808713d211cce46f7b137212c5f0f18ab0f7e9",
+    "po/pt_BR/plasma_applet_org.kde.plasma.mobile.taskpanel.po": "6b5add0e4703620a92f30a8cbb8e714981b6ea638af0c5754aad60792677ec29",
+    "quicksettings/docked/contents/ui/main.qml": "05edf4d0046358bb705b0c33a6daf71fd736f50796b5ebb4af6850ad0fb7fa4a",
+    "shell/contents/views/Desktop.qml": "2d05c0ee83360cf5aa8bcf820098a2a1e950cb43fac6de784ade0c5d2fb9a2a1",
+    "shell/contents/views/Panel.qml": "637b05e7c5f983e7d259f32a1c757545f8ed83748256017df2f4eead38f7d165"
+  },
+  "source_signature": "local .tar.xz.sig not found; exact signer admission and replay authentication pending",
+  "source_tar_sha256": "80f0b0f0d5d38c26a4898f9df3d2def9b439b7ff98d639ea21dcadd323e41067",
+  "stock_binary_sha256": "4d2360c3c4ab1dcb78b7d552eab11d5da17cf313c86df982ca633ec01e68a2eb",
+  "stock_binary_sig_sha256": "a1c312e0d5442f655de859e2b6f40ec1989a66467cf052d0f6c087730229848d",
+  "stock_buildinfo_sha256": "9855660ee006800b12e10b69ad409bf086e3afe2e820a08eccf7c2a18bb15bc4",
+  "stock_packager_recipe_sha256_from_BUILDINFO": "8350caad7c8a89efc3296b0434f477fb111814b7a0b709a5d80a33c8f46b6d76",
+  "stock_pkginfo_sha256": "2094a022f9d03b426655ac3ee36a60519ec7fcdd8342b7d1903c1fea1d7bdf12"
+}
