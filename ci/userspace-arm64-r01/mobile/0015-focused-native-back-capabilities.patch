@@ -1,0 +1,72 @@
+diff --git a/components/windowplugin/windowutil.cpp b/components/windowplugin/windowutil.cpp
+index 9b4c5a3..a0200e4 100644
+--- a/components/windowplugin/windowutil.cpp
++++ b/components/windowplugin/windowutil.cpp
+@@ -11,6 +11,8 @@
+ 
+ #include <QGuiApplication>
+ #include <QDBusConnection>
++#include <QDBusConnectionInterface>
++#include <QDBusReply>
+ #include <QDBusMessage>
+ #include <QDBusPendingCallWatcher>
+ #include <QDBusPendingReply>
+@@ -290,16 +292,30 @@ void WindowUtil::requestSettingsBack()
+         return;
+     }
+     const auto window = m_windowManagement->activeWindow();
+-    if (!window || window != m_activeWindow || (window->appId() != QStringLiteral("org.kde.mobile.plasmasettings")
+-                                                && window->appId() != QStringLiteral("org.kde.mobile.plasmasettings.desktop"))) {
++    if (!window || window != m_activeWindow || !window->pid()) return;
++    QString capability;
++    const QString appId = window->appId();
++    if (appId == QStringLiteral("org.kde.mobile.plasmasettings")
++        || appId == QStringLiteral("org.kde.mobile.plasmasettings.desktop")) {
++        capability = QStringLiteral("org.rosemary.SettingsNavigation");
++    } else if (appId == QStringLiteral("org.kde.kclock") || appId == QStringLiteral("org.kde.kclock.desktop")) {
++        capability = QStringLiteral("org.rosemary.ClockNavigation");
++    } else {
+         return;
+     }
+     const QPointer<KWayland::Client::PlasmaWindow> target(window);
+     const quint64 generation = m_windowGeneration;
+-    auto message = QDBusMessage::createMethodCall(QStringLiteral("org.rosemary.SettingsNavigation"),
+-                                                  QStringLiteral("/Navigation"),
+-                                                  QStringLiteral("org.rosemary.SettingsNavigation"),
+-                                                  QStringLiteral("Back"));
++    const auto bus = QDBusConnection::sessionBus();
++    auto *busInterface = bus.interface();
++    if (!busInterface) return;
++    const QDBusReply<QString> owner = busInterface->serviceOwner(capability);
++    if (!owner.isValid() || owner.value().isEmpty()) return;
++    const QDBusReply<uint> ownerPid = busInterface->servicePid(owner.value());
++    if (!ownerPid.isValid() || !target || ownerPid.value() != target->pid()
++        || generation != m_windowGeneration || target != m_windowManagement->activeWindow()) return;
++    // Target the checked unique owner instead of a replaceable service name.
++    auto message = QDBusMessage::createMethodCall(owner.value(), QStringLiteral("/Navigation"),
++                                                  capability, QStringLiteral("Back"));
+     message.setAutoStartService(false);
+     m_settingsBackPending = true;
+     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message, 3000), this);
+@@ -310,7 +326,7 @@ void WindowUtil::requestSettingsBack()
+         // No retry, no arbitrary app handling, no closure; only the verified root of the same active task.
+         if (!reply.isError() && reply.value() == 2 && target && m_windowManagement
+             && generation == m_windowGeneration && target == m_windowManagement->activeWindow()
+-            && !target->isMinimized()) {
++            && target->isMinimizeable() && !target->isMinimized()) {
+             target->requestToggleMinimized();
+         }
+     });
+diff --git a/containments/taskpanel/qml/NavigationPanelComponent.qml b/containments/taskpanel/qml/NavigationPanelComponent.qml
+index f1785a8..a99eb29 100644
+--- a/containments/taskpanel/qml/NavigationPanelComponent.qml
++++ b/containments/taskpanel/qml/NavigationPanelComponent.qml
+@@ -91,7 +91,7 @@ MobileShell.NavigationPanel {
+         } else if (MobileShellState.ShellDBusClient.isTaskSwitcherVisible) {
+             Plasmoid.triggerTaskSwitcher();
+         } else {
+-            // Only the explicit Settings navigation capability is currently registered.
++            // Only explicit focused app capabilities are supported.
+             WindowPlugin.WindowUtil.requestSettingsBack();
+         }
+     }

@@ -1,0 +1,139 @@
+diff --git a/src/kclock/main.cpp b/src/kclock/main.cpp
+index 29938d0..47fd786 100644
+--- a/src/kclock/main.cpp
++++ b/src/kclock/main.cpp
+@@ -26,6 +26,10 @@
+ #include <QApplication>
+ #include <QCommandLineParser>
+ #include <QDBusConnection>
++#include <QDBusConnectionInterface>
++#include <QDBusReply>
++#include <QDBusVirtualObject>
++#include <QPointer>
+ #include <QDBusMessage>
+ #include <QMetaObject>
+ #include <QQmlApplicationEngine>
+@@ -34,6 +38,42 @@
+ #include <QQuickWindow>
+ #include <QStringLiteral>
+ 
++namespace {
++class ClockNavigation final : public QDBusVirtualObject
++{
++public:
++    ClockNavigation(QQuickWindow *window, QObject *parent)
++        : QDBusVirtualObject(parent), m_window(window) {}
++    QString introspect(const QString &path) const override
++    {
++        if (path != QStringLiteral("/Navigation")) return {};
++        return QStringLiteral(R"XML(<interface name="org.rosemary.ClockNavigation"><method name="Back"><arg name="action" type="i" direction="out"/></method></interface>)XML");
++    }
++    bool handleMessage(const QDBusMessage &message, const QDBusConnection &connection) override
++    {
++        if (message.path() != QStringLiteral("/Navigation") ||
++            message.interface() != QStringLiteral("org.rosemary.ClockNavigation") ||
++            message.member() != QStringLiteral("Back") || !message.arguments().isEmpty()) return false;
++        int action = 0;
++        auto *busInterface = connection.interface();
++        if (busInterface && m_window && m_window->isActive() &&
++            QGuiApplication::focusWindow() == m_window && !QGuiApplication::modalWindow()) {
++            const QDBusReply<QString> owner = busInterface->serviceOwner(QStringLiteral("org.kde.plasmashell"));
++            if (owner.isValid() && message.service() == owner.value()) {
++                QVariant result;
++                if (QMetaObject::invokeMethod(m_window, "rosemaryBack", Qt::DirectConnection, Q_RETURN_ARG(QVariant, result))) {
++                    const int value = result.toInt();
++                    action = value == 1 || value == 2 ? value : 0;
++                }
++            }
++        }
++        connection.send(message.createReply(QVariantList{action}));
++        return true;
++    }
++private:
++    QPointer<QQuickWindow> m_window;
++};
++}
+ int main(int argc, char *argv[])
+ {
+     QApplication app(argc, argv);
+@@ -161,6 +201,19 @@ int main(int argc, char *argv[])
+     }
+ #endif
+     if (mainWindow) {
++        // Only the ordinary single-window instance; never an alarm or timer lockscreen overlay.
++        if (serviceOptions == KDBusService::Unique) {
++            auto *navigation = new ClockNavigation(mainWindow, &app);
++            auto sessionBus = QDBusConnection::sessionBus();
++            if (sessionBus.registerVirtualObject(QStringLiteral("/Navigation"), navigation)) {
++                if (!sessionBus.registerService(QStringLiteral("org.rosemary.ClockNavigation"))) {
++                    sessionBus.unregisterObject(QStringLiteral("/Navigation"));
++                    navigation->deleteLater();
++                }
++            } else {
++                navigation->deleteLater();
++            }
++        }
+         mainWindow->setVisible(true);
+         QObject::connect(&service,
+                          &KDBusService::activateRequested,
+diff --git a/src/kclock/qml/Main.qml b/src/kclock/qml/Main.qml
+index 1094fda..4346642 100644
+--- a/src/kclock/qml/Main.qml
++++ b/src/kclock/qml/Main.qml
+@@ -7,6 +7,7 @@
+  */
+ 
+ import QtQuick
++import QtQuick.Controls as QQC2
+ import org.kde.kirigami as Kirigami
+ import org.kde.kclock as KClock
+ 
+@@ -77,6 +78,36 @@ Kirigami.ApplicationWindow {
+         changeNav(isWidescreen);
+     }
+ 
++    // 0=declined; 1=handled; 2=verified root. Reuse native Kirigami navigation.
++    function rosemaryBack() {
++        if (!root.active || anim.running || yAnim.running || !pageStack.currentItem
++            || pageStack.layers.busy || (QQC2.Overlay.overlay && QQC2.Overlay.overlay.visible)) {
++            return 0;
++        }
++        if (pageStack.layers.depth > 1) {
++            // Do not discard an editor or another dialog automatically.
++            return 0;
++        }
++        const page = pageStack.currentItem;
++        if (pageStack.currentIndex > 0) {
++            if (page.objectName === "Timer" || page.objectName === "Settings"
++                || page.rosemaryReadOnlyBack === true) {
++                pageStack.goBack();
++                return 1;
++            }
++            return 0;
++        }
++        if (pageStack.depth !== 1) return 0;
++        if (page.objectName === "Settings") {
++            root.switchToPage(root.getPage("Time"), 0);
++            return 1;
++        }
++        if (["Time", "Timers", "Stopwatch", "Alarms"].includes(page.objectName)) {
++            return 2; // Minimize only; do not stop timers or alarms.
++        }
++        return 0;
++    }
++
+     function switchToPage(page, depth) {
+         // pop pages above depth
+         while (pageStack.depth > depth) pageStack.pop();
+diff --git a/src/kclock/qml/components/AboutPage.qml b/src/kclock/qml/components/AboutPage.qml
+index 3edc6c2..80552b3 100644
+--- a/src/kclock/qml/components/AboutPage.qml
++++ b/src/kclock/qml/components/AboutPage.qml
+@@ -8,6 +8,7 @@ import org.kde.kirigamiaddons.formcard as FormCard
+ import org.kde.coreaddons as KCA
+ 
+ FormCard.AboutPage {
++    readonly property bool rosemaryReadOnlyBack: true
+     id: aboutPage
+     aboutData: KCA.AboutData
+ }

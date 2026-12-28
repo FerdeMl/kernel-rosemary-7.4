@@ -71,7 +71,7 @@
     },
     "components/windowplugin/windowutil.cpp": {
       "preimage": "03ef28171880a5faa783ecf8e1b7ebf10b9280ec65bc10fbc9932e1ef802c183",
-      "patchedSourceSha256": "198951c436296bf4bcdedf2aa8a59f6bb951b1156fd2bb079f9bdd8a3afac7d4"
+      "patchedSourceSha256": "8534d81530123dd453e98f680256a81448411d6849dd7fbf2bc909f9120d5c9d"
     },
     "components/windowplugin/windowutil.h": {
       "preimage": "93390205f272a18fe4c772db982c6de99f23c66d77a29f753d4a1857b871248d",
@@ -115,7 +115,7 @@
     },
     "containments/taskpanel/qml/NavigationPanelComponent.qml": {
       "preimage": "a013b9ff0eb1b232fb8ce443daad7035ddcae54a4e17c79b44148c2ccbbbdd91",
-      "patchedSourceSha256": "a6d98f86599c550e7007c03fbb27a5719f63e2fb7fb6bb185f66d0eab366a66a"
+      "patchedSourceSha256": "02b9d7bd5d03c536a71667f5758712ea3c6e365bfc328365c6c92ab60d94c9c1"
     },
     "containments/taskpanel/qml/ResponsiveDesktopTaskBar.qml": {
       "preimage": null,

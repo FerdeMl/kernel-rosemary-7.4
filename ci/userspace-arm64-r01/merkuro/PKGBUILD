@@ -1,0 +1,109 @@
+# Maintainer: Antonio Rojas <arojas@archlinux.org>
+
+pkgname=merkuro
+pkgver=26.12.0
+pkgrel=1.2
+pkgdesc='Application suite designed to handle calendars, contacts and tasks (Rosemary no-Mail variant)'
+arch=(aarch64)
+options=('!debug')
+url='https://apps.kde.org/merkuro/'
+license=(GPL-2.0-or-later)
+depends=(akonadi
+         akonadi-calendar
+         akonadi-contacts
+         akonadi-mime
+         akonadi-search
+         glibc
+         gpgmepp
+         kcalendarcore
+         kcodecs
+         kconfig
+         kconfigwidgets
+         kcontacts
+         kcoreaddons
+         kdbusaddons
+         kdeclarative
+         kdepim-runtime
+         kholidays
+         ki18n
+         kidentitymanagement
+         kio
+         kirigami
+         kirigami-addons
+         kitemmodels
+         kmailtransport
+         kmbox
+         kmime
+         knotifications
+         ksvg
+         kwidgetsaddons
+         kwindowsystem
+         libgcc
+         libkdepim
+         libkleo
+         libplasma
+         libstdc++
+         mailcommon
+         messagelib
+         mimetreeparser
+         pimcommon
+         prison
+         purpose
+         qqc2-desktop-style 
+         qt6-5compat
+         qt6-base
+         qt6-declarative
+         qt6-location
+         qt6-positioning)
+makedepends=(extra-cmake-modules)
+conflicts=(kalendar)
+replaces=(kalendar)
+groups=(kde-applications
+        kde-pim)
+source=(https://download.kde.org/stable/release-service/$pkgver/src/$pkgname-$pkgver.tar.xz{,.sig}
+        'merkuro-26.12.0-optional-no-mail.patch')
+sha256sums=('f970ecd3221b70de7bfa56cbefcfb21b4987110f0a457de532263310d629d116'
+            '44083424b0eb395799c71fe8f975818c427983c89ca29b6ba4e7d51f0356a9ea'
+            '98e6f455d8f8a49421a9ad9e10dce4b918276a1dda9a3e8ee5581119f5023cbf')
+validpgpkeys=(CA262C6C83DE4D2FB28A332A3A6A4DB839EAA6D7  # Albert Astals Cid <aacid@kde.org>
+              F23275E4BF10AFC1DF6914A6DBD2CE893E2D1C87  # Christoph Feck <cfeck@kde.org>
+              D81C0CB38EB725EF6691C385BB463350D6EF31EF) # Heiko Becker <heiko.becker@kde.org>
+
+prepare() {
+  cd "$srcdir/$pkgname-$pkgver"
+  patch --batch --fuzz=0 -p1 < "$srcdir/merkuro-26.12.0-optional-no-mail.patch"
+}
+
+build() {
+  cmake -B build -S $pkgname-$pkgver \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DBUILD_TESTING=OFF \
+    -DROSEMARY_BUILD_MERKURO_MAIL=OFF \
+    -DMERKURO_FLATPAK=OFF \
+    -DCMAKE_SKIP_INSTALL_RPATH=ON
+  grep -Fx 'ROSEMARY_BUILD_MERKURO_MAIL:BOOL=OFF' build/CMakeCache.txt
+  grep -Eq '^CMAKE_INSTALL_PREFIX:(PATH|STRING|UNINITIALIZED)=/usr$' build/CMakeCache.txt
+  grep -Eq '^CMAKE_INSTALL_LIBDIR:(PATH|STRING|UNINITIALIZED)=lib$' build/CMakeCache.txt
+  grep -Fx 'CMAKE_SKIP_INSTALL_RPATH:BOOL=ON' build/CMakeCache.txt
+  cmake --build build --parallel 2
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+  test ! -e "$pkgdir/usr/bin/merkuro-mail" && test ! -L "$pkgdir/usr/bin/merkuro-mail" || return 1
+  test ! -e "$pkgdir/usr/share/applications/org.kde.merkuro.mail.desktop" && test ! -L "$pkgdir/usr/share/applications/org.kde.merkuro.mail.desktop" || return 1
+  test ! -e "$pkgdir/usr/share/config.kcfg/merkuro-mail.kcfg" && test ! -L "$pkgdir/usr/share/config.kcfg/merkuro-mail.kcfg" || return 1
+  test ! -e "$pkgdir/usr/share/icons/hicolor/128x128/apps/org.kde.merkuro.mail.png" && test ! -L "$pkgdir/usr/share/icons/hicolor/128x128/apps/org.kde.merkuro.mail.png" || return 1
+  test ! -e "$pkgdir/usr/share/icons/hicolor/16x16/apps/org.kde.merkuro.mail.png" && test ! -L "$pkgdir/usr/share/icons/hicolor/16x16/apps/org.kde.merkuro.mail.png" || return 1
+  test ! -e "$pkgdir/usr/share/icons/hicolor/24x24/apps/org.kde.merkuro.mail.png" && test ! -L "$pkgdir/usr/share/icons/hicolor/24x24/apps/org.kde.merkuro.mail.png" || return 1
+  test ! -e "$pkgdir/usr/share/icons/hicolor/256x256/apps/org.kde.merkuro.mail.png" && test ! -L "$pkgdir/usr/share/icons/hicolor/256x256/apps/org.kde.merkuro.mail.png" || return 1
+  test ! -e "$pkgdir/usr/share/icons/hicolor/32x32/apps/org.kde.merkuro.mail.png" && test ! -L "$pkgdir/usr/share/icons/hicolor/32x32/apps/org.kde.merkuro.mail.png" || return 1
+  test ! -e "$pkgdir/usr/share/icons/hicolor/48x48/apps/org.kde.merkuro.mail.png" && test ! -L "$pkgdir/usr/share/icons/hicolor/48x48/apps/org.kde.merkuro.mail.png" || return 1
+  test ! -e "$pkgdir/usr/share/knotifications6/merkuro.mail.notifyrc" && test ! -L "$pkgdir/usr/share/knotifications6/merkuro.mail.notifyrc" || return 1
+  test ! -e "$pkgdir/usr/share/metainfo/org.kde.merkuro.mail.metainfo.xml" && test ! -L "$pkgdir/usr/share/metainfo/org.kde.merkuro.mail.metainfo.xml" || return 1
+  test -x "$pkgdir/usr/bin/merkuro-calendar" && test -x "$pkgdir/usr/bin/merkuro-contact" || return 1
+  test -f "$pkgdir/usr/share/applications/org.kde.merkuro.calendar.desktop" && test -f "$pkgdir/usr/share/applications/org.kde.merkuro.contact.desktop" || return 1
+  test -f "$pkgdir/usr/share/metainfo/org.kde.merkuro.metainfo.xml" || return 1
+  ! grep -F "org.kde.merkuro.mail.desktop" "$pkgdir/usr/share/metainfo/org.kde.merkuro.metainfo.xml"
+}

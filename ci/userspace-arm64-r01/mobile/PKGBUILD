@@ -1,7 +1,7 @@
 # REVIEW ONLY: native Arch Linux ARM packaging candidate.
 pkgname=plasma-mobile
 pkgver=6.8.4
-pkgrel=1.3
+pkgrel=1.4
 pkgdesc='Plasma shell for mobile devices (Rosemary convergence lab)'
 arch=('aarch64')
 options=('!debug' '!lto')
@@ -83,6 +83,7 @@ source=("plasma-mobile-$pkgver.tar.xz" "plasma-mobile-$pkgver.tar.xz.sig"
         '0012-desktop-mode-shared-backend.patch'
         '0013-settings-back-shell-route.patch'
         '0014-material-dark-theme-i18n.patch'
+        '0015-focused-native-back-capabilities.patch'
 )
 sha256sums=(
   '80f0b0f0d5d38c26a4898f9df3d2def9b439b7ff98d639ea21dcadd323e41067'
@@ -101,6 +102,7 @@ sha256sums=(
   'e1ce4ce9ed46d43d540ad8ed7caafc4793fe2e4dd5e6a1c50f270b3361591fd7'
   '8b80a092cd7a1773cf22592dd8000670bdf58cd406e9d7c0da739710cec00159'
   '50e0bcea6cc5732f3f716f3c80cd2660ee1483aa3436e042d4d775ae02dad394'
+  'c5b3adfdfe26adc8e4bcddc7d9e244d0b85c36cb1d5923b9e5305b35d6c1861a'
 )
 
 # Admit the independently verified KDE primary-key fingerprint in the
@@ -128,6 +130,7 @@ prepare() {
   patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0012-desktop-mode-shared-backend.patch"
   patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0013-settings-back-shell-route.patch"
   patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0014-material-dark-theme-i18n.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0015-focused-native-back-capabilities.patch"
   python "$startdir/../verify_source_patchset.py" "$PWD" "$startdir/PATCHED-SOURCE-MANIFEST.json" after
 }
 

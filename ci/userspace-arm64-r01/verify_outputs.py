@@ -21,12 +21,12 @@ def pkginfo(f,kind):
  s=run('bsdtar','-xOf',str(f),'.PKGINFO').decode()
  fields={line.split(' = ',1)[0]:line.split(' = ',1)[1] for line in s.splitlines() if ' = ' in line and not line.startswith('#')}
  req(fields.get('pkgname')==kind and fields.get('arch')=='aarch64','package identity '+kind)
- req(fields.get('pkgver')=={'plasma-mobile':'6.8.4-1.3','plasma-settings':'26.12.0-1.3'}[kind],'package version')
+ req(fields.get('pkgver')=={'plasma-mobile':'6.8.4-1.4','plasma-settings':'26.12.0-1.3','merkuro':'26.12.0-1.2'}[kind],'package version')
  return hashlib.sha256(s.encode()).hexdigest()
 meta={'.PKGINFO','.BUILDINFO','.MTREE'};targets=[];packages=[]
 with tempfile.TemporaryDirectory(prefix='rosemary-elf-review-') as td:
  tmp=P(td)/'elf'
- for kind in ('plasma-mobile','plasma-settings'):
+ for kind in ('plasma-mobile','plasma-settings','merkuro'):
   files=list(out.glob(kind+'-*.pkg.tar.*'));req(len(files)==1,'package count '+kind);f=files[0];pinfo=pkginfo(f,kind)
   raw=run('bsdtar','-tf',str(f)).decode().splitlines();names=[s.removeprefix('./') for s in raw];req(len(set(names))==len(names),'duplicate archive paths')
   for s in names:
@@ -38,11 +38,12 @@ with tempfile.TemporaryDirectory(prefix='rosemary-elf-review-') as td:
     b=run('bsdtar','-xOf',str(f),rawname);req(len(b)<=32*1024**2,'ELF extraction bound');r=elf_report(b,name,tmp)
     if r:regular.append(r)
   req(regular,'no native binaries '+kind);targets+=regular;packages.append({'file':f.name,'sha256':sha(f),'pkginfo_sha256':pinfo,'payload_paths':names,'elf_count':len(regular)})
+ f=out/'kclock';req(f.is_file() and not f.is_symlink(),'kclock missing');r=elf_report(f.read_bytes(),'/usr/bin/kclock',tmp);req(r is not None,'kclock not ELF');targets.append(r)
  f=out/'plasma-login-greeter';req(f.is_file() and not f.is_symlink(),'greeter missing');r=elf_report(f.read_bytes(),'/usr/lib/plasma-login-greeter',tmp);req(r is not None,'greeter not ELF');targets.append(r)
  f=out/'rosemary-games-arm64.tar.gz';req(f.is_file(),'launcher missing');paths=run('bsdtar','-tf',str(f)).decode().splitlines();req(set(paths)=={'usr/bin/rosemary-games','usr/share/applications/org.rosemary.GameLibrary.desktop','usr/share/icons/hicolor/scalable/apps/org.rosemary.GameLibrary.svg'},'launcher install scope');r=elf_report(run('bsdtar','-xOf',str(f),'usr/bin/rosemary-games'),'/usr/bin/rosemary-games',tmp);req(r is not None,'launcher not ELF');targets.append(r)
  desktop=run('bsdtar','-xOf',str(f),'usr/share/applications/org.rosemary.GameLibrary.desktop').decode();req('[Desktop Entry]' in desktop and re.search(r'^Exec=(?:/usr/bin/)?rosemary-games(?:\s|$)',desktop,re.M) and 'Terminal=false' in desktop,'launcher desktop invalid')
 if abi_issues:
  for issue in abi_issues:print('HOLD: '+issue,file=sys.stderr)
  raise SystemExit('HOLD: '+str(len(abi_issues))+' output ELF ABI path/name mismatches; no receipt')
-receipt={'status':'NATIVE_BUILD_OUTPUT_STATIC_SONAME_PASS_RUNTIME_ABI_HOLD','old_rom_sha256':old['sealed_sha256'],'packages':packages,'elf_outputs':targets,'full_symbol_compatibility_checked':False,'physical_or_rom_update':False,'tests':'Settings makepkg check and launcher CTest/check-ui passed before this receipt; Greeter/Plasma Mobile runtime pending'}
+receipt={'status':'NATIVE_BUILD_OUTPUT_STATIC_SONAME_PASS_RUNTIME_ABI_HOLD','old_rom_sha256':old['sealed_sha256'],'packages':packages,'elf_outputs':targets,'full_symbol_compatibility_checked':False,'physical_or_rom_update':False,'tests':'Settings makepkg check, launcher CTest/check-ui, Clock signed protocol probe/native build, Merkuro package guards passed before this receipt; runtime and separate ALPM replacement receipt pending'}
 (out/'BUILD-RECEIPT.json').write_text(json.dumps(receipt,indent=2)+'\n');fns=sorted(p for p in out.iterdir() if p.is_file());(out/'SHA256SUMS').write_text(''.join(sha(f)+'  '+f.name+'\n' for f in fns));print(receipt['status'])

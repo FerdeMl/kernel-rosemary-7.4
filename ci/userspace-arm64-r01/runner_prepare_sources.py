@@ -7,7 +7,9 @@ KEYS={
 SRC=[
 ('plasma-mobile-6.8.4.tar.xz','https://download.kde.org/stable/plasma/6.8.4/',6596556,'80f0b0f0d5d38c26a4898f9df3d2def9b439b7ff98d639ea21dcadd323e41067','a22960800139f8650c546ff902d1b00ec40e470e87482a3826d1df515bd89f9a','FCAB0BE4409158D0DA74C07B9F027EB21F7D0A18','58743C0A93487794BC44ECE873C3D7758E7A544A'),
 ('plasma-login-manager-6.8.4.tar.xz','https://download.kde.org/stable/plasma/6.8.4/',156928,'992ccbe561d4128250a0ebb6305688c0a8132829a1e7a86da7fd684249da04b3','de8b1c7a4e38fb4f6af58ac8448938f2781770e2f5e7d93ad7c1070f23b13e7d','FCAB0BE4409158D0DA74C07B9F027EB21F7D0A18','58743C0A93487794BC44ECE873C3D7758E7A544A'),
-('plasma-settings-26.12.0.tar.xz','https://download.kde.org/stable/release-service/26.12.0/src/',110832,'af36de926caf9e5ac15c24cee9fe90bc02af982620b118db3e549e9adeeb69ed','c3c0de3512728da4c1d8196cb9cf0f7f581a57cf5c414431adaf2f9e316fb043','D81C0CB38EB725EF6691C385BB463350D6EF31EF','D81C0CB38EB725EF6691C385BB463350D6EF31EF')]
+('plasma-settings-26.12.0.tar.xz','https://download.kde.org/stable/release-service/26.12.0/src/',110832,'af36de926caf9e5ac15c24cee9fe90bc02af982620b118db3e549e9adeeb69ed','c3c0de3512728da4c1d8196cb9cf0f7f581a57cf5c414431adaf2f9e316fb043','D81C0CB38EB725EF6691C385BB463350D6EF31EF','D81C0CB38EB725EF6691C385BB463350D6EF31EF'),
+('kclock-26.12.0.tar.xz','https://download.kde.org/stable/release-service/26.12.0/src/',749512,'b46fc77a9dda69aa41086ecd79d3a7f25daba110a20d73f124384a66c2084c78','b65e93c2450b46e1e03edb0de3b6dc67e9efb79b7f348960d7bb62ef93e3edd5','D81C0CB38EB725EF6691C385BB463350D6EF31EF','D81C0CB38EB725EF6691C385BB463350D6EF31EF'),
+('merkuro-26.12.0.tar.xz','https://download.kde.org/stable/release-service/26.12.0/src/',994256,'f970ecd3221b70de7bfa56cbefcfb21b4987110f0a457de532263310d629d116','44083424b0eb395799c71fe8f975818c427983c89ca29b6ba4e7d51f0356a9ea','D81C0CB38EB725EF6691C385BB463350D6EF31EF','D81C0CB38EB725EF6691C385BB463350D6EF31EF')]
 def req(ok,msg):
  if not ok:raise ValueError(msg)
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -38,5 +40,5 @@ def main():
    with keyring.open('xb') as out:subprocess.run(['gpg','--homedir',str(home),'--batch','--export',primary],stdout=out,check=True,timeout=60)
   q=subprocess.run(['gpgv','--homedir',str(home),'--keyring',str(keyring),'--status-fd','1',str(sig),str(archive)],check=True,capture_output=True,text=True,timeout=60);valid(q.stdout,issuer,primary)
   (dest/(name+'.sig')).write_bytes(sig.read_bytes());got.append({'file':name,'sha256':h,'signature_sha256':sigh,'primary':primary,'issuer':issuer})
- (dest/'SOURCE-RECEIPT.json').write_text(json.dumps({'status':'KDE_THREE_SIGNED_SOURCES_PASS_NO_BUILD','sources':got},indent=2)+'\n');print('KDE_THREE_SIGNED_SOURCES_PASS_NO_BUILD')
+ (dest/'SOURCE-RECEIPT.json').write_text(json.dumps({'status':'KDE_FIVE_SIGNED_SOURCES_PASS_NO_BUILD','sources':got},indent=2)+'\n');print('KDE_FIVE_SIGNED_SOURCES_PASS_NO_BUILD')
 if __name__=='__main__':main()

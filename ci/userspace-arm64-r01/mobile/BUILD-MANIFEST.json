@@ -1,6 +1,6 @@
 {
   "package": "plasma-mobile",
-  "version": "6.8.4-1.3",
+  "version": "6.8.4-1.4",
   "arch": "aarch64",
   "baseRecipeSha256": "9c8891d4efb5601b58d1d8ff7d4458d8244e9f8f83b5441e3f5e9dbce6c76080",
   "sourceTarSha256": "80f0b0f0d5d38c26a4898f9df3d2def9b439b7ff98d639ea21dcadd323e41067",
@@ -64,9 +64,13 @@
     {
       "name": "0014-material-dark-theme-i18n.patch",
       "sha256": "50e0bcea6cc5732f3f716f3c80cd2660ee1483aa3436e042d4d775ae02dad394"
+    },
+    {
+      "name": "0015-focused-native-back-capabilities.patch",
+      "sha256": "c5b3adfdfe26adc8e4bcddc7d9e244d0b85c36cb1d5923b9e5305b35d6c1861a"
     }
   ],
-  "recipeSha256": "5b302c22218d49eb3bd84600a0cc0be9809456108667d92fa0334b10b149493a",
+  "recipeSha256": "c600582478a056c7feb088be582d21c09521da864f08df0357dbb07d637b7284",
   "buildTargetsImpacted": [
     "mobileshellplugin",
     "shellsettingsplugin",
@@ -85,5 +89,5 @@
   "buildExecuted": false,
   "packageInstalled": false,
   "fullSnapshotSignatureAndResolution": "HOLD",
-  "patchSetManifestSha256": "4bfb313cefabce055c7bc56784f48311d2280825faab69a30d5fe68770ed3143"
+  "patchSetManifestSha256": "b9986d7f6b51cd6ad711bc62b0ca8c33c887e4dfedabf90dfa06cac79ad2647a"
 }

@@ -1,0 +1,122 @@
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -2,9 +2,15 @@
+ #
+ # SPDX-License-Identifier: BSD-2-Clause
+ 
++option(ROSEMARY_BUILD_MERKURO_MAIL "Build the Merkuro Mail application" ON)
++if (MERKURO_FLATPAK AND NOT ROSEMARY_BUILD_MERKURO_MAIL)
++    message(FATAL_ERROR "The no-Mail profile is only supported for the native package")
++endif()
+ add_subdirectory(contactimageprovider)
+ add_subdirectory(contacts)
+-add_subdirectory(mail)
++if (ROSEMARY_BUILD_MERKURO_MAIL)
++    add_subdirectory(mail)
++endif()
+ add_subdirectory(calendar)
+ add_subdirectory(components)
+ if (MERKURO_FLATPAK)
+@@ -18,4 +24,19 @@
+ 
+ configure_file(org.kde.merkuro.desktop.in ${CMAKE_CURRENT_BINARY_DIR}/org.kde.merkuro.desktop)
+ install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/org.kde.merkuro.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+-install(FILES org.kde.merkuro.metainfo.xml DESTINATION ${KDE_INSTALL_METAINFODIR})
++if (ROSEMARY_BUILD_MERKURO_MAIL)
++    install(FILES org.kde.merkuro.metainfo.xml DESTINATION ${KDE_INSTALL_METAINFODIR})
++else()
++    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/org.kde.merkuro.metainfo.xml" _merkuro_appstream)
++    foreach(_merkuro_mail_entry IN ITEMS
++        "    <binary>merkuro-mail</binary>\n"
++        "  <launchable type=\"desktop-id\">org.kde.merkuro.mail.desktop</launchable>\n")
++        string(FIND "${_merkuro_appstream}" "${_merkuro_mail_entry}" _merkuro_mail_pos)
++        if (_merkuro_mail_pos EQUAL -1)
++            message(FATAL_ERROR "Unexpected Merkuro AppStream source")
++        endif()
++        string(REPLACE "${_merkuro_mail_entry}" "" _merkuro_appstream "${_merkuro_appstream}")
++    endforeach()
++    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/org.kde.merkuro.metainfo.xml" "${_merkuro_appstream}")
++    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/org.kde.merkuro.metainfo.xml" DESTINATION ${KDE_INSTALL_METAINFODIR})
++endif()
+--- a/icons/CMakeLists.txt
++++ b/icons/CMakeLists.txt
+@@ -1,23 +1,28 @@
+ # SPDX-FileCopyrightText: (C) 2020 Carl Schwan <carl@carlschwan.eu>
+ # SPDX-License-Identifier: BSD-2-Clause
+ 
++if (ROSEMARY_BUILD_MERKURO_MAIL)
++    set(_merkuro_mail_icons
++        128-apps-org.kde.merkuro.mail.png
++        256-apps-org.kde.merkuro.mail.png
++        48-apps-org.kde.merkuro.mail.png
++        32-apps-org.kde.merkuro.mail.png
++        24-apps-org.kde.merkuro.mail.png
++        16-apps-org.kde.merkuro.mail.png
++    )
++endif()
+ ecm_install_icons(
+     ICONS
+         128-apps-org.kde.merkuro.calendar.png
+         128-apps-org.kde.merkuro.contact.png
+-        128-apps-org.kde.merkuro.mail.png
+         256-apps-org.kde.merkuro.calendar.png
+         256-apps-org.kde.merkuro.contact.png
+-        256-apps-org.kde.merkuro.mail.png
+         48-apps-org.kde.merkuro.calendar.png
+         48-apps-org.kde.merkuro.contact.png
+-        48-apps-org.kde.merkuro.mail.png
+         32-apps-org.kde.merkuro.calendar.png
+-        32-apps-org.kde.merkuro.mail.png
+         24-apps-org.kde.merkuro.calendar.png
+-        24-apps-org.kde.merkuro.mail.png
+         16-apps-org.kde.merkuro.calendar.png
+-        16-apps-org.kde.merkuro.mail.png
++        ${_merkuro_mail_icons}
+     DESTINATION
+         ${KDE_INSTALL_ICONDIR}
+     THEME
+--- a/src/contacts/CMakeLists.txt
++++ b/src/contacts/CMakeLists.txt
+@@ -4,6 +4,7 @@
+ ### Contact QML Plugin lib
+ 
+ add_library(merkuro_contact SHARED)
++target_compile_definitions(merkuro_contact PRIVATE ROSEMARY_BUILD_MERKURO_MAIL=$<BOOL:${ROSEMARY_BUILD_MERKURO_MAIL}>)
+ 
+ ecm_qt_declare_logging_category(merkuro_contact_SRCS
+     HEADER merkuro_contact_debug.h
+--- a/src/contacts/contactactivitymodel.cpp
++++ b/src/contacts/contactactivitymodel.cpp
+@@ -146,8 +146,9 @@
+     return {{TitleRole, "title"_ba}, {DateRole, "date"_ba}, {PersonRole, "person"_ba}, {EmailRole, "email"_ba}, {UnreadRole, "unread"_ba}};
+ }
+ 
+-void ContactActivityModel::openMessage(int row)
+-{
++void ContactActivityModel::openMessage([[maybe_unused]] int row)
++{
++#if ROSEMARY_BUILD_MERKURO_MAIL
+     if (m_kind != Messages || row < 0 || row >= m_items.size()) {
+         return;
+     }
+@@ -183,6 +184,7 @@
+             }
+         }
+     });
++#endif
+ }
+ 
+ void ContactActivityModel::search()
+@@ -200,6 +202,12 @@
+         Q_EMIT countChanged();
+     }
+ 
++#if !ROSEMARY_BUILD_MERKURO_MAIL
++    // This profile has no message viewer. Do not query or mark mail as read.
++    if (m_kind == Messages) {
++        return;
++    }
++#endif
+     if (m_emails.isEmpty()) {
+         return;
+     }

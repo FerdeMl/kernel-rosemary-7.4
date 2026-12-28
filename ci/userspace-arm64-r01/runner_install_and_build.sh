@@ -112,22 +112,28 @@ useradd -m -u 1700 -s /bin/bash rosemary-build
 b=/home/rosemary-build
 mkdir -p "$b/work" "$b/out" "$b/gnupg"
 chmod 700 "$b/gnupg"
-for x in mobile settings greeter launcher; do cp -a "/recipe/$x" "$b/work/$x"; done
+for x in mobile settings greeter launcher clock merkuro; do cp -a "/recipe/$x" "$b/work/$x"; done
 cp /recipe/build_targets.sh /recipe/verify_source_patchset.py /recipe/verify_outputs.py /recipe/SEALED-ROM-LIBRARY-NAME-ALLOWLIST.json "$b/work/"
 cp /acquisition/sources/plasma-mobile-6.8.4.tar.xz{,.sig} "$b/work/mobile/"
 cp /acquisition/sources/plasma-settings-26.12.0.tar.xz{,.sig} "$b/work/settings/"
 cp /acquisition/sources/plasma-login-manager-6.8.4.tar.xz{,.sig} "$b/work/greeter/"
+cp /acquisition/sources/kclock-26.12.0.tar.xz{,.sig} "$b/work/clock/"
+cp /recipe/keys/archlinuxarm-public-keyring.gpg "$b/work/clock/"
+cp /acquisition/sources/merkuro-26.12.0.tar.xz{,.sig} "$b/work/merkuro/"
 cp /recipe/keys/kde-*.asc "$b/work/"
 cp /recipe/current-buildonly-lock.json "$b/work/current-buildonly-lock.json"
 chown -R 1700:1700 "$b/work" "$b/out" "$b/gnupg"
 runuser -u rosemary-build -- /bin/sh -ec 'test "$(id -u)" = 1700; test -c /dev/null; test -w /dev/null; test -r /proc/self/stat; printf "" >/dev/null; test -w /home/rosemary-build/gnupg'
 printf 'OCI_NONROOT_PROC_DEV_HOME_PASS\n'
 runuser -u rosemary-build -- /usr/bin/env -i HOME=/home/rosemary-build USER=rosemary-build LOGNAME=rosemary-build PATH=/usr/bin:/bin LANG=C.UTF-8 LC_ALL=C.UTF-8 GNUPGHOME=/home/rosemary-build/gnupg MAKEFLAGS=-j2 CMAKE_BUILD_PARALLEL_LEVEL=2 /bin/bash /home/rosemary-build/work/build_targets.sh
+/bin/bash /recipe/merkuro/verify_merkuro_replacement.sh "$b/out" /acquisition/packages/merkuro-26.12.0-1-aarch64.pkg.tar.xz
+# Exact manifest regenerated after the isolated signature/ALPM receipt (no logs/private key exported).
+(cd "$b/out" && find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS && sha256sum --strict -c SHA256SUMS)
 # Copy only individual verified artifacts. Never preserve the builder's source
 # directory ownership or permissions on the host runner's bind destination.
 export_verified_build_outputs(){
     local src=$1 dest=$2 before after name mode
-    local -a payload=(BUILD-RECEIPT.json SETTINGS-PACKAGE-RECEIPT.json plasma-login-greeter plasma-mobile-6.8.4-1.3-aarch64.pkg.tar.xz plasma-settings-26.12.0-1.3-aarch64.pkg.tar.xz rosemary-games-arm64.tar.gz)
+    local -a payload=(BUILD-RECEIPT.json KCLOCK-PROTOCOL-RECEIPT.json MERKURO-ALPM-RECEIPT.json ROSEMARY-LAB-PACKAGE-PUBLIC.asc SETTINGS-PACKAGE-RECEIPT.json kclock merkuro-26.12.0-1.2-aarch64.pkg.tar.xz merkuro-26.12.0-1.2-aarch64.pkg.tar.xz.sig plasma-login-greeter plasma-mobile-6.8.4-1.4-aarch64.pkg.tar.xz plasma-settings-26.12.0-1.3-aarch64.pkg.tar.xz rosemary-games-arm64.tar.gz)
     [[ -d "$src" && ! -L "$src" && -d "$dest" && ! -L "$dest" ]] || return 1
     before=$(stat -c '%u:%g:%a' "$dest") || return 1
     ( printf '%s\n' "${payload[@]}" SHA256SUMS | LC_ALL=C sort ) | cmp -s - <(find "$src" -mindepth 1 -maxdepth 1 -printf '%f\n' | LC_ALL=C sort) || { echo 'HOLD: source artifact set differs'; return 1; }
@@ -136,12 +142,12 @@ export_verified_build_outputs(){
     done
     (cd "$src" && sha256sum -- "${payload[@]}" | cmp -s - SHA256SUMS) || { echo 'HOLD: source artifact manifest bytes differ'; return 1; }
     for name in "${payload[@]}" SHA256SUMS; do
-        mode=0644; [[ "$name" != plasma-login-greeter ]] || mode=0755
+        mode=0644; [[ "$name" != plasma-login-greeter && "$name" != kclock ]] || mode=0755
         install -m "$mode" -- "$src/$name" "$dest/$name" || return 1
     done
     after=$(stat -c '%u:%g:%a' "$dest") || return 1
     [[ "$before" = "$after" ]] || { echo 'HOLD: bind directory ownership/mode changed'; return 1; }
     cmp -s "$src/SHA256SUMS" "$dest/SHA256SUMS" && (cd "$dest" && sha256sum --strict -c SHA256SUMS) || return 1
-    printf 'OUTPUT_EXACT_SEVEN_FILES_HASHED_BIND_METADATA_UNCHANGED\n'
+    printf 'OUTPUT_EXACT_THIRTEEN_FILES_HASHED_BIND_METADATA_UNCHANGED\n'
 }
 export_verified_build_outputs "$b/out" /out

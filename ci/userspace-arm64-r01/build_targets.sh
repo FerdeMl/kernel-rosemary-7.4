@@ -34,6 +34,36 @@ python settings/verify_build.py env CURRENT-EXPECTED.tsv
 )
 (
  disk_guard
+ cd clock
+ python stage_clock_protocols.py --archive wayland-protocols-1.50-1-any.pkg.tar.xz --sig wayland-protocols-1.50-1-any.pkg.tar.xz.sig --pinned-ring archlinuxarm-public-keyring.gpg --out "$PWD/protocol-prefix" > "$out/KCLOCK-PROTOCOL-RECEIPT.json"
+ export PKG_CONFIG_PATH="$PWD/protocol-prefix/usr/share/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+ cmake -S protocol-cmake-probe -B protocol-probe-build -DEXPECTED_PROTOCOL_DATADIR="$PWD/protocol-prefix/usr/share/wayland-protocols"
+ tar -xJf kclock-26.12.0.tar.xz
+ cd kclock-26.12.0
+ python ../../verify_source_patchset.py "$PWD" ../PATCHED-SOURCE-MANIFEST.json before
+ patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../kclock-0001-native-back-capability.patch
+ python ../../verify_source_patchset.py "$PWD" ../PATCHED-SOURCE-MANIFEST.json after
+ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_SKIP_INSTALL_RPATH=ON -DBUILD_PLASMOID=ON -DKCLOCK_BUILD_SHELL_OVERLAY=ON -DBUILD_TESTING=OFF
+ grep -Fx 'KCLOCK_BUILD_SHELL_OVERLAY:BOOL=ON' build/CMakeCache.txt
+ grep -F '/qml/Main.qml' build/build.ninja >/dev/null
+ grep -F '/qml/components/AboutPage.qml' build/build.ninja >/dev/null
+ cmake --build build --target kclock --parallel 2
+ mapfile -t clocks < <(find build -type f -name kclock)
+ [[ "${#clocks[@]}" = 1 && -x "${clocks[0]}" ]]
+ cp -- "${clocks[0]}" "$out/kclock"
+)
+(
+ disk_guard
+ cd merkuro
+ makepkg --verifysource
+ mapfile -t pkgs < <(makepkg --packagelist)
+ [[ "${#pkgs[@]}" = 1 && "$(basename "${pkgs[0]}")" = merkuro-26.12.0-1.2-aarch64.pkg.tar.xz ]]
+ makepkg --cleanbuild --check --log --noconfirm
+ [[ -f "${pkgs[0]}" && ! -L "${pkgs[0]}" ]]
+ cp -- "${pkgs[0]}" "$out/"
+)
+(
+ disk_guard
  cd mobile
  export ROSEMARY_ARM64_BUILDER_ADMITTED=yes ROSEMARY_KDE_RELEASE_FPR=58743C0A93487794BC44ECE873C3D7758E7A544A
  makepkg --cleanbuild --check --log --noconfirm
@@ -59,6 +89,7 @@ python settings/verify_build.py env CURRENT-EXPECTED.tsv
  cd plasma-login-manager-6.8.4
  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../0001-rosemary-portrait-login-cover.patch
  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../0002-rosemary-cover-feedback-swipe-only.patch
+ patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < ../0003-rosemary-responsive-lockscreen-layout.patch
  cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib -DINSTALL_PAM_CONFIGURATION=OFF -DBUILD_TESTING=OFF
  cmake --build build --target plasma-login-greeter --parallel 2
  mapfile -t greeters < <(find build -type f -name plasma-login-greeter)
