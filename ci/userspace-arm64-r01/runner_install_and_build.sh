@@ -1,11 +1,18 @@
 #!/bin/bash
-# R03: operate directly in the authenticated disposable native ARM64 container.
+# R04: operate directly in the authenticated disposable native ARM64 container.
 # No nested chroot; the OCI runtime supplies its own /proc and standard /dev.
 set -euo pipefail
 export LC_ALL=C.UTF-8 LANG=C.UTF-8 SYSTEMD_OFFLINE=1
 [[ "$(uname -m)" = aarch64 && "$EUID" = 0 && "${ROSEMARY_ISOLATED_BUILD:-}" = 1 && -f /.dockerenv ]]
 [[ -f /acquisition/ACQUISITION-RECEIPT.json && -f /acquisition/sources/SOURCE-RECEIPT.json ]]
 [[ -f /acquisition/EXPECTED-PACKAGES.tsv && -d /out && -d /recipe && -z "$(ls -A /out)" ]]
+# Bash does not normalize CRLF in arguments (R03 output verifier and final copy).
+for shell_recipe in /recipe/runner_install_and_build.sh /recipe/build_targets.sh; do
+    [[ -f "$shell_recipe" && ! -L "$shell_recipe" ]] || { echo 'HOLD shell recipe unavailable'; exit 1; }
+    if LC_ALL=C grep -aUq $'\r' "$shell_recipe"; then echo "HOLD CR byte in shell recipe: $shell_recipe"; exit 1; else [[ "$?" = 1 ]] || { echo 'HOLD shell recipe CR check failed'; exit 1; }; fi
+    /bin/bash -n "$shell_recipe"
+done
+printf 'LINUX_SHELL_RECIPE_LF_AND_SYNTAX_PASS\n'
 # Fail before package installation if the normal isolated runtime is absent or live systemd is booted.
 [[ -r /proc/self/stat && -r /proc/self/mountinfo && -c /dev/null && -w /dev/null ]]
 awk '$5=="/proc" && / - proc / {p=1} END{exit !p}' /proc/self/mountinfo
