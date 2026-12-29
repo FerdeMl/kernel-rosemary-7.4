@@ -1,0 +1,55 @@
+--- a/src/kclock/main.cpp
++++ b/src/kclock/main.cpp
+@@ -65,8 +65,16 @@
+                 if (QMetaObject::invokeMethod(m_window, "rosemaryBack", Qt::DirectConnection, Q_RETURN_ARG(QVariant, result))) {
+                     const int value = result.toInt();
+                     action = value == 1 || value == 2 ? value : 0;
++                } else {
++                    qInfo() << "ROSEMARY_BACK clock: invoke-failed";
+                 }
+-            }
++            } else {
++                qInfo() << "ROSEMARY_BACK clock: sender-refused";
++            }
++        } else if (!busInterface) {
++            qInfo() << "ROSEMARY_BACK clock: missing-bus-or-sender";
++        } else {
++            qInfo() << "ROSEMARY_BACK clock: focus-or-modal-refused";
+         }
+         qInfo() << "ROSEMARY_BACK clock: result" << action;
+         connection.send(message.createReply(QVariantList{action}));
+--- a/src/kclock/qml/Main.qml
++++ b/src/kclock/qml/Main.qml
+@@ -109,6 +109,7 @@
+         }
+         if (pageStack.layers.depth > 1) {
+             // Do not discard an editor or another dialog automatically.
++            console.info("ROSEMARY_BACK clock: editor-refused");
+             return 0;
+         }
+         const page = pageStack.currentItem;
+@@ -118,9 +119,13 @@
+                 pageStack.goBack();
+                 return 1;
+             }
+-            return 0;
+-        }
+-        if (pageStack.depth !== 1) return 0;
++            console.info("ROSEMARY_BACK clock: unrecognized-subpage");
++            return 0;
++        }
++        if (pageStack.depth !== 1) {
++            console.info("ROSEMARY_BACK clock: unexpected-depth");
++            return 0;
++        }
+         if (page.objectName === "Settings") {
+             root.switchToPage(root.getPage("Time"), 0);
+             return 1;
+@@ -128,6 +133,7 @@
+         if (["Time", "Timers", "Stopwatch", "Alarms"].includes(page.objectName)) {
+             return 2; // Minimize only; do not stop timers or alarms.
+         }
++        console.info("ROSEMARY_BACK clock: unrecognized-root");
+         return 0;
+     }
+ 

@@ -1,0 +1,124 @@
+--- a/components/mobileshell/qml/actiondrawer/private/QuickSettingsDelegate.qml
++++ b/components/mobileshell/qml/actiondrawer/private/QuickSettingsDelegate.qml
+@@ -34,7 +34,7 @@
+     // set by children
+     property var iconItem
+ 
+-    readonly property string statusText: root.status ? root.status : (root.enabled ? i18nc("@info:status quick setting is on", "On") : i18nc("@info:status quick setting is off", "Off"))
++    readonly property string statusText: root.status ? root.status : (root.enabled ? i18ndc("plasma_org.kde.plasma.private.mobileshell", "@info:status quick setting is on", "On") : i18ndc("plasma_org.kde.plasma.private.mobileshell", "@info:status quick setting is off", "Off"))
+ 
+     Accessible.role: Accessible.Button
+     Accessible.name: root.text
+--- a/quicksettings/record/recordutil.cpp
++++ b/quicksettings/record/recordutil.cpp
+@@ -51,7 +51,7 @@
+         break;
+     case PipeWireRecord::NoEncoder:
+     default:
+-        m_quickSettingStatus = i18n("No encoders available for recording");
++        m_quickSettingStatus = i18nd("plasma_org.kde.plasma.quicksetting.record", "No encoders available for recording");
+         Q_EMIT quickSettingStatusChanged();
+         qWarning() << "No video encoders available for screen recording!";
+         return false;
+@@ -74,7 +74,7 @@
+     }
+ 
+     m_pipeWireRecord->stop();
+-    showNotification(i18n("New Screen Recording"), i18n("New Screen Recording saved in %1", m_pipeWireRecord->output()), m_pipeWireRecord->output());
++    showNotification(i18nd("plasma_org.kde.plasma.quicksetting.record", "New Screen Recording"), i18nd("plasma_org.kde.plasma.quicksetting.record", "New Screen Recording saved in %1", m_pipeWireRecord->output()), m_pipeWireRecord->output());
+ }
+ 
+ QString RecordUtil::quickSettingText() const
+@@ -121,7 +121,7 @@
+ 
+ void RecordUtil::updateQuickSettingText()
+ {
+-    QString defaultText = i18nc("@action:button", "Record Screen");
++    QString defaultText = i18ndc("plasma_org.kde.plasma.quicksetting.record", "@action:button", "Record Screen");
+     if (!m_pipeWireRecord) {
+         m_quickSettingText = defaultText;
+         Q_EMIT quickSettingTextChanged();
+@@ -130,10 +130,10 @@
+ 
+     switch (m_pipeWireRecord->state()) {
+     case PipeWireRecord::Recording:
+-        m_quickSettingText = i18nc("@info:status", "Recording…");
++        m_quickSettingText = i18ndc("plasma_org.kde.plasma.quicksetting.record", "@info:status", "Recording…");
+         break;
+     case PipeWireRecord::Rendering:
+-        m_quickSettingText = i18nc("@info:status", "Writing…");
++        m_quickSettingText = i18ndc("plasma_org.kde.plasma.quicksetting.record", "@info:status", "Writing…");
+         break;
+     case PipeWireRecord::Idle:
+     default:
+@@ -146,7 +146,7 @@
+ 
+ void RecordUtil::updateQuickSettingStatus()
+ {
+-    QString defaultText = i18n("Tap to start recording");
++    QString defaultText = i18nd("plasma_org.kde.plasma.quicksetting.record", "Tap to start recording");
+ 
+     if (!m_pipeWireRecord) {
+         m_quickSettingStatus = defaultText;
+@@ -156,10 +156,10 @@
+ 
+     switch (m_pipeWireRecord->state()) {
+     case PipeWireRecord::Recording:
+-        m_quickSettingStatus = i18n("Screen is being captured…");
++        m_quickSettingStatus = i18nd("plasma_org.kde.plasma.quicksetting.record", "Screen is being captured…");
+         break;
+     case PipeWireRecord::Rendering:
+-        m_quickSettingStatus = i18n("Please wait…");
++        m_quickSettingStatus = i18nd("plasma_org.kde.plasma.quicksetting.record", "Please wait…");
+         break;
+     case PipeWireRecord::Idle:
+     default:
+--- a/initialstart/modules/prepare/package/contents/ui/main.qml
++++ b/initialstart/modules/prepare/package/contents/ui/main.qml
+@@ -138,8 +138,8 @@
+                         checked: MobileShell.DarkModeControl.applyingTheme
+                             ? MobileShell.DarkModeControl.requestedDarkMode : MobileShell.DarkModeControl.darkMode
+                         enabled: !MobileShell.DarkModeControl.applyingTheme
+-                        description: MobileShell.DarkModeControl.applyingTheme ? i18n("Applying theme…")
+-                            : MobileShell.DarkModeControl.themeApplyFailed ? i18n("Could not apply theme") : ""
++                        description: MobileShell.DarkModeControl.applyingTheme ? i18nd("plasma_org.kde.plasma.mobileinitialstart", "Applying theme…")
++                            : MobileShell.DarkModeControl.themeApplyFailed ? i18nd("plasma_org.kde.plasma.mobileinitialstart", "Could not apply theme") : ""
+                         onToggled: MobileShell.DarkModeControl.darkMode = checked
+                     }
+                 }
+--- a/quicksettings/darkmode/contents/ui/main.qml
++++ b/quicksettings/darkmode/contents/ui/main.qml
+@@ -7,10 +7,10 @@
+ import org.kde.plasma.private.mobileshell as MobileShell
+ 
+ QS.QuickSetting {
+-    text: i18nc("@action:button", "Dark Mode")
+-    status: MobileShell.DarkModeControl.applyingTheme ? i18nc("@info:status", "Applying…")
+-        : MobileShell.DarkModeControl.themeApplyFailed ? i18nc("@info:status", "Could not apply")
+-        : MobileShell.DarkModeControl.darkMode ? i18nc("@info:status", "On") : i18nc("@info:status", "Off")
++    text: i18ndc("plasma_org.kde.plasma.quicksetting.darkmode", "@action:button", "Dark Mode")
++    status: MobileShell.DarkModeControl.applyingTheme ? i18ndc("plasma_org.kde.plasma.quicksetting.darkmode", "@info:status", "Applying…")
++        : MobileShell.DarkModeControl.themeApplyFailed ? i18ndc("plasma_org.kde.plasma.quicksetting.darkmode", "@info:status", "Could not apply")
++        : MobileShell.DarkModeControl.darkMode ? i18ndc("plasma_org.kde.plasma.quicksetting.darkmode", "@info:status", "On") : i18ndc("plasma_org.kde.plasma.quicksetting.darkmode", "@info:status", "Off")
+     icon: "lighttable"
+ 
+     enabled: MobileShell.DarkModeControl.applyingTheme
+--- a/po/pt_BR/plasma_org.kde.plasma.mobileinitialstart.po
++++ b/po/pt_BR/plasma_org.kde.plasma.mobileinitialstart.po
+@@ -327,3 +327,6 @@
+ 
+ msgid "Could not apply theme"
+ msgstr "Não foi possível aplicar o tema"
++
++msgid "Applying theme…"
++msgstr "Aplicando tema…"
+--- a/po/pt_BR/plasma_org.kde.plasma.quicksetting.darkmode.po
++++ b/po/pt_BR/plasma_org.kde.plasma.quicksetting.darkmode.po
+@@ -42,3 +42,7 @@
+ msgctxt "@info:status"
+ msgid "Could not apply"
+ msgstr "Não foi possível aplicar"
++
++msgctxt "@info:status"
++msgid "Applying…"
++msgstr "Aplicando…"

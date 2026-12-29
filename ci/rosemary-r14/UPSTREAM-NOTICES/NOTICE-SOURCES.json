@@ -1,0 +1,113 @@
+{
+  "statement": "These verbatim Arch packaging notices apply only to upstream Arch packaging material under its existing terms. They do not grant a licence to independently authored Rosemary scripts, generated tools, new recipe portions or other project code. The five specific owner-authorized SPDX declarations are unchanged. Package metadata license= describes packaged material and is not a blanket source-recipe licence. No other rights or publication consent are asserted.",
+  "upstream_verbatim_notices": [
+    {
+      "owner": "kclock",
+      "kind": "LICENSE",
+      "path": "UPSTREAM-NOTICES/arch-packaging/kclock/LICENSE",
+      "sha256": "7056c04df17a4e0f0bac9f787f347c9cd892cee6323d1c89528090afd0b934a3",
+      "bytes": 646,
+      "upstream_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/kclock/-/raw/26.12.0-1/LICENSE",
+      "upstream_recipe_sha256": "d1a1987cf15b91d5b95a44737f3668178af5a809e3d307f0f846b7e779c0004b"
+    },
+    {
+      "owner": "kclock",
+      "kind": "REUSE.toml",
+      "path": "UPSTREAM-NOTICES/arch-packaging/kclock/REUSE.toml",
+      "sha256": "e8a26e1b7d867311586d77986415f73b70e8aa3760d24591d61e88d024ee37d4",
+      "bytes": 375,
+      "upstream_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/kclock/-/raw/26.12.0-1/REUSE.toml",
+      "upstream_recipe_sha256": "d1a1987cf15b91d5b95a44737f3668178af5a809e3d307f0f846b7e779c0004b"
+    },
+    {
+      "owner": "plasma-login-manager",
+      "kind": "LICENSE",
+      "path": "UPSTREAM-NOTICES/arch-packaging/plasma-login-manager/LICENSE",
+      "sha256": "7056c04df17a4e0f0bac9f787f347c9cd892cee6323d1c89528090afd0b934a3",
+      "bytes": 646,
+      "upstream_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/plasma-login-manager/-/raw/6.8.4-1/LICENSE",
+      "upstream_recipe_sha256": "67c8589330610407a65d845f164cafcf7f947d3781cc82a0e135cbeef2b0c2ae"
+    },
+    {
+      "owner": "plasma-login-manager",
+      "kind": "REUSE.toml",
+      "path": "UPSTREAM-NOTICES/arch-packaging/plasma-login-manager/REUSE.toml",
+      "sha256": "c26e278adec96ebf8f8208f3d557d74705cc445322fa2e8944f392309efe6e71",
+      "bytes": 395,
+      "upstream_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/plasma-login-manager/-/raw/6.8.4-1/REUSE.toml",
+      "upstream_recipe_sha256": "67c8589330610407a65d845f164cafcf7f947d3781cc82a0e135cbeef2b0c2ae"
+    },
+    {
+      "owner": "plasma-mobile",
+      "kind": "LICENSE",
+      "path": "UPSTREAM-NOTICES/arch-packaging/plasma-mobile/LICENSE",
+      "sha256": "7056c04df17a4e0f0bac9f787f347c9cd892cee6323d1c89528090afd0b934a3",
+      "bytes": 646,
+      "upstream_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/plasma-mobile/-/raw/6.8.4-1/LICENSE",
+      "upstream_recipe_sha256": "1c9f0a227a5746d78329be50734bf5122a06e3acb0f5f355db75f561b82b59ee"
+    },
+    {
+      "owner": "plasma-mobile",
+      "kind": "REUSE.toml",
+      "path": "UPSTREAM-NOTICES/arch-packaging/plasma-mobile/REUSE.toml",
+      "sha256": "d4f61991b2ae83eedde335caf381f5efc0746044814014d840739bd9ea7353ee",
+      "bytes": 437,
+      "upstream_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/plasma-mobile/-/raw/6.8.4-1/REUSE.toml",
+      "upstream_recipe_sha256": "1c9f0a227a5746d78329be50734bf5122a06e3acb0f5f355db75f561b82b59ee"
+    },
+    {
+      "owner": "plasma-nm",
+      "kind": "LICENSE",
+      "path": "UPSTREAM-NOTICES/arch-packaging/plasma-nm/LICENSE",
+      "sha256": "7056c04df17a4e0f0bac9f787f347c9cd892cee6323d1c89528090afd0b934a3",
+      "bytes": 646,
+      "upstream_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/plasma-nm/-/raw/6.8.4-1/LICENSE",
+      "upstream_recipe_sha256": "90cbe1f2aa8265c600ed3248fe82e762b91eeade127899685b52afbba2044998"
+    },
+    {
+      "owner": "plasma-nm",
+      "kind": "REUSE.toml",
+      "path": "UPSTREAM-NOTICES/arch-packaging/plasma-nm/REUSE.toml",
+      "sha256": "e8a26e1b7d867311586d77986415f73b70e8aa3760d24591d61e88d024ee37d4",
+      "bytes": 375,
+      "upstream_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/plasma-nm/-/raw/6.8.4-1/REUSE.toml",
+      "upstream_recipe_sha256": "90cbe1f2aa8265c600ed3248fe82e762b91eeade127899685b52afbba2044998"
+    },
+    {
+      "owner": "plasma-settings",
+      "kind": "LICENSE",
+      "path": "UPSTREAM-NOTICES/arch-packaging/plasma-settings/LICENSE",
+      "sha256": "7056c04df17a4e0f0bac9f787f347c9cd892cee6323d1c89528090afd0b934a3",
+      "bytes": 646,
+      "upstream_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/plasma-settings/-/raw/26.12.0-1/LICENSE",
+      "upstream_recipe_sha256": "ce12e71ca9f982139d49199417acd4f9a579c247380e22aace2ba72b25bc00db"
+    },
+    {
+      "owner": "plasma-settings",
+      "kind": "REUSE.toml",
+      "path": "UPSTREAM-NOTICES/arch-packaging/plasma-settings/REUSE.toml",
+      "sha256": "6288433b15129ea82574d4350e11e2e684ed169508fd883a43891d8016c5adfa",
+      "bytes": 637,
+      "upstream_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/plasma-settings/-/raw/26.12.0-1/REUSE.toml",
+      "upstream_recipe_sha256": "ce12e71ca9f982139d49199417acd4f9a579c247380e22aace2ba72b25bc00db"
+    },
+    {
+      "owner": "plasma-workspace",
+      "kind": "LICENSE",
+      "path": "UPSTREAM-NOTICES/arch-packaging/plasma-workspace/LICENSE",
+      "sha256": "7056c04df17a4e0f0bac9f787f347c9cd892cee6323d1c89528090afd0b934a3",
+      "bytes": 646,
+      "upstream_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/plasma-workspace/-/raw/6.8.4-1/LICENSE",
+      "upstream_recipe_sha256": "107eeb4d9b90eaf24389eb43b8d00f737326e24dd8b9a190b1d0ef8be5b4f31f"
+    },
+    {
+      "owner": "plasma-workspace",
+      "kind": "REUSE.toml",
+      "path": "UPSTREAM-NOTICES/arch-packaging/plasma-workspace/REUSE.toml",
+      "sha256": "e8a26e1b7d867311586d77986415f73b70e8aa3760d24591d61e88d024ee37d4",
+      "bytes": 375,
+      "upstream_url": "https://gitlab.archlinux.org/archlinux/packaging/packages/plasma-workspace/-/raw/6.8.4-1/REUSE.toml",
+      "upstream_recipe_sha256": "107eeb4d9b90eaf24389eb43b8d00f737326e24dd8b9a190b1d0ef8be5b4f31f"
+    }
+  ]
+}

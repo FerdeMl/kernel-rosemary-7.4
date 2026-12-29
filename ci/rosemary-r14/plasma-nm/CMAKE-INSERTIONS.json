@@ -1,0 +1,15 @@
+{
+  "format": "rosemary-cmake-additions-only-v1",
+  "owner": "plasma-nm",
+  "path": "libs/editor/CMakeLists.txt",
+  "pre_sha256": "f60c64c564467c4fefed76cf4cd674d3dd9298908206b7b129f182684c6ff86b",
+  "post_sha256": "25e66565f6765bf97e75e70d99c0da922639eb929034edd4d6c0ebfb60dfb8ec",
+  "pre_size": 4802,
+  "post_size": 4832,
+  "insertions": [
+    {
+      "offset": 4587,
+      "insert_utf8": "    PkgConfig::NETWORKMANAGER\n"
+    }
+  ]
+}

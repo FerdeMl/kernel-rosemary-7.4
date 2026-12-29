@@ -1,0 +1,297 @@
+diff --git a/kcms/time/timesettings.cpp b/kcms/time/timesettings.cpp
+index dfedece..971060c 100644
+--- a/kcms/time/timesettings.cpp
++++ b/kcms/time/timesettings.cpp
+@@ -12,6 +12,8 @@
+ #include "timezonemodel.h"
+ 
+ #include <QDebug>
++#include <QDateTime>
++#include <QTimeZone>
+ #include <QtCore/QDate>
+ #include <qqml.h>
+ 
+@@ -47,13 +49,17 @@ TimeSettings::TimeSettings(QObject *parent, const KPluginMetaData &metaData)
+     setButtons({});
+ 
+     m_timeZonesModel = nullptr;
+-    setTimeZone(QTimeZone::systemTimeZone().id());
++    m_timezone = QString::fromUtf8(QTimeZone::systemTimeZone().id());
+ 
+     qmlRegisterAnonymousType<TimeZoneModel>("org.kde.timesettings", 1);
+     qmlRegisterAnonymousType<TimeZoneFilterProxy>("org.kde.timesettings", 1);
+ 
+     m_useNtp = m_timedateIface->nTP();
+-    setTimeFormat(m_localeSettings.readEntry("TimeFormat", QStringLiteral(FORMAT24H))); // FIXME?!
++    // Opening Settings must not rewrite locale preferences or broadcast clock changes.
++    m_timeFormat = m_localeSettings.readEntry("TimeFormat", QStringLiteral(FORMAT24H));
++    m_currentTime = QTime::currentTime();
++    m_currentDate = QDate::currentDate();
++    m_currentTimeText = QLocale().toString(m_currentTime, m_timeFormat);
+     initTimeZones();
+ 
+     qDebug() << "TimeSettings module loaded.";
+@@ -66,10 +72,23 @@ void TimeSettings::initTimeZones()
+     setTimeZonesModel(filterModel);
+ }
+ 
+-void TimeSettings::timeout()
++void TimeSettings::refreshPreview()
+ {
+     setCurrentTime(QTime::currentTime());
+     setCurrentDate(QDate::currentDate());
++}
++
++void TimeSettings::clearError()
++{
++    if (!m_errorString.isEmpty()) {
++        m_errorString.clear();
++        Q_EMIT errorStringChanged();
++    }
++}
++
++void TimeSettings::timeout()
++{
++    refreshPreview();
+     notify();
+ }
+ 
+@@ -116,6 +135,7 @@ bool TimeSettings::useNtp() const
+ 
+ void TimeSettings::setUseNtp(bool ntp)
+ {
++    clearError();
+     if (m_useNtp == ntp) {
+         return;
+     }
+@@ -136,6 +156,7 @@ void TimeSettings::setUseNtp(bool ntp)
+ 
+ void TimeSettings::saveTime()
+ {
++    clearError();
+     if (useNtp()) {
+         return;
+     }
+@@ -160,6 +181,7 @@ void TimeSettings::saveTime()
+ 
+ void TimeSettings::saveTimeZone(const QString &newtimezone)
+ {
++    clearError();
+     qDebug() << "Saving timezone to config: " << newtimezone;
+ 
+     if (newtimezone.isEmpty()) {
+@@ -175,9 +197,7 @@ void TimeSettings::saveTimeZone(const QString &newtimezone)
+             Q_EMIT errorStringChanged();
+             qWarning() << "Failed to set timezone" << r.error().name() << r.error().message();
+         } else {
+-            setTimeZone(newtimezone);
+-            Q_EMIT timeZoneChanged();
+-            notify();
++            setTimeZone(newtimezone); // setter notifies once
+         }
+     });
+ }
+@@ -198,9 +218,7 @@ void TimeSettings::setTimeFormat(const QString &timeFormat)
+     m_localeSettings.writeEntry("TimeFormat", timeFormat, KConfigGroup::Notify);
+     m_localeConfig->sync();
+ 
+-    QDBusMessage msg =
+-        QDBusMessage::createSignal(QStringLiteral("/org/kde/kcmshell_clock"), QStringLiteral("org.kde.kcmshell_clock"), QStringLiteral("clockUpdated"));
+-    QDBusConnection::sessionBus().send(msg);
++    // timeout() sends clockUpdated once, after refreshing local state.
+ 
+     qDebug() << "time format is now: " << QLocale().toString(QTime::currentTime(), m_timeFormat);
+     Q_EMIT timeFormatChanged();
+@@ -212,6 +230,18 @@ QString TimeSettings::timeZone()
+     return m_timezone;
+ }
+ 
++QString TimeSettings::timeZoneOffset() const
++{
++    const QTimeZone zone(m_timezone.toUtf8());
++    if (!zone.isValid()) {
++        return {};
++    }
++    const int seconds = zone.offsetFromUtc(QDateTime::currentDateTimeUtc());
++    const int minutes = qAbs(seconds) / 60;
++    return QStringLiteral("UTC%1%2:%3").arg(seconds < 0 ? QLatin1Char('-') : QLatin1Char('+'))
++        .arg(minutes / 60, 2, 10, QLatin1Char('0')).arg(minutes % 60, 2, 10, QLatin1Char('0'));
++}
++
+ void TimeSettings::setTimeZone(const QString &timezone)
+ {
+     if (m_timezone == timezone) {
+@@ -254,7 +284,6 @@ void TimeSettings::setTwentyFour(bool t)
+     qDebug() << "T24 toggled: " << t << m_timeFormat;
+     Q_EMIT twentyFourChanged();
+     Q_EMIT currentTimeChanged();
+-    timeout();
+ }
+ 
+ QString TimeSettings::errorString()
+diff --git a/kcms/time/timesettings.h b/kcms/time/timesettings.h
+index c5f8f71..c7d44cb 100644
+--- a/kcms/time/timesettings.h
++++ b/kcms/time/timesettings.h
+@@ -43,6 +43,7 @@ class TimeSettings : public KQuickConfigModule
+ 
+     Q_PROPERTY(QString timeFormat READ timeFormat WRITE setTimeFormat NOTIFY timeFormatChanged)
+     Q_PROPERTY(bool twentyFour READ twentyFour WRITE setTwentyFour NOTIFY twentyFourChanged)
++    Q_PROPERTY(QString timeZoneOffset READ timeZoneOffset NOTIFY timeZoneChanged)
+     Q_PROPERTY(QString timeZone READ timeZone WRITE setTimeZone NOTIFY timeZoneChanged)
+     Q_PROPERTY(TimeZoneFilterProxy *timeZonesModel READ timeZonesModel WRITE setTimeZonesModel NOTIFY timeZonesModelChanged)
+     Q_PROPERTY(QTime currentTime READ currentTime WRITE setCurrentTime NOTIFY currentTimeChanged)
+@@ -66,6 +67,7 @@ public:
+ 
+     QString timeFormat();
+     QString timeZone();
++    QString timeZoneOffset() const;
+     TimeZoneFilterProxy *timeZonesModel();
+     bool twentyFour();
+ 
+@@ -77,6 +79,8 @@ public Q_SLOTS:
+     void setTimeFormat(const QString &timeFormat);
+     void setTwentyFour(bool t);
+     void timeout();
++    void refreshPreview();
++    void clearError();
+     void saveTime();
+     void notify();
+     void saveTimeZone(const QString &newtimezone);
+diff --git a/kcms/time/ui/main.qml b/kcms/time/ui/main.qml
+index 3fbd5d6..451af49 100644
+--- a/kcms/time/ui/main.qml
++++ b/kcms/time/ui/main.qml
+@@ -18,6 +18,7 @@ import org.kde.kirigamiaddons.delegates 1 as Delegates
+ 
+ SimpleKCM {
+     id: timeModule
++    property bool dateDialogOpen: false
+ 
+     leftPadding: 0
+     rightPadding: 0
+@@ -27,6 +28,24 @@ SimpleKCM {
+     ColumnLayout {
+         spacing: 0
+ 
++        Kirigami.InlineMessage {
++            Layout.fillWidth: true
++            visible: text.length > 0
++            text: kcm.errorString
++            type: Kirigami.MessageType.Error
++        }
++
++        FormCard.FormHeader {
++            title: i18nc("mobile time setting section", "Current date and time")
++        }
++
++        FormCard.FormCard {
++            FormCard.FormTextDelegate {
++                text: Qt.formatDate(kcm.currentDate, Qt.locale(), Locale.LongFormat)
++                description: Qt.formatTime(kcm.currentTime, kcm.twentyFour ? "HH:mm" : "hh:mm AP")
++            }
++        }
++
+         FormCard.FormHeader {
+             title: i18n("Display")
+         }
+@@ -37,10 +56,7 @@ SimpleKCM {
+                 text: i18n("24-Hour Format")
+                 description: i18n("Whether to use a 24-hour format for clocks.")
+                 checked: kcm.twentyFour
+-                onCheckedChanged: {
+-                    kcm.twentyFour = checked
+-                    checked = Qt.binding(function () { return kcm.twentyFour; });
+-                }
++                onToggled: kcm.twentyFour = checked
+             }
+ 
+             FormCard.FormDelegateSeparator { above: hourFormatSwitch; below: timeZoneSelect }
+@@ -48,7 +64,7 @@ SimpleKCM {
+             FormCard.FormButtonDelegate {
+                 id: timeZoneSelect
+                 text: i18n("Timezone")
+-                description: kcm.timeZone
++                description: [kcm.timeZone, kcm.timeZoneOffset].filter(x => x.length > 0).join(" · ")
+                 onClicked: timeZonePickerDialog.open()
+             }
+         }
+@@ -63,10 +79,7 @@ SimpleKCM {
+                 text: i18n("Automatic Time Synchronization")
+                 description: i18n("Whether to set the time automatically.")
+                 checked: kcm.useNtp
+-                onCheckedChanged: {
+-                    kcm.useNtp = checked;
+-                    checked = Qt.binding(function () { return kcm.useNtp; });
+-                }
++                onToggled: kcm.useNtp = checked
+             }
+ 
+             FormCard.FormDelegateSeparator { above: ntpCheckBox; below: timeSelect }
+@@ -100,6 +113,8 @@ SimpleKCM {
+                         kcm.currentDate = dialog.value;
+                         kcm.saveTime();
+                     });
++                    timeModule.dateDialogOpen = true;
++                    dialog.closed.connect(() => { timeModule.dateDialogOpen = false; dialog.destroy(); });
+                     dialog.open();
+                 }
+             }
+@@ -107,6 +122,12 @@ SimpleKCM {
+     }
+ 
+     data: [
++        Timer {
++            interval: 30000
++            repeat: true
++            running: timeModule.visible && !timeModule.dateDialogOpen && !timePickerDialog.visible && !timeZonePickerDialog.visible
++            onTriggered: kcm.refreshPreview()
++        },
+         Kirigami.Dialog {
+             id: timeZonePickerDialog
+             title: i18nc("@title:window", "Pick Timezone")
+@@ -116,6 +137,7 @@ SimpleKCM {
+             property string selectedTimeZoneId
+ 
+             onOpened: {
++                zoneSearch.clear();
+                 selectedTimeZoneId = kcm.timeZone;
+             }
+ 
+@@ -143,6 +165,7 @@ SimpleKCM {
+                     contentItem: ColumnLayout {
+                         spacing: Kirigami.Units.smallSpacing
+                         Kirigami.SearchField {
++                            id: zoneSearch
+                             Layout.fillWidth: true
+                             onTextChanged: kcm.timeZonesModel.filterString = text
+                         }
+@@ -167,7 +190,7 @@ SimpleKCM {
+                     onClicked: {
+                         timeZonePickerDialog.selectedTimeZoneId = model.timeZoneId;
+                         checked = Qt.binding(() => timeZonePickerDialog.selectedTimeZoneId == model.timeZoneId);
+-                        console.log(timeZonePickerDialog.selectedTimeZoneId + ' ' + model.timeZoneId + ' ' + (timeZonePickerDialog.selectedTimeZoneId == model.timeZoneId));
++                        // Selected zone is intentionally not logged.
+                     }
+                 }
+             }
+@@ -190,7 +213,6 @@ SimpleKCM {
+                 var date = new Date(kcm.currentTime);
+                 timePicker.hours = date.getHours();
+                 timePicker.minutes = date.getMinutes();
+-                console.log(date + ' ' + date.getHours() + date.getMinutes())
+             }
+ 
+             TimePicker {
+diff --git a/po/pt_BR/kcm_mobile_time.po b/po/pt_BR/kcm_mobile_time.po
+index 7226122..ef2a2b9 100644
+--- a/po/pt_BR/kcm_mobile_time.po
++++ b/po/pt_BR/kcm_mobile_time.po
+@@ -3059,3 +3059,7 @@ msgstr "PM"
+ #~ msgctxt "This is a city associated with particular time zone"
+ #~ msgid "Kiev"
+ #~ msgstr "Kiev"
++
++msgctxt "mobile time setting section"
++msgid "Current date and time"
++msgstr "Data e hora atuais"

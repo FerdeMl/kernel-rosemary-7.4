@@ -1,0 +1,11 @@
+--- a/components/mobileshell/qml/actiondrawer/private/QuickSettings.qml
++++ b/components/mobileshell/qml/actiondrawer/private/QuickSettings.qml
+@@ -7,7 +7,7 @@
+ 
+ import QtQuick 2.15
+ import QtQuick.Controls 2.15
+-import QtQuick.Layouts 1.1
++import QtQuick.Layouts
+ import QtQuick.Window 2.2
+ 
+ import org.kde.plasma.private.mobileshell as MobileShell

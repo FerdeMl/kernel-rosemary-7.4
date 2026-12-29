@@ -1,0 +1,704 @@
+diff --git a/po/pt_BR/mobile.plasmasettings.po b/po/pt_BR/mobile.plasmasettings.po
+index 1d9ecc4..42f5b11 100644
+--- a/po/pt_BR/mobile.plasmasettings.po
++++ b/po/pt_BR/mobile.plasmasettings.po
+@@ -347,3 +347,135 @@ msgstr "Informações do dispositivo, navegação, modo desktop e mais"
+ #~| msgid "Copyright 2011-2015, Sebastian Kügler"
+ #~ msgid "Copyright 2011-2025"
+ #~ msgstr "Copyright 2011-2015, Sebastian Kügler"
++
++msgctxt "mobile settings leaf"
++msgid "Wi-Fi"
++msgstr "Wi-Fi"
++
++msgctxt "mobile settings leaf"
++msgid "Bluetooth"
++msgstr "Bluetooth"
++
++msgctxt "mobile settings leaf"
++msgid "SIMs and mobile network"
++msgstr "Chips e rede móvel"
++
++msgctxt "mobile settings leaf"
++msgid "Ethernet and USB"
++msgstr "Rede com fio e USB"
++
++msgctxt "mobile settings leaf"
++msgid "Network proxy"
++msgstr "Proxy de rede"
++
++msgctxt "mobile settings leaf"
++msgid "Hotspot"
++msgstr "Ponto de acesso"
++
++msgctxt "mobile settings leaf"
++msgid "Display"
++msgstr "Tela"
++
++msgctxt "mobile settings leaf"
++msgid "Colors and dark theme"
++msgstr "Cores e tema escuro"
++
++msgctxt "mobile settings leaf"
++msgid "Wallpaper"
++msgstr "Papel de parede"
++
++msgctxt "mobile settings leaf"
++msgid "Night light"
++msgstr "Luz noturna"
++
++msgctxt "mobile settings leaf"
++msgid "Text and fonts"
++msgstr "Texto e fontes"
++
++msgctxt "mobile settings leaf"
++msgid "Motion and animations"
++msgstr "Movimento e animações"
++
++msgctxt "mobile settings leaf"
++msgid "Date and time"
++msgstr "Data e hora"
++
++msgctxt "mobile settings leaf"
++msgid "About this device"
++msgstr "Sobre o dispositivo"
++
++msgctxt "mobile settings leaf"
++msgid "System navigation"
++msgstr "Navegação do sistema"
++
++msgctxt "mobile settings leaf summary"
++msgid "Available networks and saved connections"
++msgstr "Redes disponíveis e conexões salvas"
++
++msgctxt "mobile settings leaf summary"
++msgid "Paired devices and nearby accessories"
++msgstr "Dispositivos pareados e acessórios próximos"
++
++msgctxt "mobile settings leaf summary"
++msgid "SIM cards, operators and mobile data"
++msgstr "Chips, operadoras e dados móveis"
++
++msgctxt "mobile settings leaf summary"
++msgid "Wired network interfaces, including supported USB adapters"
++msgstr "Interfaces de rede com fio, inclusive adaptadores USB compatíveis"
++
++msgctxt "mobile settings leaf summary"
++msgid "Proxy settings for compatible applications"
++msgstr "Configurações de proxy para aplicativos compatíveis"
++
++msgctxt "mobile settings leaf summary"
++msgid "Share a connection with supported hardware"
++msgstr "Compartilhe uma conexão com hardware compatível"
++
++msgctxt "mobile settings leaf summary"
++msgid "Brightness and connected displays"
++msgstr "Brilho e telas conectadas"
++
++msgctxt "mobile settings leaf summary"
++msgid "Choose a color scheme, including AMOLED black when installed"
++msgstr "Escolha o esquema de cores, inclusive preto AMOLED quando instalado"
++
++msgctxt "mobile settings leaf summary"
++msgid "Time zone, time format and automatic time"
++msgstr "Fuso horário, formato e hora automática"
++
++msgctxt "mobile settings group description"
++msgid "Wi-Fi, Bluetooth, SIMs and connected networks"
++msgstr "Wi-Fi, Bluetooth, chips e redes conectadas"
++
++msgctxt "mobile wifi devices"
++msgid "Networks by adapter"
++msgstr "Redes por adaptador"
++
++msgctxt "mobile wifi devices"
++msgid "Reading adapters…"
++msgstr "Lendo adaptadores…"
++
++msgctxt "mobile wifi devices"
++msgid "Some results are unavailable. Reconnect the adapter or try again."
++msgstr "Alguns resultados não estão disponíveis. Reconecte o adaptador ou tente novamente."
++
++msgctxt "mobile wifi devices"
++msgid "No Wi-Fi adapter reported."
++msgstr "Nenhum adaptador Wi-Fi detectado."
++
++msgctxt "mobile wifi devices"
++msgid "Choose an adapter or swipe to see the networks it detected."
++msgstr "Escolha um adaptador ou deslize para ver as redes que ele detectou."
++
++msgctxt "mobile wifi devices"
++msgid "%1 (USB)"
++msgstr "%1 (USB)"
++
++msgctxt "mobile wifi devices"
++msgid "No visible networks reported for this adapter."
++msgstr "Nenhuma rede visível detectada por este adaptador."
++
++msgctxt "mobile wifi devices"
++msgid "Refresh list"
++msgstr "Atualizar lista"
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index f315803..2ce07bb 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -3,6 +3,7 @@
+ 
+ add_executable(plasma-settings
+     main.cpp
++    wifiadapteroverview.cpp wifiadapteroverview.h
+     settingsapp.cpp settingsapp.h
+     modulesmodel.cpp modulesmodel.h
+     modulesproxymodel.cpp modulesproxymodel.h
+@@ -14,6 +15,7 @@ ecm_add_qml_module(plasma-settings GENERATE_PLUGIN_SOURCE URI org.kde.plasma.set
+ 
+ qt_target_qml_sources(plasma-settings
+     QML_FILES
++        qml/WifiAdaptersDialog.qml
+         qml/BatterySummary.qml
+         qml/PowerProfilesStatus.qml
+         qml/DefaultPage.qml
+diff --git a/src/menuitem.cpp b/src/menuitem.cpp
+index 9e3afbb..66292a6 100644
+--- a/src/menuitem.cpp
++++ b/src/menuitem.cpp
+@@ -103,6 +103,9 @@ QStringList MenuItem::keywords(bool doesRemoveDuplicates) const
+     }
+     listOfKeywords << KJsonUtils::readTranslatedString(rawData, QStringLiteral("X-KDE-Keywords")).split(QStringLiteral(","));
+     listOfKeywords << d->name;
++    if (d->metaData.isValid()) {
++        listOfKeywords << d->metaData.name(); // original provider name remains searchable
++    }
+     for (MenuItem *child : std::as_const(d->children)) {
+         listOfKeywords << child->keywords(false);
+     }
+@@ -195,6 +198,17 @@ void MenuItem::setMobileCategory(const QString &key, const QString &name, const
+     d->weight = order;
+ }
+ 
++void MenuItem::setMobilePresentation(int order, const QString &title, const QString &summary)
++{
++    d->weight = order;
++    if (!title.isEmpty()) {
++        d->name = title;
++    }
++    if (!summary.isEmpty()) {
++        d->description = summary;
++    }
++}
++
+ void MenuItem::moveToCategory(MenuItem *parent)
+ {
+     Q_ASSERT(!menu() && parent && parent->menu() && d->parent);
+diff --git a/src/menuitem.h b/src/menuitem.h
+index 8259358..4d828c9 100644
+--- a/src/menuitem.h
++++ b/src/menuitem.h
+@@ -159,6 +159,7 @@ public:
+      */
+     void setMobileCategory(const QString &key, const QString &name, const QString &description, const QString &icon, int order);
+     void moveToCategory(MenuItem *parent);
++    void setMobilePresentation(int order, const QString &title, const QString &summary);
+ 
+     void setCategoryConfig(const KDesktopFile &file);
+ 
+diff --git a/src/mobilegroups.h b/src/mobilegroups.h
+index 0730caa..ba0bc01 100644
+--- a/src/mobilegroups.h
++++ b/src/mobilegroups.h
+@@ -17,6 +17,14 @@ inline constexpr Route byPlugin[] = {
+     {u"kcm_mobile_wired", Group::Network},
+     {u"kcm_proxy", Group::Network},
+     {u"kcm_bluetooth", Group::Network},
++    {u"kcm_kwin_effects", Group::Display},
++    {u"kcm_kwindecoration", Group::Display},
++    {u"kcm_autostart", Group::Apps},
++    {u"kcm_kwin_scripts", Group::System},
++    {u"kcm_kwin_virtualdesktops", Group::System},
++    {u"kcm_kwinoptions", Group::System},
++    {u"kcm_kwinrules", Group::System},
++    {u"kcm_kwinxwayland", Group::System},
+     {u"kcm_animations", Group::Display},
+     {u"kcm_colors", Group::Display},
+     {u"kcm_cursortheme", Group::Display},
+@@ -50,6 +58,59 @@ inline constexpr Route byPlugin[] = {
+     {u"kcm_mobile_time", Group::System},
+     {u"kcm_updates", Group::System},
+ };
++// Mobile presentation only: preserve plugin id, authorization and actual backend.
++struct MobileLeaf { int order; QString title; QString summary; };
++inline MobileLeaf leaf(QStringView id, Group group, int upstreamWeight)
++{
++    if (id == u"kcm_mobile_wifi") {
++        return {10, i18nc("mobile settings leaf", "Wi-Fi"), i18nc("mobile settings leaf summary", "Available networks and saved connections")};
++    }
++    if (id == u"kcm_bluetooth") {
++        return {20, i18nc("mobile settings leaf", "Bluetooth"), i18nc("mobile settings leaf summary", "Paired devices and nearby accessories")};
++    }
++    if (id == u"kcm_cellular_network") {
++        return {30, i18nc("mobile settings leaf", "SIMs and mobile network"), i18nc("mobile settings leaf summary", "SIM cards, operators and mobile data")};
++    }
++    if (id == u"kcm_mobile_wired") {
++        return {40, i18nc("mobile settings leaf", "Ethernet and USB"), i18nc("mobile settings leaf summary", "Wired network interfaces, including supported USB adapters")};
++    }
++    if (id == u"kcm_proxy") {
++        return {100, i18nc("mobile settings leaf", "Network proxy"), i18nc("mobile settings leaf summary", "Proxy settings for compatible applications")};
++    }
++    if (id == u"kcm_mobile_hotspot") {
++        return {990, i18nc("mobile settings leaf", "Hotspot"), i18nc("mobile settings leaf summary", "Share a connection with supported hardware")};
++    }
++    if (id == u"kcm_kscreen") {
++        return {10, i18nc("mobile settings leaf", "Display"), i18nc("mobile settings leaf summary", "Brightness and connected displays")};
++    }
++    if (id == u"kcm_colors") {
++        return {20, i18nc("mobile settings leaf", "Colors and dark theme"), i18nc("mobile settings leaf summary", "Choose a color scheme, including AMOLED black when installed")};
++    }
++    if (id == u"kcm_wallpaper") {
++        return {30, i18nc("mobile settings leaf", "Wallpaper"), {}};
++    }
++    if (id == u"kcm_nightlight") {
++        return {40, i18nc("mobile settings leaf", "Night light"), {}};
++    }
++    if (id == u"kcm_fonts") {
++        return {50, i18nc("mobile settings leaf", "Text and fonts"), {}};
++    }
++    if (id == u"kcm_animations") {
++        return {60, i18nc("mobile settings leaf", "Motion and animations"), {}};
++    }
++    if (id == u"kcm_mobile_time") {
++        return {20, i18nc("mobile settings leaf", "Date and time"), i18nc("mobile settings leaf summary", "Time zone, time format and automatic time")};
++    }
++    if (id == u"kcm_mobile_info") {
++        return {10, i18nc("mobile settings leaf", "About this device"), {}};
++    }
++    if (id == u"kcm_navigation") {
++        return {30, i18nc("mobile settings leaf", "System navigation"), {}};
++    }
++    // Leave space above Hotspot, even if a third-party provider has an extreme weight.
++    return {group == Group::Network ? 700 : upstreamWeight, {}, {}};
++}
++
+ inline constexpr Route byAncestor[] = {
+     {u"network", Group::Network},
+     {u"networksettings", Group::Network},
+@@ -81,7 +142,7 @@ inline GroupInfo info(Group group)
+     switch (group) {
+     case Group::Network:
+         return {QStringLiteral("network"), i18nc("mobile settings group", "Connections"),
+-                i18nc("mobile settings group description", "Wi-Fi, mobile network, Ethernet and hotspot"),
++                i18nc("mobile settings group description", "Wi-Fi, Bluetooth, SIMs and connected networks"),
+                 QStringLiteral("network-wireless"), 10};
+     case Group::Display:
+         return {QStringLiteral("display"), i18nc("mobile settings group", "Display and appearance"),
+diff --git a/src/modulesmodel.cpp b/src/modulesmodel.cpp
+index f54becd..64feaa3 100644
+--- a/src/modulesmodel.cpp
++++ b/src/modulesmodel.cpp
+@@ -145,6 +145,8 @@ void ModulesModel::initModules()
+                 const auto info = MobileGroups::info(key);
+                 group->setMobileCategory(info.key, info.name, info.description, info.icon, info.order);
+             }
++            const auto presentation = MobileGroups::leaf(id, key, child->weight());
++            child->setMobilePresentation(presentation.order, presentation.title, presentation.summary);
+             child->moveToCategory(group);
+         }
+     };
+diff --git a/src/qml/KCMPageContainer.qml b/src/qml/KCMPageContainer.qml
+index d855501..595da01 100644
+--- a/src/qml/KCMPageContainer.qml
++++ b/src/qml/KCMPageContainer.qml
+@@ -17,6 +17,23 @@ import org.kde.plasma.settings
+ Kirigami.Page {
+     id: container
+     property QtObject kcm
++    property bool isWifiRoot: false
++    property var adapterDialog: null
++    Component { id: adapterDialogComponent; WifiAdaptersDialog {} }
++    Kirigami.Action {
++        id: adapterAction
++        text: i18nc("mobile wifi devices", "Networks by adapter")
++        icon.name: "network-wireless"
++        onTriggered: {
++            if (container.adapterDialog) return;
++            const dialog = adapterDialogComponent.createObject(container);
++            if (dialog) {
++                container.adapterDialog = dialog;
++                dialog.closed.connect(() => { container.adapterDialog = null; });
++                dialog.open();
++            }
++        }
++    }
+     property Item internalPage
+ 
+     function popKCMSubpage() {
+@@ -54,6 +71,7 @@ Kirigami.Page {
+     }
+ 
+     Component.onCompleted: {
++        if (container.isWifiRoot) actions.push(adapterAction);
+         // setting a binding seems to not work, add them manually
+         for (let action of internalPage.actions) {
+             actions.push(action);
+@@ -65,6 +83,7 @@ Kirigami.Page {
+             target: internalPage
+             function onActionsChanged() {
+                 container.actions.length = 0;
++                if (container.isWifiRoot) container.actions.push(adapterAction);
+                 for (let action of internalPage.actions) {
+                     container.actions.push(action);
+                 }
+diff --git a/src/qml/Main.qml b/src/qml/Main.qml
+index 08bd032..90ca1d5 100644
+--- a/src/qml/Main.qml
++++ b/src/qml/Main.qml
+@@ -243,7 +243,7 @@ Kirigami.AbstractApplicationWindow {
+ 
+             loadedKCMPage = kcmContainer.createObject(
+                 pageStack,
+-                {"kcm": module.kcm, "internalPage": module.kcm.mainUi}
++                {"kcm": module.kcm, "internalPage": module.kcm.mainUi, "isWifiRoot": module.name === "kcm_mobile_wifi"}
+             );
+             loadedKCMPage.loadKCM();
+ 
+diff --git a/src/qml/MaterialTokens.js b/src/qml/MaterialTokens.js
+index 1848e28..218d562 100644
+--- a/src/qml/MaterialTokens.js
++++ b/src/qml/MaterialTokens.js
+@@ -10,6 +10,10 @@ var accentDark = "#9ce6d0"
+ var gutter = 24
+ var radius = 24
+ var minimumTarget = 48
++// Respect the actual system palette, including pure-black AMOLED. No separate Settings switch.
++function darkBase(c) { return (c.r <= 0.01 && c.g <= 0.01 && c.b <= 0.01) ? "#000000" : baseDark }
++function darkSurface(c) { return darkBase(c) === "#000000" ? "#141719" : surfaceDark }
++function darkRaised(c) { return darkBase(c) === "#000000" ? "#23272a" : surfaceRaisedDark }
+ function dark(c) {
+     return c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722 < 0.45
+ }
+diff --git a/src/qml/SidebarCategoriesPage.qml b/src/qml/SidebarCategoriesPage.qml
+index 41dc4cd..832ce57 100644
+--- a/src/qml/SidebarCategoriesPage.qml
++++ b/src/qml/SidebarCategoriesPage.qml
+@@ -22,7 +22,7 @@ Kirigami.ScrollablePage {
+     property bool searchMode: false
+     readonly property bool darkPalette: Material.dark(Kirigami.Theme.backgroundColor)
+     readonly property int horizontalGutter: Math.min(Material.gutter, Math.max(8, Math.floor(width / 18)))
+-    readonly property color pageColor: darkPalette ? Material.baseDark : Kirigami.Theme.backgroundColor
++    readonly property color pageColor: darkPalette ? Material.darkBase(Kirigami.Theme.backgroundColor) : Kirigami.Theme.backgroundColor
+ 
+     background: Rectangle { color: root.pageColor }
+ 
+@@ -63,7 +63,7 @@ Kirigami.ScrollablePage {
+                 color: root.darkPalette ? Material.textDark : Kirigami.Theme.textColor
+                 placeholderTextColor: root.darkPalette ? Material.textSubtleDark : Kirigami.Theme.disabledTextColor
+                 background: Rectangle {
+-                    color: root.darkPalette ? Material.surfaceDark
++                    color: root.darkPalette ? Material.darkSurface(Kirigami.Theme.backgroundColor)
+                         : Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.06)
+                     radius: Material.radius
+                     border.width: searchField.activeFocus ? 2 : 0
+diff --git a/src/qml/SidebarDelegate.qml b/src/qml/SidebarDelegate.qml
+index a549074..3c85da8 100644
+--- a/src/qml/SidebarDelegate.qml
++++ b/src/qml/SidebarDelegate.qml
+@@ -41,7 +41,7 @@ Delegates.RoundedItemDelegate {
+     background: Rectangle {
+         radius: Material.radius
+         color: root.darkPalette
+-            ? (root.highlighted || root.down || root.hovered ? Material.surfaceRaisedDark : Material.surfaceDark)
++            ? (root.highlighted || root.down || root.hovered ? Material.darkRaised(Kirigami.Theme.backgroundColor) : Material.darkSurface(Kirigami.Theme.backgroundColor))
+             : (root.highlighted || root.down || root.hovered
+                 ? Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, root.accent, 0.18)
+                 : Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.06))
+@@ -79,8 +79,9 @@ Delegates.RoundedItemDelegate {
+             Controls.Label {
+                 Layout.fillWidth: true
+                 text: root.text
++                wrapMode: Text.WordWrap
+                 color: root.normalText
+-                font.pixelSize: 16
++                font.pointSize: Kirigami.Theme.defaultFont.pointSize
+                 font.weight: Font.DemiBold
+                 elide: Text.ElideRight
+                 textFormat: Text.PlainText
+@@ -91,8 +92,9 @@ Delegates.RoundedItemDelegate {
+                 Layout.fillWidth: true
+                 visible: root.subtitle.length > 0
+                 text: root.subtitle
++                wrapMode: Text.WordWrap
+                 color: root.mutedText
+-                font.pixelSize: 12
++                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                 elide: Text.ElideRight
+                 textFormat: Text.PlainText
+                 Accessible.ignored: true
+diff --git a/src/qml/SidebarSubCategoryPage.qml b/src/qml/SidebarSubCategoryPage.qml
+index 2a73795..1fb2aca 100644
+--- a/src/qml/SidebarSubCategoryPage.qml
++++ b/src/qml/SidebarSubCategoryPage.qml
+@@ -27,7 +27,7 @@ Kirigami.ScrollablePage {
+ 
+     signal popPage()
+     readonly property bool darkPalette: Material.dark(Kirigami.Theme.backgroundColor)
+-    readonly property color pageColor: darkPalette ? Material.baseDark : Kirigami.Theme.backgroundColor
++    readonly property color pageColor: darkPalette ? Material.darkBase(Kirigami.Theme.backgroundColor) : Kirigami.Theme.backgroundColor
+     background: Rectangle { color: root.pageColor }
+ 
+     header: QQC2.ToolBar {
+diff --git a/src/qml/WifiAdaptersDialog.qml b/src/qml/WifiAdaptersDialog.qml
+new file mode 100644
+index 0000000..975522d
+--- /dev/null
++++ b/src/qml/WifiAdaptersDialog.qml
+@@ -0,0 +1,86 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++import QtQuick
++import QtQuick.Layouts
++import QtQuick.Controls as Controls
++import org.kde.kirigami as Kirigami
++import org.kde.plasma.settings
++
++Kirigami.Dialog {
++    id: root
++    title: i18nc("mobile wifi devices", "Networks by adapter")
++    standardButtons: Controls.Dialog.Close
++    preferredWidth: Kirigami.Units.gridUnit * 24
++    preferredHeight: Kirigami.Units.gridUnit * 21
++    onOpened: reader.refresh()
++    onClosed: destroy()
++    ColumnLayout {
++        WifiAdapterOverview { id: reader }
++        Controls.Label {
++            Layout.fillWidth: true
++            wrapMode: Text.WordWrap
++            text: reader.busy ? i18nc("mobile wifi devices", "Reading adapters…")
++                : reader.incomplete ? i18nc("mobile wifi devices", "Some results are unavailable. Reconnect the adapter or try again.")
++                : !reader.adapters.length ? i18nc("mobile wifi devices", "No Wi-Fi adapter reported.")
++                : i18nc("mobile wifi devices", "Choose an adapter or swipe to see the networks it detected.")
++        }
++        Controls.TabBar {
++            id: tabs
++            Layout.fillWidth: true
++            visible: count > 0
++            Repeater {
++                model: reader.adapters
++                Controls.TabButton {
++                    required property var modelData
++                    width: Math.max(implicitWidth, Kirigami.Units.gridUnit * 4)
++                    text: modelData.usb ? i18nc("mobile wifi devices", "%1 (USB)", modelData.label) : modelData.label
++                    Accessible.name: text
++                }
++            }
++        }
++        Controls.SwipeView {
++            id: pages
++            Layout.fillWidth: true
++            Layout.fillHeight: true
++            clip: true
++            currentIndex: tabs.currentIndex
++            onCurrentIndexChanged: if (currentIndex >= 0 && currentIndex !== tabs.currentIndex) tabs.setCurrentIndex(currentIndex)
++            Repeater {
++                model: reader.adapters
++                Item {
++                    id: devicePage
++                    required property var modelData
++                    Controls.ScrollView {
++                        anchors.fill: parent
++                        ListView {
++                            id: apList
++                            model: devicePage.modelData.networks
++                            clip: true
++                            delegate: Controls.Label {
++                                required property string modelData
++                                width: apList.width
++                                padding: Kirigami.Units.largeSpacing
++                                text: modelData
++                                textFormat: Text.PlainText
++                                wrapMode: Text.WrapAnywhere
++                            }
++                            Controls.Label {
++                                anchors.centerIn: parent
++                                width: parent.width
++                                horizontalAlignment: Text.AlignHCenter
++                                wrapMode: Text.WordWrap
++                                visible: apList.count === 0 && !reader.busy
++                                text: i18nc("mobile wifi devices", "No visible networks reported for this adapter.")
++                            }
++                        }
++                    }
++                }
++            }
++        }
++        Controls.Button {
++            enabled: !reader.busy
++            text: i18nc("mobile wifi devices", "Refresh list")
++            icon.name: "view-refresh"
++            onClicked: reader.refresh()
++        }
++    }
++}
+\ No newline at end of file
+diff --git a/src/wifiadapteroverview.cpp b/src/wifiadapteroverview.cpp
+new file mode 100644
+index 0000000..3502766
+--- /dev/null
++++ b/src/wifiadapteroverview.cpp
+@@ -0,0 +1,116 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++#include "wifiadapteroverview.h"
++#include <QDBusConnection>
++#include <QDBusMessage>
++#include <QDBusObjectPath>
++#include <QDBusPendingCallWatcher>
++#include <QDBusReply>
++#include <QDBusVariant>
++#include <QRegularExpression>
++#include <algorithm>
++
++namespace {
++constexpr auto nm = "org.freedesktop.NetworkManager";
++constexpr auto properties = "org.freedesktop.DBus.Properties";
++QString displaySsid(const QByteArray &raw)
++{
++    // Untrusted broadcast strings are only displayed, never treated as markup or identifiers for connection.
++    QString text = QString::fromUtf8(raw.left(32));
++    for (qsizetype i = 0; i < text.size(); ++i) {
++        const auto kind = text.at(i).category();
++        if (kind == QChar::Other_Control || kind == QChar::Other_Format ||
++            kind == QChar::Separator_Line || kind == QChar::Separator_Paragraph) {
++            text[i] = QChar::ReplacementCharacter;
++        }
++    }
++    return text;
++}
++}
++
++void WifiAdapterOverview::request(const QString &path, const QString &iface, const QString &method, const QVariantList &args,
++                                  std::function<void(const QDBusPendingCall &)> callback)
++{
++    auto message = QDBusMessage::createMethodCall(QString::fromLatin1(nm), path, iface, method);
++    message.setAutoStartService(false);
++    message.setArguments(args);
++    ++m_pending;
++    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message, 3000), this);
++    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, callback, watcher]() {
++        // The finished signal already fired: typed QDBusReply constructors cannot block here.
++        callback(*watcher);
++        watcher->deleteLater();
++        if (--m_pending == 0) {
++            finish();
++        }
++    });
++}
++
++void WifiAdapterOverview::refresh()
++{
++    if (m_busy) return;
++    m_busy = true;
++    m_apBudget = 256;
++    m_incomplete = false;
++    m_devices.clear();
++    m_adapters.clear();
++    Q_EMIT changed();
++    request(QStringLiteral("/org/freedesktop/NetworkManager"), QString::fromLatin1(nm), QStringLiteral("GetDevices"), {}, [this](const auto &r) {
++        const QDBusReply<QList<QDBusObjectPath>> list(r);
++        if (!list.isValid()) { m_incomplete = true; return; }
++        const auto devs = list.value();
++        if (devs.size() > 32) m_incomplete = true;
++        for (const auto &dev : devs.sliced(0, qMin(qsizetype(32), devs.size()))) {
++            const QString path = dev.path();
++            request(path, QString::fromLatin1(properties), QStringLiteral("GetAll"),
++                    {QStringLiteral("org.freedesktop.NetworkManager.Device")}, [this, path](const auto &reply) {
++                const QDBusReply<QVariantMap> props(reply);
++                if (!props.isValid()) { m_incomplete = true; return; }
++                const auto &map = props.value();
++                if (map.value(QStringLiteral("DeviceType")).toUInt() != 2) return; // NM_DEVICE_TYPE_WIFI
++                const auto iface = map.value(QStringLiteral("Interface")).toString();
++                if (iface.isEmpty()) { m_incomplete = true; return; }
++                auto &d = m_devices[path];
++                d.label = iface;
++                static const QRegularExpression usbBus(QStringLiteral("/usb[0-9]+/"));
++                d.usb = usbBus.match(map.value(QStringLiteral("Udi")).toString()).hasMatch();
++                request(path, QStringLiteral("org.freedesktop.NetworkManager.Device.Wireless"), QStringLiteral("GetAccessPoints"), {},
++                    [this, path](const auto &apReply) {
++                        const QDBusReply<QList<QDBusObjectPath>> apList(apReply);
++                        if (!apList.isValid()) { m_incomplete = true; return; }
++                        const auto aps = apList.value(); // cached NM results, not active scan; no other radio modes
++                        const auto allowance = std::min({qsizetype(64), qsizetype(m_apBudget), aps.size()});
++                        if (aps.size() > allowance) m_incomplete = true;
++                        m_apBudget -= int(allowance);
++                        for (const auto &ap : aps.sliced(0, allowance)) {
++                            request(ap.path(), QString::fromLatin1(properties), QStringLiteral("Get"),
++                                {QStringLiteral("org.freedesktop.NetworkManager.AccessPoint"),QStringLiteral("Ssid")},
++                                [this, path](const auto &ssidReply) {
++                                    const QDBusReply<QDBusVariant> value(ssidReply);
++                                    if (!value.isValid()) { m_incomplete = true; return; }
++                                    const auto name = displaySsid(value.value().variant().toByteArray());
++                                    if (!name.isEmpty()) m_devices[path].networks.append(name);
++                                });
++                        }
++                    });
++            });
++        }
++    });
++}
++
++void WifiAdapterOverview::finish()
++{
++    auto devices = m_devices.values();
++    std::sort(devices.begin(), devices.end(), [](const Device &a, const Device &b) {
++        if (a.usb != b.usb) return a.usb < b.usb;
++        return a.label < b.label;
++    });
++    for (auto &d : devices) {
++        d.networks.removeDuplicates(); // collapse equal broadcast names only within this adapter
++        d.networks.sort(Qt::CaseInsensitive);
++        m_adapters.append(QVariantMap{{QStringLiteral("label"), d.label}, {QStringLiteral("usb"), d.usb},
++                                     {QStringLiteral("networks"), d.networks}});
++    }
++    m_devices.clear();
++    m_busy = false;
++    Q_EMIT changed();
++}
+\ No newline at end of file
+diff --git a/src/wifiadapteroverview.h b/src/wifiadapteroverview.h
+new file mode 100644
+index 0000000..fc799df
+--- /dev/null
++++ b/src/wifiadapteroverview.h
+@@ -0,0 +1,34 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++#pragma once
++#include <QObject>
++#include <QMap>
++#include <QVariantList>
++#include <QDBusPendingCall>
++#include <QStringList>
++#include <QQmlEngine>
++#include <functional>
++
++class WifiAdapterOverview : public QObject {
++    Q_OBJECT
++    QML_ELEMENT
++    Q_PROPERTY(QVariantList adapters READ adapters NOTIFY changed)
++    Q_PROPERTY(bool busy READ busy NOTIFY changed)
++    Q_PROPERTY(bool incomplete READ incomplete NOTIFY changed)
++public:
++    explicit WifiAdapterOverview(QObject *parent = nullptr) : QObject(parent) {}
++    QVariantList adapters() const { return m_adapters; }
++    bool busy() const { return m_busy; }
++    bool incomplete() const { return m_incomplete; }
++    Q_INVOKABLE void refresh();
++Q_SIGNALS:
++    void changed();
++private:
++    struct Device { QString label; bool usb = false; QStringList networks; };
++    void request(const QString &path, const QString &iface, const QString &method, const QVariantList &args,
++                 std::function<void(const QDBusPendingCall &)> callback);
++    void finish();
++    QMap<QString, Device> m_devices;
++    QVariantList m_adapters;
++    int m_pending = 0, m_apBudget = 0;
++    bool m_busy = false, m_incomplete = false;
++};
+\ No newline at end of file

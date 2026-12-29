@@ -1,0 +1,182 @@
+--- a/src/frontend/greeter/qml/RosemaryLockCover.qml
++++ b/src/frontend/greeter/qml/RosemaryLockCover.qml
+@@ -19,7 +19,10 @@
+     readonly property color ink: "#e8f6f2"
+     readonly property color muted: "#a7c0c4"
+     readonly property color accent: "#9ce6d0"
+-    readonly property real gutter: Math.max(16, Math.min(24, width * 0.05))
++    // Use logical pixels, not physical-pixel resolution. Clamp the text to available
++    // geometry even at non-default font sizes.
++    readonly property var metrics: CoverLogic.layoutMetrics(width, height, Kirigami.Units.gridUnit / 18)
++    readonly property real gutter: metrics.gutter
+     readonly property int batteryPercent: CoverLogic.batteryPercent(statusModel)
+     readonly property bool batteryKnown: batteryPercent >= 0
+     readonly property string networkKind: statusModel === null ? "" : (statusModel.networkKind || "")
+@@ -54,50 +57,59 @@
+     }
+     // Read-only status glyphs, no network names, addresses, or synthetic levels.
+     Row {
++        id: statusRow
+         anchors.top: parent.top
+-        anchors.topMargin: Math.max(14, cover.height * 0.028)
++        anchors.topMargin: cover.metrics.top
+         anchors.right: parent.right
+-        anchors.rightMargin: cover.gutter
+-        spacing: 12
++        anchors.rightMargin: cover.gutter + cover.metrics.terminal
++        height: cover.metrics.icon
++        spacing: cover.metrics.spacing
+         Item {
+-            width: 22; height: 22
++            width: cover.metrics.icon; height: cover.metrics.icon
+             Accessible.name: cover.connectionDescription
+             Kirigami.Icon { anchors.fill: parent; source: cover.connectionGlyph }
+             Text {
+                 visible: !cover.disconnected && !cover.wiredConnected
+                 anchors.right: parent.right; anchors.bottom: parent.bottom
+-                text: "?"; color: cover.ink; font.pixelSize: 12; font.bold: true
++                text: "?"; color: cover.ink; font.pixelSize: cover.metrics.badge; font.bold: true
+                 style: Text.Outline; styleColor: "#90000000"
+             }
+         }
+         Item {
+-            width: 22; height: 22
++            width: cover.metrics.icon; height: cover.metrics.icon
+             Accessible.name: cover.mobileDescription
+             Kirigami.Icon { anchors.fill: parent; source: "network-mobile-0-symbolic" }
+             Text {
+                 anchors.right: parent.right; anchors.bottom: parent.bottom
+-                text: "?"; color: cover.ink; font.pixelSize: 12; font.bold: true
++                text: "?"; color: cover.ink; font.pixelSize: cover.metrics.badge; font.bold: true
+                 style: Text.Outline; styleColor: "#90000000"
+             }
+         }
+         Kirigami.Icon {
+             visible: !cover.batteryKnown
+-            width: 22; height: 22
++            width: cover.metrics.icon; height: cover.metrics.icon
+             source: "battery-missing-symbolic"
+             Accessible.name: qsTr("Battery unavailable")
+         }
+         Row {
+             visible: cover.batteryKnown
+-            spacing: 6
++            spacing: cover.metrics.batteryGap
++            height: cover.metrics.icon
+             Text {
++                width: cover.metrics.batteryTextWidth
++                height: parent.height
++                horizontalAlignment: Text.AlignRight
++                verticalAlignment: Text.AlignVCenter
+                 text: cover.batteryKnown ? cover.batteryPercent + "%" : ""
+                 color: cover.ink
+-                font.pixelSize: 14
++                font.pixelSize: cover.metrics.statusFont
++                fontSizeMode: Text.Fit
++                minimumPixelSize: cover.metrics.statusMinFont
+                 style: Text.Outline; styleColor: "#90000000"
+             }
+             Rectangle {
+                 anchors.verticalCenter: parent.verticalCenter
+-                width: 22; height: 10; radius: 3
++                width: cover.metrics.batteryBody; height: Math.max(2, cover.metrics.icon * 0.45); radius: 3
+                 color: "transparent"
+                 border.color: cover.ink; border.width: 1
+                 Rectangle {
+@@ -106,7 +118,7 @@
+                     radius: 1.5
+                     color: cover.accent
+                 }
+-                Rectangle { x: parent.width + 1; y: 3; width: 2; height: 4; radius: 1; color: cover.ink }
++                Rectangle { x: parent.width; anchors.verticalCenter: parent.verticalCenter; width: cover.metrics.terminal; height: parent.height * 0.40; radius: 1; color: cover.ink }
+             }
+         }
+     }
+@@ -114,28 +126,39 @@
+         id: clockBlock
+         visible: cover.showClock
+         anchors.horizontalCenter: parent.horizontalCenter
+-        y: Math.max(90, cover.height * 0.17)
+-        width: Math.max(1, cover.width - 2 * cover.gutter)
+-        spacing: 8
++        y: cover.metrics.clockY
++        width: cover.metrics.contentWidth
++        spacing: cover.metrics.clockGap
+         Text {
+             anchors.horizontalCenter: parent.horizontalCenter
+             width: parent.width
+             horizontalAlignment: Text.AlignHCenter
++            height: cover.metrics.timeHeight
++            verticalAlignment: Text.AlignVCenter
+             text: cover.now.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
++            Accessible.name: text
+             color: cover.ink
+-            font.pixelSize: Math.min(88, Math.max(52, cover.width * 0.18))
+-            font.weight: Font.DemiBold
++            font.pixelSize: cover.metrics.timeFont
++            font.weight: Font.Medium
+             fontSizeMode: Text.Fit
+-            minimumPixelSize: 34
++            minimumPixelSize: cover.metrics.timeMinFont
++            wrapMode: Text.NoWrap
+             style: Text.Outline; styleColor: "#90000000"
+         }
+         Text {
+             anchors.horizontalCenter: parent.horizontalCenter
+             width: parent.width
+             horizontalAlignment: Text.AlignHCenter
++            height: cover.metrics.dateHeight
++            verticalAlignment: Text.AlignTop
+             text: cover.now.toLocaleDateString(Qt.locale(), Locale.LongFormat)
+-            font.pixelSize: Math.min(20, Math.max(15, cover.width * 0.041))
+-            wrapMode: Text.WordWrap
++            Accessible.name: text
++            font.pixelSize: cover.metrics.dateFont
++            fontSizeMode: Text.Fit
++            minimumPixelSize: cover.metrics.dateMinFont
++            maximumLineCount: 2
++            wrapMode: Text.Wrap
++            elide: Text.ElideRight
+             color: cover.ink
+             style: Text.Outline; styleColor: "#90000000"
+         }
+--- a/src/frontend/greeter/qml/CoverLogic.js
++++ b/src/frontend/greeter/qml/CoverLogic.js
+@@ -15,3 +15,37 @@
+         return -1
+     return Math.round(status.batteryPercent)
+ }
++
++// Pure presentation geometry; dimensions are logical pixels. Status row reserves
++// the worst-case battery text/body, terminal, two glyphs and all spacing.
++function layoutMetrics(width, height, fontScale) {
++    const w = Number.isFinite(width) ? Math.max(1, width) : 1
++    const h = Number.isFinite(height) ? Math.max(1, height) : 1
++    const s = Number.isFinite(fontScale) ? Math.max(0.85, Math.min(1.4, fontScale)) : 1
++    const gutter = Math.min(w / 8, Math.max(12, Math.min(22, w * 0.05)))
++    const contentWidth = Math.max(1, w - 2 * gutter)
++    const top = Math.min(h * 0.10, Math.max(10, Math.min(22, h * 0.026)))
++    const icon = Math.max(0.1, Math.min(24, 20 * s, contentWidth / 6, h * 0.09))
++    const spacing = icon * 0.38
++    const terminal = icon * 0.09
++    const batteryBody = icon
++    const batteryGap = icon * 0.28
++    const batteryTextWidth = icon * 1.60
++    const statusFont = Math.max(1, Math.floor(icon * 0.68))
++    const statusMinFont = Math.max(1, Math.floor(statusFont * 0.72))
++    const badge = Math.max(1, Math.floor(icon * 0.55))
++    const statusBottom = top + icon
++    const clockGap = Math.min(7, h * 0.012)
++    const clockY = Math.max(statusBottom + Math.min(18, h * 0.035), Math.min(h * 0.20, h * 0.25))
++    const clockRoom = Math.max(1, h - clockY - Math.min(gutter, h * 0.07) - clockGap)
++    const timeFont = Math.max(1, Math.floor(Math.min(64, contentWidth * 0.146 * s, h * 0.092, clockRoom * 0.57)))
++    const timeMinFont = Math.max(1, Math.floor(timeFont * 0.55))
++    const timeHeight = Math.min(clockRoom * 0.66, Math.ceil(timeFont * 1.18))
++    const dateRoom = Math.max(0.1, clockRoom - timeHeight)
++    const dateFont = Math.max(1, Math.floor(Math.min(17, contentWidth * 0.044 * s, dateRoom / 2.45)))
++    const dateMinFont = Math.max(1, Math.floor(dateFont * 0.58))
++    const dateHeight = Math.min(dateRoom, Math.ceil(dateFont * 2.45))
++    return { gutter, contentWidth, top, icon, spacing, terminal, batteryBody, batteryGap,
++        batteryTextWidth, statusFont, statusMinFont, badge, clockY, clockGap, timeFont,
++        timeMinFont, timeHeight, dateFont, dateMinFont, dateHeight }
++}

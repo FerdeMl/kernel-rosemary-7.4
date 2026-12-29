@@ -1,0 +1,19 @@
+{
+  "format": "rosemary-cmake-additions-only-v1",
+  "owner": "plasma-login-manager",
+  "path": "src/frontend/greeter/CMakeLists.txt",
+  "pre_sha256": "e15de7b25ff724d8e1de7b3405e3b893a41f9955fc9961caff8bb454e1e6a4df",
+  "post_sha256": "55a58db55676d56c642122e6e633f7131e86f4dd8923fe7851a655eb5b7026a3",
+  "pre_size": 1896,
+  "post_size": 2000,
+  "insertions": [
+    {
+      "offset": 352,
+      "insert_utf8": "    rosemarylockstatus.cpp\n    rosemarylockstatus.h\n"
+    },
+    {
+      "offset": 1121,
+      "insert_utf8": "    qml/RosemaryLockCover.qml\n    qml/CoverLogic.js\n"
+    }
+  ]
+}

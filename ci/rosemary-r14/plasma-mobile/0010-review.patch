@@ -1,0 +1,200 @@
+--- a/components/mobileshell/qml/popups/volumeosd/VolumeChangedPopup.qml
++++ b/components/mobileshell/qml/popups/volumeosd/VolumeChangedPopup.qml
+@@ -154,11 +154,12 @@
+                 anchors.leftMargin: Kirigami.Units.smallSpacing * 2
+                 anchors.rightMargin: Kirigami.Units.smallSpacing
+ 
+-                property int volumePercent: PreferredDevice.sink.volume / PulseAudio.NormalVolume * 100.0
++                property int volumePercent: PreferredDevice.sink ? PreferredDevice.sink.volume / PulseAudio.NormalVolume * 100.0 : -1
+ 
+                 PlasmaComponents.ToolButton {
+-                    icon.name: !PreferredDevice.sink || (PreferredDevice.sink.muted ? "audio-volume-muted" : MobileShell.AudioInfo.icon)
+-                    text: !PreferredDevice.sink || (PreferredDevice.sink.muted ? i18n("Unmute") : i18n("Mute"))
++                    icon.name: PreferredDevice.sink ? (PreferredDevice.sink.muted ? "audio-volume-muted" : MobileShell.AudioInfo.icon) : "audio-card"
++                    enabled: !!PreferredDevice.sink
++                    text: !PreferredDevice.sink ? i18n("Audio output unavailable") : (PreferredDevice.sink.muted ? i18n("Unmute") : i18n("Mute"))
+                     display: Controls.AbstractButton.IconOnly
+                     Layout.alignment: Qt.AlignVCenter
+                     Layout.preferredWidth: Kirigami.Units.iconSizes.medium
+@@ -166,6 +167,7 @@
+                     Layout.rightMargin: Kirigami.Units.smallSpacing
+ 
+                     onClicked: {
++                        if (!PreferredDevice.sink) return;
+                         hideTimer.restart();
+                         PreferredDevice.sink.muted = !PreferredDevice.sink.muted;
+                     }
+@@ -183,10 +185,12 @@
+                     stepSize: to / (to / PulseAudio.NormalVolume * 100.0)
+ 
+                     volumeObject: PreferredDevice.sink
+-                    muted: PreferredDevice.sink.muted
+-                    value: PreferredDevice.sink.volume
++                    enabled: !!PreferredDevice.sink
++                    muted: PreferredDevice.sink ? PreferredDevice.sink.muted : true
++                    value: PreferredDevice.sink ? PreferredDevice.sink.volume : from
+ 
+                     onMoved: {
++                        if (!PreferredDevice.sink) return;
+                         PreferredDevice.sink.volume = value;
+                         PreferredDevice.sink.muted = value === 0;
+                     }
+@@ -199,7 +203,7 @@
+                             // Otherwise it might be that the slider is at v10
+                             // whereas PA rejected the volume change and is
+                             // still at v15 (e.g.).
+-                            value = Qt.binding(() => PreferredDevice.sink.volume);
++                            value = Qt.binding(() => PreferredDevice.sink ? PreferredDevice.sink.volume : from);
+                             hideTimer.restart();
+                         }
+                     }
+--- a/containments/homescreens/folio/qml/ExpandedCategoryAppGrid.qml
++++ b/containments/homescreens/folio/qml/ExpandedCategoryAppGrid.qml
+@@ -352,7 +352,7 @@
+     Keys.onBackPressed: (event) => { closeCategory(); event.accepted = true; }
+ 
+     Connections {
+-        target: root.__categoryGridTarget
++        target: root.__categoryGridTarget || null
+         enabled: root.visible
+ 
+         function onContentYChanged() {
+--- a/kwin/scripts/convergentwindows/contents/ui/main.qml
++++ b/kwin/scripts/convergentwindows/contents/ui/main.qml
+@@ -9,64 +9,68 @@
+ Loader {
+     id: root
+ 
+-    property var currentWindow
++    property var currentWindow: null
++    property bool applyingWindowState: false
+ 
+     function run(window) {
+-        // HACK: don't maximize xwaylandvideobridge
+-        // see: https://invent.kde.org/plasma/plasma-mobile/-/issues/324
+-        if (window.resourceClass === 'xwaylandvideobridge') {
+-            return;
+-        }
+-
+-        if (!window.normalWindow) {
+-            return;
+-        }
+-
+-        if (ShellSettings.Settings.convergenceModeEnabled) {
+-            window.noBorder = false;
+-        } else {
+-            if (!window.fullScreen) {
+-                const output = window.output;
+-                const desktop = window.desktops[0]; // assume it's the first desktop that the window is on
+-                if (desktop === undefined) {
+-                    return;
+-                }
+-                const maximizeRect = KWinComponents.Workspace.clientArea(KWinComponents.Workspace.MaximizeArea, output, desktop);
+-
+-                // set the window to the maximized size and position instantly, avoiding race condition
+-                // between maximizing and window decorations being turned off (changing window height)
+-                // see: https://invent.kde.org/teams/plasma-mobile/issues/-/issues/256
+-                window.frameGeometry = maximizeRect;
++        if (!window || applyingWindowState) return;
++        applyingWindowState = true;
++        try {
++            // HACK: don't maximize xwaylandvideobridge
++            // see: https://invent.kde.org/plasma/plasma-mobile/-/issues/324
++            if (window.resourceClass === 'xwaylandvideobridge') {
++                return;
+             }
+ 
+-            // turn off window decorations
+-            window.noBorder = true;
++            if (!window.normalWindow) {
++                return;
++            }
+ 
+-            if (!window.fullScreen) {
+-                // run maximize after to ensure the state is maximized
+-                window.setMaximize(true, true);
++            if (ShellSettings.Settings.convergenceModeEnabled) {
++                window.noBorder = false;
++            } else {
++                if (!window.fullScreen) {
++                    const output = window.output;
++                    const desktop = window.desktops[0]; // assume it's the first desktop that the window is on
++                    if (!output || desktop === undefined) {
++                        return;
++                    }
++                    const maximizeRect = KWinComponents.Workspace.clientArea(KWinComponents.Workspace.MaximizeArea, output, desktop);
++
++                    // set the window to the maximized size and position instantly, avoiding race condition
++                    // between maximizing and window decorations being turned off (changing window height)
++                    // see: https://invent.kde.org/teams/plasma-mobile/issues/-/issues/256
++                    window.frameGeometry = maximizeRect;
++                }
++
++                // turn off window decorations
++                window.noBorder = true;
++
++                if (!window.fullScreen) {
++                    // run maximize after to ensure the state is maximized
++                    window.setMaximize(true, true);
++                }
+             }
++        } finally {
++            applyingWindowState = false;
+         }
+     }
+ 
+     Connections {
+-        target: currentWindow
++        target: root.currentWindow || null
+ 
+         function onFullScreenChanged() {
+-            currentWindow.interactiveMoveResizeFinished.connect((currentWindow) => {
+-                root.run(currentWindow);
+-            });
+-            root.run(currentWindow);
++            root.run(root.currentWindow);
+         }
+ 
+         function onMaximizedChanged() {
+-            if (!currentWindow.maximizable) {
+-                return;
++            if (root.currentWindow && root.currentWindow.maximizable) {
++                root.run(root.currentWindow);
+             }
+-            currentWindow.interactiveMoveResizeFinished.connect((currentWindow) => {
+-                root.run(currentWindow);
+-            });
+-            root.run(currentWindow);
++        }
++
++        function onInteractiveMoveResizeFinished() {
++            root.run(root.currentWindow);
+         }
+     }
+ 
+@@ -88,22 +92,14 @@
+         target: KWinComponents.Workspace
+ 
+         function onWindowAdded(window) {
+-            if (window.normalWindow) {
+-                window.interactiveMoveResizeFinished.connect((window) => {
+-                    root.run(window);
+-                });
++            if (window && window.normalWindow) {
+                 root.run(window);
+             }
+         }
+ 
+         function onWindowActivated(window) {
+-            if (window.normalWindow) {
+-                currentWindow = window;
+-                window.interactiveMoveResizeFinished.connect((window) => {
+-                    root.run(window);
+-                });
+-                root.run(window);
+-            }
++            root.currentWindow = window && window.normalWindow ? window : null;
++            root.run(root.currentWindow);
+         }
+ 
+         function onScreensChanged() {

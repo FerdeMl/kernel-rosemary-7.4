@@ -1,0 +1,101 @@
+diff --git a/src/qml/Main.qml b/src/qml/Main.qml
+index 5d00299..08bd032 100644
+--- a/src/qml/Main.qml
++++ b/src/qml/Main.qml
+@@ -41,13 +41,39 @@ Kirigami.AbstractApplicationWindow {
+ 
+     // Called only from the authenticated session-shell route. Respect every popup and transition.
+     function backFromShell() {
+-        if (!root.active || pageStack.busy || (QQC2.Overlay.overlay && QQC2.Overlay.overlay.visible)) {
++        if (!root.active || pageStack.busy) {
++            console.info("ROSEMARY_BACK settings: inactive-or-busy");
++            return 0;
++        }
++        // Qt 6.12.1 keeps Overlay.visible true as long as any Drawer is
++        // registered, even a closed ContextDrawer. Guard actual attached
++        // popup/dimmer items instead. Native modal windows/focus are still
++        // checked by the authenticated C++ endpoint.
++        const overlay = QQC2.Overlay.overlay;
++        // The known permanent nonmodal sidebar in wide layout is normal
++        // content, not a modal. Ignore only its exact direct surface item;
++        // any other attached child/dimmer (including unknown) blocks Back.
++        const sidebar = isWidescreen ? sidebarLoader.item : null;
++        const allowedSidebarSurface = sidebar && sidebar.modal === false && sidebar.contentItem
++            ? sidebar.contentItem.parent : null;
++        let overlayBlocks = !!overlay && !overlay.children;
++        if (overlay && overlay.children) {
++            for (let i = 0; i < overlay.children.length; ++i) {
++                if (overlay.children[i] !== allowedSidebarSurface) {
++                    overlayBlocks = true;
++                    break;
++                }
++            }
++        }
++        if (overlayBlocks) {
++            console.info("ROSEMARY_BACK settings: overlay-attached");
+             return 0;
+         }
+         // Do not discard a KCM's unapplied changes via the global shell route.
+         if (loadedKCMPage && pageStack.currentItem === loadedKCMPage
+             && loadedKCMPage.kcm && !loadedKCMPage.kcm.supportsInstantApply
+             && loadedKCMPage.kcm.needsSave) {
++            console.info("ROSEMARY_BACK settings: unapplied");
+             return 0;
+         }
+         if (pageStack.canGoBack) {
+diff --git a/src/settingsapp.cpp b/src/settingsapp.cpp
+index 87eda47..eb1bbdc 100644
+--- a/src/settingsapp.cpp
++++ b/src/settingsapp.cpp
+@@ -344,17 +344,21 @@ void SubcategoryModel::setParentIndex(const QModelIndex &activeModule)
+ void SettingsApp::registerNavigationWindow(QWindow *window)
+ {
+     if (!window || !QGuiApplication::platformName().startsWith(QStringLiteral("wayland"))) {
++        qInfo() << "ROSEMARY_BACK settings-register: platform-or-window";
+         return;
+     }
+     auto bus = QDBusConnection::sessionBus();
+     if (!bus.isConnected() || !bus.registerService(QStringLiteral("org.rosemary.SettingsNavigation"))) {
++        qInfo() << "ROSEMARY_BACK settings-register: bus-or-owner";
+         return;
+     }
+     if (!bus.registerObject(QStringLiteral("/Navigation"), this, QDBusConnection::ExportScriptableSlots)) {
+         bus.unregisterService(QStringLiteral("org.rosemary.SettingsNavigation"));
++        qInfo() << "ROSEMARY_BACK settings-register: object-failed";
+         return;
+     }
+     m_navigationWindow = window;
++    qInfo() << "ROSEMARY_BACK settings-register: ready";
+ }
+ 
+ int SettingsApp::Back(const QDBusMessage &request)
+@@ -362,18 +366,26 @@ int SettingsApp::Back(const QDBusMessage &request)
+     // The sender identity is the session bus unique name, not a caller-provided application id.
+     const auto bus = QDBusConnection::sessionBus();
+     if (!bus.interface() || request.service().isEmpty()) {
++        qInfo() << "ROSEMARY_BACK settings: missing-bus-or-sender";
+         return 0;
+     }
+     const QDBusReply<QString> shellOwner = bus.interface()->serviceOwner(QStringLiteral("org.kde.plasmashell"));
+-    if (!shellOwner.isValid() || request.service() != shellOwner.value()
+-        || !m_navigationWindow || QGuiApplication::focusWindow() != m_navigationWindow
++    if (!shellOwner.isValid() || request.service() != shellOwner.value()) {
++        qInfo() << "ROSEMARY_BACK settings: sender-refused";
++        return 0;
++    }
++    if (!m_navigationWindow || QGuiApplication::focusWindow() != m_navigationWindow
+         || !m_navigationWindow->isActive() || QGuiApplication::modalWindow()) {
++        qInfo() << "ROSEMARY_BACK settings: focus-or-modal-refused";
+         return 0;
+     }
+     QVariant result;
+     if (!QMetaObject::invokeMethod(m_navigationWindow, "backFromShell", Qt::DirectConnection, Q_RETURN_ARG(QVariant, result))) {
++        qInfo() << "ROSEMARY_BACK settings: invoke-failed";
+         return 0;
+     }
+     const int action = result.toInt();
+-    return action == 1 || action == 2 ? action : 0;
++    const int safeAction = action == 1 || action == 2 ? action : 0;
++    qInfo() << "ROSEMARY_BACK settings: result" << safeAction;
++    return safeAction;
+ }

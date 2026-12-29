@@ -1,0 +1,49 @@
+diff --git a/containments/homescreens/folio/qml/AppDrawerHeader.qml b/containments/homescreens/folio/qml/AppDrawerHeader.qml
+--- a/containments/homescreens/folio/qml/AppDrawerHeader.qml
++++ b/containments/homescreens/folio/qml/AppDrawerHeader.qml
+@@ -85,7 +85,10 @@
+ 
+             background: Rectangle {
+                 radius: root.familiarStyle ? height / 2 : Kirigami.Units.cornerRadius
+-                color: Qt.rgba(255, 255, 255, (searchField.hovered || searchField.focus) ? 0.2 : 0.15)
++                // Mobile: an opaque native surface is legible over light and dark wallpapers.
++                color: root.familiarStyle ? searchField.Kirigami.Theme.backgroundColor : Qt.rgba(255, 255, 255, (searchField.hovered || searchField.focus) ? 0.2 : 0.15)
++                border.width: root.familiarStyle ? (searchField.activeFocus ? 2 : 1) : 0
++                border.color: searchField.activeFocus ? searchField.Kirigami.Theme.highlightColor : searchField.Kirigami.Theme.disabledTextColor
+ 
+                 Behavior on color {
+                     enabled: !root.familiarStyle || ShellSettings.Settings.animationsEnabled
+@@ -103,8 +106,8 @@
+             horizontalAlignment: root.familiarStyle ? QQC2.TextField.AlignLeft : QQC2.TextField.AlignHCenter
+             placeholderText: i18nc("@info:placeholder", "Search applications…")
+             Accessible.name: placeholderText
+-            placeholderTextColor: Qt.rgba(255, 255, 255, 0.8)
+-            color: 'white'
++            placeholderTextColor: root.familiarStyle ? Kirigami.Theme.textColor : Qt.rgba(255, 255, 255, 0.8)
++            color: root.familiarStyle ? Kirigami.Theme.textColor : 'white'
+ 
+             font.weight: root.familiarStyle ? Font.Normal : Font.Bold
+ 
+diff --git a/kwin/mobiletaskswitcher/package/contents/ui/Task.qml b/kwin/mobiletaskswitcher/package/contents/ui/Task.qml
+--- a/kwin/mobiletaskswitcher/package/contents/ui/Task.qml
++++ b/kwin/mobiletaskswitcher/package/contents/ui/Task.qml
+@@ -208,7 +208,18 @@
+                     elide: Text.ElideRight
+                     text: delegate.taskSwitcher.familiarStyle ? delegate.appLabel : delegate.window.caption
+                     Accessible.name: text
+-                    color: "white"
++                    // Use the theme's paired foreground/background; the app caption can
++                    // be long, so the chip must yield width to the close action.
++                    Layout.minimumWidth: 0
++                    maximumLineCount: 1
++                    leftPadding: delegate.taskSwitcher.familiarStyle ? Math.min(Math.max(0, delegate.previewWidth) / 16, Kirigami.Units.smallSpacing * 2) : 0
++                    rightPadding: leftPadding
++                    color: delegate.taskSwitcher.familiarStyle ? Kirigami.Theme.textColor : "white"
++                    background: Rectangle {
++                        visible: delegate.taskSwitcher.familiarStyle
++                        color: Kirigami.Theme.backgroundColor
++                        radius: Math.min(height / 2, Kirigami.Units.largeSpacing)
++                    }
+                 }
+ 
+                 PlasmaComponents.ToolButton {

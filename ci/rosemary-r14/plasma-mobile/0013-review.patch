@@ -1,0 +1,121 @@
+diff --git a/components/windowplugin/windowutil.h b/components/windowplugin/windowutil.h
+--- a/components/windowplugin/windowutil.h
++++ b/components/windowplugin/windowutil.h
+@@ -73,6 +73,7 @@
+      * Close the current active window.
+      */
+     Q_INVOKABLE void closeActiveWindow();
++    Q_INVOKABLE void requestSettingsBack();
+ 
+     /**
+      * Toggle whether we are in the "desktop showing" mode.
+@@ -124,6 +125,8 @@
+     QPointer<KWayland::Client::PlasmaWindow> m_activeWindow;
+     QTimer *m_activeWindowTimer;
+ 
++    bool m_settingsBackPending = false;
++    quint64 m_windowGeneration = 0;
+     bool m_showingDesktop = false;
+     bool m_activeWindowIsShell = false;
+ 
+diff --git a/components/windowplugin/windowutil.cpp b/components/windowplugin/windowutil.cpp
+--- a/components/windowplugin/windowutil.cpp
++++ b/components/windowplugin/windowutil.cpp
+@@ -10,6 +10,10 @@
+ #include <KApplicationTrader>
+ 
+ #include <QGuiApplication>
++#include <QDBusConnection>
++#include <QDBusMessage>
++#include <QDBusPendingCallWatcher>
++#include <QDBusPendingReply>
+ 
+ constexpr int ACTIVE_WINDOW_UPDATE_INVERVAL = 0;
+ 
+@@ -64,6 +68,7 @@
+         connect(m_windowManagement, &KWayland::Client::PlasmaWindowManagement::windowCreated, this, &WindowUtil::windowCreatedSlot);
+ 
+         connect(m_windowManagement, &PlasmaWindowManagement::showingDesktopChanged, this, &WindowUtil::updateShowingDesktop);
++        connect(m_windowManagement, &PlasmaWindowManagement::activeWindowChanged, this, [this] { ++m_windowGeneration; });
+         connect(m_windowManagement, &PlasmaWindowManagement::activeWindowChanged, m_activeWindowTimer, qOverload<>(&QTimer::start));
+ 
+         m_activeWindowTimer->start();
+@@ -130,6 +135,7 @@
+         disconnect(m_activeWindow.data(), &PlasmaWindow::unmapped, this, &WindowUtil::forgetActiveWindow);
+     }
+ 
++    ++m_windowGeneration;
+     m_activeWindow = m_windowManagement->activeWindow();
+     Q_EMIT activeWindowChanged();
+ 
+@@ -242,6 +248,7 @@
+         disconnect(m_activeWindow.data(), &PlasmaWindow::closeableChanged, this, &WindowUtil::hasCloseableActiveWindowChanged);
+         disconnect(m_activeWindow.data(), &PlasmaWindow::unmapped, this, &WindowUtil::forgetActiveWindow);
+     }
++    ++m_windowGeneration;
+     m_activeWindow.clear();
+     Q_EMIT hasCloseableActiveWindowChanged();
+ }
+@@ -276,3 +283,35 @@
+ 
+     Q_EMIT windowChanged(storageId);
+ }
++
++void WindowUtil::requestSettingsBack()
++{
++    if (!m_windowManagement || m_settingsBackPending) {
++        return;
++    }
++    const auto window = m_windowManagement->activeWindow();
++    if (!window || window != m_activeWindow || (window->appId() != QStringLiteral("org.kde.mobile.plasmasettings")
++                                                && window->appId() != QStringLiteral("org.kde.mobile.plasmasettings.desktop"))) {
++        return;
++    }
++    const QPointer<KWayland::Client::PlasmaWindow> target(window);
++    const quint64 generation = m_windowGeneration;
++    auto message = QDBusMessage::createMethodCall(QStringLiteral("org.rosemary.SettingsNavigation"),
++                                                  QStringLiteral("/Navigation"),
++                                                  QStringLiteral("org.rosemary.SettingsNavigation"),
++                                                  QStringLiteral("Back"));
++    message.setAutoStartService(false);
++    m_settingsBackPending = true;
++    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message, 3000), this);
++    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, target, generation](QDBusPendingCallWatcher *completed) {
++        const QDBusPendingReply<int> reply = *completed;
++        m_settingsBackPending = false;
++        completed->deleteLater();
++        // No retry, no arbitrary app handling, no closure; only the verified root of the same active task.
++        if (!reply.isError() && reply.value() == 2 && target && m_windowManagement
++            && generation == m_windowGeneration && target == m_windowManagement->activeWindow()
++            && !target->isMinimized()) {
++            target->requestToggleMinimized();
++        }
++    });
++}
+diff --git a/containments/taskpanel/qml/NavigationPanelComponent.qml b/containments/taskpanel/qml/NavigationPanelComponent.qml
+--- a/containments/taskpanel/qml/NavigationPanelComponent.qml
++++ b/containments/taskpanel/qml/NavigationPanelComponent.qml
+@@ -77,11 +77,9 @@
+ 
+     MobileShell.NavigationPanelAction {
+         id: shellBackAction
+-        enabled: MobileShellState.ShellDBusClient.isActionDrawerOpen
+-                 || Keyboards.KWinVirtualKeyboard.visible
+-                 || MobileShellState.ShellDBusClient.isTaskSwitcherVisible
++        enabled: true
+         iconSource: "go-previous-symbolic"
+-        accessibleText: enabled ? i18nc("@action:button", "Back") : i18nc("@action:button", "Back unavailable in this app")
++        accessibleText: i18nc("@action:button", "Back")
+         onTriggered: root.dismissShellSurface()
+     }
+ 
+@@ -92,6 +90,9 @@
+             Keyboards.KWinVirtualKeyboard.active = false;
+         } else if (MobileShellState.ShellDBusClient.isTaskSwitcherVisible) {
+             Plasmoid.triggerTaskSwitcher();
++        } else {
++            // Only the explicit Settings navigation capability is currently registered.
++            WindowPlugin.WindowUtil.requestSettingsBack();
+         }
+     }
+ 

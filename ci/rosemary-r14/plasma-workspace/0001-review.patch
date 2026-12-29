@@ -1,0 +1,56 @@
+--- a/kcms/colors/plasma-apply-colorscheme.cpp
++++ b/kcms/colors/plasma-apply-colorscheme.cpp
+@@ -53,7 +53,21 @@
+                                 "color codes are supported. Quote the hex code if there is possibility of shell expansion"),
+                            u"accentColor"_s,
+                            u"0"_s));
++    const auto noTransition = QStringLiteral("no-transition");
++    parser->addOption(QCommandLineOption(noTransition, i18n("Do not animate the color scheme change.")));
+     parser->process(app);
++    const auto startTransition = [&] {
++        if (parser->isSet(noTransition)) {
++            return;
++        }
++        auto msg = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"),
++                                                  QStringLiteral("/org/kde/KWin/BlendChanges"),
++                                                  QStringLiteral("org.kde.KWin.BlendChanges"),
++                                                  QStringLiteral("start"));
++        msg << 300;
++        // Preserve the existing ordering unless an explicit caller opts out.
++        QDBusConnection::sessionBus().call(msg);
++    };
+ 
+     int exitCode{0};
+     auto *settings = new ColorsSettings(&app);
+@@ -97,14 +111,7 @@
+                     const QString path =
+                         QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("color-schemes/%1.colors").arg(model->selectedScheme()));
+ 
+-                    auto msg = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"),
+-                                                              QStringLiteral("/org/kde/KWin/BlendChanges"),
+-                                                              QStringLiteral("org.kde.KWin.BlendChanges"),
+-                                                              QStringLiteral("start"));
+-                    msg << 300;
+-                    // This is deliberately blocking so that we ensure Kwin has processed the
+-                    // animation start event before we potentially trigger client side changes
+-                    QDBusConnection::sessionBus().call(msg);
++                    startTransition();
+ 
+                     applyScheme(path, settings->config());
+                     settings->save();
+@@ -135,14 +142,7 @@
+             const QString path =
+                 QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("color-schemes/%1.colors").arg(settings->colorScheme()));
+ 
+-            auto msg = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"),
+-                                                      QStringLiteral("/org/kde/KWin/BlendChanges"),
+-                                                      QStringLiteral("org.kde.KWin.BlendChanges"),
+-                                                      QStringLiteral("start"));
+-            msg << 300;
+-            // This is deliberately blocking so that we ensure Kwin has processed the
+-            // animation start event before we potentially trigger client side changes
+-            QDBusConnection::sessionBus().call(msg);
++            startTransition();
+ 
+             applyScheme(path, settings->config(), KConfig::Notify, {accentColor});
+             notifyKcmChange(GlobalChangeType::PaletteChanged);

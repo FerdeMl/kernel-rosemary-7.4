@@ -1,0 +1,16 @@
+{
+  "changed": {
+    "src/kclock/main.cpp": {
+      "preimage": "9086b4d87d6e0b2d571f1702134bfe89219ede8b60dbe3b6139d0d7c66190d2a",
+      "patchedSourceSha256": "87f552c86b0be181c572ca2f875ac320a0ade2fb62aa6f3699b5b266be9383f3"
+    },
+    "src/kclock/qml/Main.qml": {
+      "preimage": "4bda0d0b25c9b7c16effd7f82e569dbdc88c11bf73c20419adf5c8c8303f0af3",
+      "patchedSourceSha256": "ba6402310ccc66c5af8ff01b9d9a1374e8f920d0fcdca9dd93cce8290d06485c"
+    },
+    "src/kclock/qml/components/AboutPage.qml": {
+      "preimage": "4d232c2f399183d71d768433759b53d6dce8ccf37c49e2dcf6467e014fe0b9af",
+      "patchedSourceSha256": "cad615971c45c2b3c0653b8921a4c4592eadec07eb99dcb98f06eca507c757a2"
+    }
+  }
+}

@@ -1,0 +1,255 @@
+diff --git a/containments/taskpanel/CMakeLists.txt b/containments/taskpanel/CMakeLists.txt
+--- a/containments/taskpanel/CMakeLists.txt
++++ b/containments/taskpanel/CMakeLists.txt
+@@ -8,6 +8,7 @@
+         qml/main.qml
+         qml/NavigationPanelComponent.qml
+         qml/GesturePanelComponent.qml
++        qml/ResponsiveDesktopTaskBar.qml
+     CPP_SOURCES
+         taskpanel.cpp
+ )
+diff --git a/containments/taskpanel/qml/main.qml b/containments/taskpanel/qml/main.qml
+--- a/containments/taskpanel/qml/main.qml
++++ b/containments/taskpanel/qml/main.qml
+@@ -11,7 +11,10 @@
+ 
+ import org.kde.taskmanager 0.1 as TaskManager
+ import org.kde.plasma.plasmoid 2.0
++import QtQuick.Controls as QQC2
+ import org.kde.plasma.core as PlasmaCore
++import org.kde.plasma.components 3.0 as PlasmaComponents
++import org.kde.plasma.shell as PlasmaShell
+ import org.kde.kquickcontrolsaddons 2.0
+ 
+ import org.kde.plasma.private.mobileshell as MobileShell
+@@ -36,10 +39,17 @@
+         id: haptics
+     }
+ 
+-    readonly property bool inLandscape: MobileShell.Constants.navigationPanelOnSide(Screen.width, Screen.height)
+-
+-    readonly property real navigationPanelHeight: MobileShell.Constants.navigationPanelThickness
++    // The existing Docked Mode setting is also observed by convergentwindows
++    // in the current KWin session. No shell, containment or client is restarted.
++    readonly property bool desktopLayout: ShellSettings.Settings.convergenceModeEnabled
++    readonly property bool inLandscape: !desktopLayout && MobileShell.Constants.navigationPanelOnSide(Screen.width, Screen.height)
++    property bool applyingPanelProperties: false
++
++    readonly property real navigationPanelHeight: desktopLayout
++        ? Math.max(MobileShell.Constants.navigationPanelThickness, Kirigami.Units.gridUnit * 2)
++        : MobileShell.Constants.navigationPanelThickness
+     onNavigationPanelHeightChanged: setWindowProperties()
++    onDesktopLayoutChanged: Qt.callLater(root.setWindowProperties)
+ 
+     readonly property real intendedWindowThickness: navigationPanelHeight
+     readonly property real intendedWindowOffset: inLandscape ? MobileShell.Constants.topPanelHeight : 0; // offset for top panel
+@@ -59,27 +69,40 @@
+         running: false
+         interval: 100
+         onTriggered: {
+-            root.panel.location = intendedWindowLocation;
++            if (root.panel) {
++                root.panel.location = root.intendedWindowLocation;
++            }
+         }
+     }
+ 
+     function setWindowProperties() {
+-        if (root.panel) {
++        if (!root.panel || root.applyingPanelProperties) {
++            return;
++        }
++        root.applyingPanelProperties = true;
++        try {
+             root.panel.floating = false;
+-            root.panel.offset = intendedWindowOffset;
+-            root.panel.thickness = navigationPanelHeight;
+-            root.panel.location = intendedWindowLocation;
+-            root.panel.visibilityMode = ShellSettings.Settings.autoHidePanelsEnabled ? 3 : 0;
+-            MobileShell.ShellUtil.setWindowLayer(root.panel, LayerShell.Window.LayerOverlay);
++            root.panel.offset = root.intendedWindowOffset;
++            root.panel.thickness = root.navigationPanelHeight;
++            root.panel.location = root.intendedWindowLocation;
++            root.panel.visibilityMode = !root.desktopLayout && ShellSettings.Settings.autoHidePanelsEnabled
++                ? PlasmaShell.Panel.WindowsGoBelow : PlasmaShell.Panel.NormalPanel;
++            MobileShell.ShellUtil.setWindowLayer(root.panel,
++                root.desktopLayout ? LayerShell.Window.LayerTop : LayerShell.Window.LayerOverlay);
+             root.updateTouchArea();
++        } finally {
++            root.applyingPanelProperties = false;
+         }
+     }
+ 
+     // update the touch area when hidden to minimize the space the panel takes for touch input
+     function updateTouchArea() {
++        if (!root.panel) {
++            return;
++        }
+         const hiddenTouchAreaThickness = Kirigami.Units.gridUnit;
+ 
+-        if (navigationPanel.state == "hidden") {
++        if (!root.desktopLayout && navigationPanel.state == "hidden") {
+             if (inLandscape) {
+                 MobileShell.ShellUtil.setInputRegion(root.panel, Qt.rect(root.panel.width - hiddenTouchAreaThickness, 0, hiddenTouchAreaThickness, root.panel.height));
+             } else {
+@@ -97,13 +120,13 @@
+         //   which is particularly problematic on first start (since the panel is misplaced)
+         // - We set an event to override any attempts to override our bindings.
+         function onLocationChanged() {
+-            if (root.panel.location !== root.intendedWindowLocation) {
++            if (root.panel && root.panel.location !== root.intendedWindowLocation) {
+                 root.setWindowProperties();
+             }
+         }
+ 
+         function onThicknessChanged() {
+-            if (root.panel.thickness !== root.intendedWindowThickness) {
++            if (root.panel && root.panel.thickness !== root.intendedWindowThickness) {
+                 root.setWindowProperties();
+             }
+         }
+@@ -151,12 +174,45 @@
+         screen: Plasmoid.screen
+         maximizedTracker: windowMaximizedTracker
+ 
+-        visible: !root.fullscreen
++        visible: !root.desktopLayout && !root.fullscreen
++    }
++
++    // Same panel view and containment in both modes. Allocate the additional
++    // TaskManager model only while its desktop presentation is visible.
++    Loader {
++        anchors.fill: parent
++        anchors.rightMargin: layoutToggle.width
++        active: root.desktopLayout
++        sourceComponent: ResponsiveDesktopTaskBar {
++            targetScreenGeometry: Plasmoid.containment.screenGeometry
++        }
++    }
++
++    PlasmaComponents.ToolButton {
++        id: layoutToggle
++        z: 1
++        anchors.right: root.inLandscape ? undefined : parent.right
++        anchors.bottom: root.inLandscape ? parent.bottom : undefined
++        anchors.horizontalCenter: root.inLandscape ? parent.horizontalCenter : undefined
++        anchors.verticalCenter: root.inLandscape ? undefined : parent.verticalCenter
++        width: root.inLandscape ? root.width : Math.min(root.width, Kirigami.Units.gridUnit * 2)
++        height: root.inLandscape ? Math.min(root.height, Kirigami.Units.gridUnit * 2) : root.height
++        visible: root.desktopLayout || navigationPanel.state !== "hidden"
++        enabled: root.panel !== null
++        icon.name: root.desktopLayout ? "phone" : "preferences-desktop-display-randr"
++        text: root.desktopLayout ? i18n("Mobile layout") : i18n("Desktop layout")
++        display: QQC2.AbstractButton.IconOnly
++        Accessible.name: text
++        onClicked: ShellSettings.Settings.convergenceModeEnabled = !root.desktopLayout
+     }
+ 
+     Item {
+         id: navigationPanel
+         anchors.fill: parent
++        anchors.rightMargin: !root.inLandscape && layoutToggle.visible ? layoutToggle.width : 0
++        anchors.bottomMargin: root.inLandscape && layoutToggle.visible ? layoutToggle.height : 0
++        visible: !root.desktopLayout
++        enabled: visible
+ 
+         property real offset: 0
+ 
+@@ -251,7 +307,8 @@
+         id: swipeArea
+         mode: inLandscape ? MobileShell.SwipeArea.HorizontalOnly : MobileShell.SwipeArea.VerticalOnly
+         anchors.fill: navigationPanel
+-        enabled: navigationPanel.state == "hidden"
++        visible: !root.desktopLayout
++        enabled: visible && navigationPanel.state === "hidden"
+ 
+         function startSwipeWithPoint(point) {
+             root.setWindowProperties();
+diff --git a/containments/taskpanel/qml/ResponsiveDesktopTaskBar.qml b/containments/taskpanel/qml/ResponsiveDesktopTaskBar.qml
+new file mode 100644
+--- /dev/null
++++ b/containments/taskpanel/qml/ResponsiveDesktopTaskBar.qml
+@@ -0,0 +1,82 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// Native minimal window task bar for the existing Plasma Mobile containment.
++
++import QtQuick
++import QtQuick.Layouts
++import org.kde.kirigami as Kirigami
++import org.kde.plasma.components 3.0 as PlasmaComponents
++import org.kde.taskmanager 0.1 as TaskManager
++
++Item {
++    id: root
++    required property rect targetScreenGeometry
++
++    TaskManager.VirtualDesktopInfo {
++        id: desktopInfo
++    }
++    TaskManager.ActivityInfo {
++        id: activityInfo
++    }
++    TaskManager.TasksModel {
++        id: tasks
++        filterByScreen: true
++        screenGeometry: root.targetScreenGeometry
++        filterByVirtualDesktop: true
++        virtualDesktop: desktopInfo.currentDesktop
++        filterByActivity: true
++        activity: activityInfo.currentActivity
++        filterMinimized: false
++        groupMode: TaskManager.TasksModel.GroupDisabled
++    }
++
++    Rectangle {
++        anchors.fill: parent
++        color: Kirigami.Theme.backgroundColor
++    }
++
++    ListView {
++        id: taskList
++        anchors.fill: parent
++        clip: true
++        spacing: Kirigami.Units.smallSpacing
++        orientation: ListView.Horizontal
++        boundsBehavior: Flickable.StopAtBounds
++        model: tasks
++
++        delegate: PlasmaComponents.ToolButton {
++            id: taskButton
++            required property int index
++            required property var model
++            readonly property bool taskIsWindow: model.IsWindow === true
++            visible: taskIsWindow
++            width: visible ? Math.min(taskList.width, Math.max(height, implicitWidth)) : 0
++            height: taskList.height
++            enabled: taskIsWindow
++            text: model.display ?? ""
++            readonly property bool compact: taskList.width < Kirigami.Units.gridUnit * 8
++            checkable: false
++            Accessible.description: model.IsActive === true ? i18n("Active window") : ""
++            contentItem: RowLayout {
++                spacing: Kirigami.Units.smallSpacing
++                Kirigami.Icon {
++                    source: model.decoration ?? "application-x-executable"
++                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
++                    Layout.preferredHeight: Layout.preferredWidth
++                }
++                PlasmaComponents.Label {
++                    visible: !taskButton.compact
++                    text: taskButton.text
++                    elide: Text.ElideRight
++                    Layout.preferredWidth: Kirigami.Units.gridUnit * 5
++                }
++            }
++            Accessible.name: text.length ? text : i18n("Window")
++            onClicked: {
++                const taskIndex = tasks.makeModelIndex(index);
++                if (taskIsWindow && taskIndex.valid) {
++                    tasks.requestActivate(taskIndex);
++                }
++            }
++        }
++    }
++}

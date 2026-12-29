@@ -1,0 +1,1288 @@
+diff --git a/kcms/kcm_hotspot/ui/main.qml b/kcms/kcm_hotspot/ui/main.qml
+index d355b99..6acf59d 100644
+--- a/kcms/kcm_hotspot/ui/main.qml
++++ b/kcms/kcm_hotspot/ui/main.qml
+@@ -7,117 +7,151 @@ import QtQuick.Layouts
+ import QtQuick.Controls as Controls
+ 
+ import org.kde.plasma.networkmanagement as PlasmaNM
++import org.kde.prison as Prison
+ import org.kde.kirigami as Kirigami
+ import org.kde.kcmutils
+ import org.kde.kirigamiaddons.formcard as FormCard
+ 
+ SimpleKCM {
+     id: root
+-
+-    leftPadding: 0
+-    rightPadding: 0
+-    topPadding: 0
+-    bottomPadding: 0
+-
+-    data: [
+-        PlasmaNM.Handler {
+-            id: handler
+-        },
+-
+-        PlasmaNM.WirelessStatus {
+-            id: wirelessStatus
+-        },
+-
+-        Kirigami.PromptDialog {
+-            id: hotspotDialog
+-            title: i18n("Configure Hotspot")
+-            standardButtons: Kirigami.PromptDialog.Save | Kirigami.PromptDialog.Cancel
+-
+-            onOpened: {
+-                hotspotSsidField.text = PlasmaNM.Configuration.hotspotName;
+-                hotspotPasswordField.text = PlasmaNM.Configuration.hotspotPassword;
++    property var adapters: []
++    property string explicitPath: ""
++    property bool pending: false
++    property bool sharingFailed: false
++    property string shared: ""
++    property string sharedPass: ""
++    Connections {
++        target: Qt.application
++        function onStateChanged() { if (Qt.application.state !== Qt.ApplicationActive && share.visible) share.close(); }
++    }
++    Kirigami.Dialog {
++        id: share
++        title: i18nc("mobile AP", "Share hotspot")
++        standardButtons: Controls.Dialog.Close
++        onOpened: { root.sharingFailed=false; handler.requestCurrentHotspotCode(); }
++        onClosed: { root.shared=""; root.sharedPass=""; reveal.checked=false; }
++        ColumnLayout {
++            Prison.Barcode {
++                Layout.alignment: Qt.AlignHCenter
++                implicitWidth: Kirigami.Units.gridUnit * 11
++                implicitHeight: implicitWidth
++                visible: !!root.shared
++                content: root.shared
++                barcodeType: Prison.Barcode.QRCode
+             }
+-
+-            onAccepted: {
+-                PlasmaNM.Configuration.hotspotName = hotspotSsidField.text;
+-                PlasmaNM.Configuration.hotspotPassword = hotspotPasswordField.text;
+-
+-                // these properties need to be manually updated since they're not NOTIFYable
+-                hotspotSSIDText.description = PlasmaNM.Configuration.hotspotName;
+-                hotspotPasswordText.description = PlasmaNM.Configuration.hotspotPassword;
++            Controls.Label {
++                Layout.fillWidth: true
++                wrapMode: Text.WordWrap
++                visible: root.sharingFailed
++                text: i18nc("mobile AP", "Sharing is unavailable or was not authorized.")
+             }
+-
+-            ColumnLayout {
+-                Controls.Label {
+-                    text: i18n("Hotspot SSID:")
+-                    textFormat: Text.PlainText
+-                }
+-                Controls.TextField {
+-                    Layout.fillWidth: true
+-                    id: hotspotSsidField
+-                }
+-                Controls.Label {
+-                    text: i18n("Hotspot Password:")
+-                    textFormat: Text.PlainText
+-                }
+-                Controls.TextField {
+-                    Layout.fillWidth: true
+-                    id: hotspotPasswordField
+-                }
++            Controls.CheckBox {
++                id: reveal
++                visible: root.sharedPass.length > 0
++                text: i18nc("mobile AP", "Show password")
++            }
++            Controls.Label {
++                Layout.fillWidth: true
++                wrapMode: Text.WrapAnywhere
++                visible: reveal.checked && !!root.sharedPass
++                text: visible ? root.sharedPass : ""
++                textFormat: Text.PlainText
+             }
+         }
+-    ]
+-
++    }
++    readonly property var selected: adapters.find(a => a.path === explicitPath) ?? adapters[0] ?? null
++    function refresh() { adapters = handler.availableMobileHotspotAdapters(); }
++    Component.onCompleted: refresh()
++    onVisibleChanged: if (visible) refresh(); else pass.clear()
++    PlasmaNM.Handler {
++        id: handler
++        onWifiCodeReceived: (data,ssid,password) => {
++            if (!share.visible || !handler.hotspotActive) return;
++            root.shared=data;
++            root.sharedPass=data ? (password ?? "") : "";
++            root.sharingFailed=!data;
++        }
++        onMobileHotspotError: message => { root.pending = false; result.text = message; root.refresh(); }
++        onHotspotActiveChanged: { root.pending = false; pass.clear(); if (!handler.hotspotActive && share.visible) share.close(); root.refresh(); }
++        onHotspotSupportedChanged: root.refresh()
++    }
+     ColumnLayout {
+-        spacing: 0
+-
++        Kirigami.InlineMessage {
++            id: result
++            Layout.fillWidth: true
++            visible: text.length > 0
++            type: Kirigami.MessageType.Information
++        }
++        FormCard.FormHeader { title: i18n("Configure Hotspot") }
+         FormCard.FormCard {
+-            Layout.topMargin: Kirigami.Units.gridUnit
+-
++            Controls.Label {
++                Layout.fillWidth: true
++                wrapMode: Text.WordWrap
++                text: handler.hotspotActive ? i18nc("mobile AP", "Hotspot is on.")
++                    : !root.selected ? i18nc("mobile AP", "No idle Wi-Fi adapter reports access point mode with WPA2.")
++                    : i18nc("mobile AP", "Your current Internet connection will not be disconnected.")
++            }
++            Controls.ComboBox {
++                Layout.fillWidth: true
++                textRole: "label"
++                model: root.adapters
++                currentIndex: root.selected ? root.adapters.findIndex(a => a.path === root.selected.path) : -1
++                enabled: !handler.hotspotActive && !root.pending && count > 0
++                Accessible.name: i18nc("mobile AP", "Adapter")
++                onActivated: i => { root.explicitPath = root.adapters[i].path; band.currentIndex=0; }
++            }
++            Controls.TextField {
++                id: name
++                Layout.fillWidth: true
++                enabled: !handler.hotspotActive && !root.pending
++                placeholderText: i18n("Hotspot SSID")
++                Accessible.name: placeholderText
++            }
++            Controls.TextField {
++                id: pass
++                Layout.fillWidth: true
++                enabled: !handler.hotspotActive && !root.pending
++                placeholderText: i18nc("mobile AP", "WPA2 password (8–63 characters)")
++                Accessible.name: placeholderText
++                echoMode: TextInput.Password
++                inputMethodHints: Qt.ImhHiddenText | Qt.ImhNoPredictiveText
++            }
++            Controls.ComboBox {
++                id: band
++                Layout.fillWidth: true
++                model: [ { id:0, label:i18nc("mobile AP", "Automatic band") } ]
++                    .concat(root.selected && root.selected.band24 ? [{id:1,label:"2.4 GHz"}] : [])
++                    .concat(root.selected && root.selected.band5 ? [{id:2,label:"5 GHz"}] : [])
++                textRole: "label"
++                enabled: !handler.hotspotActive && !root.pending && !!root.selected
++                Accessible.name: i18nc("mobile AP", "Frequency band")
++            }
+             FormCard.FormSwitchDelegate {
+-                id: hotspotToggle
+-                text: i18n("Hotspot")
+-                description: i18n("Share your internet connection with other devices as a Wi-Fi network.");
+-
+-                checked: wirelessStatus.hotspotSSID.length !== 0
+-
+-                onToggled: {
+-                    if (hotspotToggle.checked) {
+-                        handler.createHotspot();
+-                    } else {
+-                        handler.stopHotspot();
+-                    }
+-                }
++                id: hidden
++                enabled: !handler.hotspotActive && !root.pending && !!root.selected
++                text: i18nc("mobile AP", "Hidden network")
++                description: i18nc("mobile AP", "Does not replace password protection.")
+             }
+-        }
+-
+-        FormCard.FormHeader {
+-            title: i18n("Settings")
+-        }
+-
+-        FormCard.FormCard {
+-            FormCard.FormTextDelegate {
+-                id: hotspotSSIDText
+-                enabled: !hotspotToggle.checked
+-                text: i18n("Hotspot SSID")
+-                description: PlasmaNM.Configuration.hotspotName
++            FormCard.FormButtonDelegate {
++                text: handler.hotspotActive ? i18nc("mobile AP", "Turn off hotspot") : i18nc("mobile AP", "Start hotspot")
++                enabled: !root.pending && (handler.hotspotActive || (root.selected && name.length>0 && pass.length>=8 && pass.length<=63))
++                onClicked: {
++                    result.text="";
++                    if (handler.hotspotActive) { handler.stopHotspot(); return; }
++                    const b = band.model[band.currentIndex];
++                    if (!root.selected || !b) return;
++                    root.pending=true;
++                    handler.startMobileHotspot(root.selected.path,b.id,hidden.checked,name.text,pass.text);
++                }
+             }
+-
+-            FormCard.FormDelegateSeparator {}
+-
+-            FormCard.FormTextDelegate {
+-                id: hotspotPasswordText
+-                enabled: !hotspotToggle.checked
+-                text: i18n("Hotspot Password")
+-                description: PlasmaNM.Configuration.hotspotPassword
++            FormCard.FormButtonDelegate {
++                visible: handler.hotspotActive
++                text: i18nc("mobile AP", "Share hotspot")
++                onClicked: share.open()
+             }
+-
+-            FormCard.FormDelegateSeparator {}
+-
+             FormCard.FormButtonDelegate {
+-                enabled: !hotspotToggle.checked
+-                text: i18n("Configure")
+-                onClicked: hotspotDialog.open()
++                text: i18nc("mobile AP", "Refresh adapters")
++                onClicked: root.refresh()
+             }
+         }
+     }
+diff --git a/kcms/kcm_wifi_mobile/ui/ConnectionInfo.qml b/kcms/kcm_wifi_mobile/ui/ConnectionInfo.qml
+index 835028f..9e12be4 100644
+--- a/kcms/kcm_wifi_mobile/ui/ConnectionInfo.qml
++++ b/kcms/kcm_wifi_mobile/ui/ConnectionInfo.qml
+@@ -22,32 +22,23 @@ FormCard.FormCardPage {
+     property string connectionPath: ""
+     property string qrCodeString: ""
+ 
+-    function generateQrCode() {
+-        let wirelessSettings = kcm.getConnectionSettings(connectionPath, "802-11-wireless");
+-        let securitySettings = kcm.getConnectionSettings(connectionPath, "802-11-wireless-security");
+-        let secrets = kcm.getConnectionSettings(connectionPath, "secrets");
+-
+-        let ssid = wirelessSettings["ssid"] || connectionName;
+-        let type = "nopass";
+-        let password = "";
+-
+-        // Checks if security settings exist (prevents crashes on open networks)
+-        if (securitySettings && securitySettings["key-mgmt"]) {
+-            let keyMgmt = securitySettings["key-mgmt"];
+-            if (keyMgmt === "wpa-psk" || keyMgmt === "sae") {
+-                type = "WPA";
+-                password = secrets["psk"] || "";
+-            } else if (keyMgmt === "wep" || keyMgmt === "ieee8021x") {
+-                type = "WEP";
+-                password = secrets["wep-key0"] || "";
+-            }
++    property string shareSsid: ""
++    property int shareSecurity: -1
++    property string authorizedPassword: ""
++    property bool sharingFailed: false
++    PlasmaNM.Handler {
++        id: shareHandler
++        onWifiCodeReceived: (data, ssid, password) => {
++            if (!qrDialog.visible || ssid !== shareSsid) return;
++            qrCodeString = data;
++            authorizedPassword = data ? (password ?? "") : "";
++            sharingFailed = !data;
+         }
+-
+-        // If no password, omit the P block entirely.
+-        if (type === "nopass" || password === "") {
+-            qrCodeString = "WIFI:T:nopass;S:" + ssid + ";;";
+-        } else {
+-            qrCodeString = "WIFI:T:" + type + ";S:" + ssid + ";P:" + password + ";;";
++    }
++    Connections {
++        target: Qt.application
++        function onStateChanged() {
++            if (Qt.application.state !== Qt.ApplicationActive && qrDialog.visible) qrDialog.close();
+         }
+     }
+ 
+@@ -105,6 +96,7 @@ FormCard.FormCardPage {
+             id: shareButton
+             icon.name: "view-barcode-qr" 
+             text: i18n("Share Wi-Fi via QR Code")
++            enabled: connectionInfo.shareSecurity >= 0 && !!connectionInfo.shareSsid && !!connectionPath
+             onClicked: qrDialog.open()
+         }
+     }
+@@ -114,13 +106,39 @@ FormCard.FormCardPage {
+         title: i18n("Wi-Fi QR Code")
+         standardButtons: Kirigami.Dialog.Close
+ 
+-        onOpened: generateQrCode()
+-        onClosed: qrCodeString = ""
++        onOpened: {
++            connectionInfo.sharingFailed=false;
++            shareHandler.requestWifiCode(connectionPath,shareSsid,shareSecurity);
++        }
++        onClosed: {
++            qrCodeString="";
++            authorizedPassword="";
++            reveal.checked=false;
++        }
+ 
+         ColumnLayout {
+             spacing: Kirigami.Units.largeSpacing
+ 
++            Controls.Label {
++                Layout.fillWidth: true
++                visible: connectionInfo.sharingFailed
++                wrapMode: Text.WordWrap
++                text: i18nc("wifi profiles", "Sharing is unavailable for this profile or permission was denied.")
++            }
++            Controls.CheckBox {
++                id: reveal
++                visible: connectionInfo.authorizedPassword.length > 0
++                text: i18nc("wifi profiles", "Show password")
++            }
++            Controls.Label {
++                Layout.fillWidth: true
++                visible: reveal.checked && reveal.visible
++                text: visible ? connectionInfo.authorizedPassword : ""
++                textFormat: Text.PlainText
++                wrapMode: Text.WrapAnywhere
++            }
+             Prison.Barcode {
++                visible: connectionInfo.qrCodeString.length > 0
+                 Layout.alignment: Qt.AlignHCenter
+                 Layout.preferredWidth: Kirigami.Units.gridUnit * 12
+                 Layout.preferredHeight: Kirigami.Units.gridUnit * 12
+diff --git a/kcms/kcm_wifi_mobile/ui/MorePage.qml b/kcms/kcm_wifi_mobile/ui/MorePage.qml
+index 9754dbf..82f0c7d 100644
+--- a/kcms/kcm_wifi_mobile/ui/MorePage.qml
++++ b/kcms/kcm_wifi_mobile/ui/MorePage.qml
+@@ -11,7 +11,10 @@ import org.kde.kcmutils
+ import org.kde.kirigamiaddons.formcard as FormCard
+ 
+ FormCard.FormCardPage {
++    id: more
+     title: i18n("Wi-Fi Settings")
++    property var savedProfiles: []
++    property bool showingSaved: false
+ 
+     FormCard.FormCard {
+         Layout.topMargin: Kirigami.Units.gridUnit
+@@ -26,4 +29,27 @@ FormCard.FormCardPage {
+             }
+         }
+     }
++    FormCard.FormCard {
++        FormCard.FormButtonDelegate {
++            icon.name: "document-open-recent"
++            text: i18nc("wifi profiles", "Saved networks")
++            onClicked: {
++                more.showingSaved=!more.showingSaved;
++                more.savedProfiles = more.showingSaved ? kcm.listSavedWifi() : [];
++            }
++        }
++        FormCard.FormTextDelegate {
++            visible: more.showingSaved && more.savedProfiles.length === 0
++            text: i18nc("wifi profiles", "No saved Wi-Fi profiles are available.")
++        }
++        Repeater {
++            model: more.savedProfiles
++            FormCard.FormButtonDelegate {
++                required property var modelData
++                text: modelData.label
++                onClicked: kcm.push("NetworkSettings.qml", {path:modelData.path})
++            }
++        }
++    }
++
+ }
+diff --git a/kcms/kcm_wifi_mobile/ui/NetworkSettings.qml b/kcms/kcm_wifi_mobile/ui/NetworkSettings.qml
+index 9fe13f1..03147ee 100644
+--- a/kcms/kcm_wifi_mobile/ui/NetworkSettings.qml
++++ b/kcms/kcm_wifi_mobile/ui/NetworkSettings.qml
+@@ -20,6 +20,10 @@ Kirigami.ScrollablePage {
+     property var securitySettings: ({})
+     property var ipSettings: ({})
+     property var secrets: ({})
++    property bool unlockedForEdit: false
++    readonly property bool protectedProfile: !!path && !!securitySettings["key-mgmt"]
++    readonly property bool personalProfile: ["wpa-psk","sae"].includes(securitySettings["key-mgmt"])
++    readonly property bool canEditProfile: !protectedProfile || (personalProfile && unlockedForEdit)
+ 
+     property var ipRegex: /^(([01]?[0-9]?[0-9]|2([0-4][0-9]|5[0-5]))\.){3}([01]?[0-9]?[0-9]|2([0-4][0-9]|5[0-5]))$/
+ 
+@@ -31,10 +35,24 @@ Kirigami.ScrollablePage {
+                                     && manualIPdns.acceptableInput))
+ 
+     actions: [
++        Kirigami.Action {
++            visible: protectedProfile && personalProfile && !unlockedForEdit
++            text: i18nc("wifi profiles", "Unlock selected profile for editing")
++            icon.name: "object-unlocked"
++            onTriggered: {
++                const current = kcm.getConnectionSettings(path, "secrets");
++                if (current && typeof current.psk === "string" && current.psk.length) {
++                    secrets = current;
++                    unlockedForEdit = true;
++                } else {
++                    authNotice.visible=true;
++                }
++            }
++        },
+         Kirigami.Action {
+             icon.name: "dialog-ok"
+             text: i18n("Save")
+-            enabled: enabledSave
++            enabled: enabledSave && canEditProfile && (!path || ipMethodCombobox.currentIndex !== 0 || !dnsOverride.checked || dnsInput.validServers)
+             onTriggered: {
+                 save()
+                 kcm.pop()
+@@ -48,6 +66,14 @@ Kirigami.ScrollablePage {
+     rightPadding: 0
+ 
+     ColumnLayout {
++        Kirigami.InlineMessage {
++            id: authNotice
++            Layout.fillWidth: true
++            visible: protectedProfile && !personalProfile
++            text: !personalProfile ? i18nc("wifi profiles", "This profile requires its original enterprise or legacy network editor.")
++                : i18nc("wifi profiles", "Access to the selected profile was not granted.")
++            type: Kirigami.MessageType.Information
++        }
+         spacing: 0
+ 
+         FormCard.FormHeader {
+@@ -143,7 +169,8 @@ Kirigami.ScrollablePage {
+                 label: i18n("Password")
+                 echoMode: TextInput.Password
+                 inputMethodHints: Qt.ImhHiddenText
+-                text: secrets["psk"]
++                text: secrets["psk"] ?? ""
++                enabled: canEditProfile
+                 visible: securityTypesModel.get(securityCombobox.currentIndex).type !== PlasmaNM.Enums.NoneSecurity
+                 onTextChanged: securitySettings["password"] = text
+             }
+@@ -262,19 +289,45 @@ Kirigami.ScrollablePage {
+                 }
+             }
+         }
++        FormCard.FormCard {
++            visible: !!path && ipMethodCombobox.currentIndex === 0
++            FormCard.FormSwitchDelegate {
++                id: dnsOverride
++                text: i18nc("wifi profiles", "Custom IPv4 DNS")
++                description: i18nc("wifi profiles", "Keep automatic addressing and set DNS servers for this network.")
++                checked: !!ipSettings.dnsOverride
++                onToggled: dnsInput.edited=true
++            }
++            FormCard.FormTextFieldDelegate {
++                id: dnsInput
++                property bool edited: false
++                readonly property bool validServers: text.trim().length > 0 && text.split(",").every(token => ipRegex.test(token.trim()))
++                visible: dnsOverride.checked
++                label: i18nc("wifi profiles", "DNS servers, separated by commas")
++                text: ipSettings.dnsServers ?? ""
++                onTextChanged: if (activeFocus) edited=true
++            }
++        }
++
+     }
+ 
+     Component.onCompleted: {
+         wirelessSettings = kcm.getConnectionSettings(path, "802-11-wireless")
+         securitySettings = kcm.getConnectionSettings(path, "802-11-wireless-security")
+         ipSettings = kcm.getConnectionSettings(path, "ipv4")
+-        secrets = kcm.getConnectionSettings(path, "secrets")
++        // No stored credential is requested simply by opening this screen.
+ 
+         securityTypesModel.load()
+     }
+ 
+     function save() {
+-        var settings = ipSettings
++        var settings = Object.assign({},ipSettings);
++        if (path && ipMethodCombobox.currentIndex === 0 && dnsInput.edited) {
++            settings.dnsOverride = dnsOverride.checked;
++            settings.dnsServers = dnsInput.text;
++        } else {
++            delete settings.dnsOverride; delete settings.dnsServers;
++        }
+         settings["mode"] = "infrastructure"
+         securitySettings["type"] = securityTypesModel.get(securityCombobox.currentIndex).type
+         settings["802-11-wireless-security"] = securitySettings
+diff --git a/kcms/kcm_wifi_mobile/ui/main.qml b/kcms/kcm_wifi_mobile/ui/main.qml
+index 3640b47..1312806 100644
+--- a/kcms/kcm_wifi_mobile/ui/main.qml
++++ b/kcms/kcm_wifi_mobile/ui/main.qml
+@@ -15,6 +15,14 @@ SimpleKCM {
+     id: root
+ 
+     property bool editMode: false
++    readonly property var adapters: kcm.wifiAdapters
++    property string wantedPath: ""
++    readonly property int adapterIndex: {
++        const found = adapters.findIndex(a => a.path === wantedPath);
++        return found >= 0 ? found : (adapters.length ? 0 : -1);
++    }
++    readonly property var activeAdapter: adapterIndex >= 0 ? adapters[adapterIndex] : null
++    function chooseAdapter(i) { if (i >= 0 && i < adapters.length) wantedPath = adapters[i].path; }
+ 
+     topPadding: Kirigami.Units.gridUnit
+     bottomPadding: Kirigami.Units.gridUnit
+@@ -46,17 +54,18 @@ SimpleKCM {
+         id: mobileProxyModel
+         sourceModel: connectionModel
+         showSavedMode: false
++        devicePathFilter: root.activeAdapter?.path ?? "/" // no real device => no actionable row
+     }
+ 
+-    Component.onCompleted: handler.requestScan()
++    // Cached results first; explicitly requested scans target the selected interface only.
+ 
+     Timer {
+         id: scanTimer
+-        interval: 10200
++        interval: 30000
+         repeat: true
+-        running: parent.visible
++        running: root.visible && enabledConnections.wirelessEnabled && root.activeAdapter !== null
+ 
+-        onTriggered: handler.requestScan()
++        onTriggered: if (root.activeAdapter) handler.requestScan(root.activeAdapter.label)
+     }
+ 
+     ConnectDialog {
+@@ -66,6 +75,60 @@ SimpleKCM {
+ 
+     ColumnLayout {
+ 
++        Controls.TabBar {
++            Layout.fillWidth: true
++            visible: root.adapters.length > 1
++            currentIndex: root.adapterIndex
++            Repeater {
++                model: root.adapters
++                Controls.TabButton {
++                    required property int index
++                    required property var modelData
++                    width: Math.max(implicitWidth, Kirigami.Units.gridUnit * 4)
++                    text: modelData.usb ? i18nc("wifi adapter", "%1 (USB)", modelData.label) : modelData.label
++                    onClicked: root.chooseAdapter(index)
++                }
++            }
++        }
++        Controls.SwipeView {
++            id: adapterSwipe
++            Layout.fillWidth: true
++            Layout.preferredHeight: Kirigami.Units.gridUnit * 4
++            visible: root.adapters.length > 0
++            clip: true
++            currentIndex: root.adapterIndex
++            onCurrentIndexChanged: if (movingForUser && currentIndex >= 0) root.chooseAdapter(currentIndex)
++            property bool movingForUser: false
++            Connections {
++                target: adapterSwipe.contentItem
++                ignoreUnknownSignals: true
++                function onMovementStarted() { adapterSwipe.movingForUser = true; }
++                function onMovementEnded() { if (adapterSwipe.movingForUser) root.chooseAdapter(adapterSwipe.currentIndex); adapterSwipe.movingForUser = false; }
++            }
++            Repeater {
++                model: root.adapters
++                Item {
++                    required property var modelData
++                    Controls.Label {
++                        anchors.centerIn: parent
++                        width: parent.width
++                        horizontalAlignment: Text.AlignHCenter
++                        text: i18nc("wifi adapter", "Networks detected by %1", parent.modelData.label)
++                        textFormat: Text.PlainText
++                        wrapMode: Text.WordWrap
++                    }
++                }
++            }
++        }
++        FormCard.FormCard {
++            visible: root.activeAdapter !== null && enabledConnections.wirelessEnabled
++            FormCard.FormButtonDelegate {
++                text: i18nc("wifi adapter", "Refresh this adapter")
++                icon.name: "view-refresh"
++                onClicked: if (root.activeAdapter) handler.requestScan(root.activeAdapter.label)
++            }
++        }
++
+         Kirigami.InlineMessage {
+             id: inlineError
+             showCloseButton: true
+@@ -86,10 +149,7 @@ SimpleKCM {
+                 id: wifiSwitch
+                 text: i18n("Wi-Fi")
+                 checked: enabledConnections.wirelessEnabled
+-                onCheckedChanged: {
+-                    handler.enableWireless(checked);
+-                    checked = Qt.binding(() => enabledConnections.wirelessEnabled);
+-                }
++                onToggled: handler.enableWireless(checked)
+             }
+ 
+             FormCard.FormDelegateSeparator {}
+diff --git a/kcms/kcm_wifi_mobile/wifisettings.cpp b/kcms/kcm_wifi_mobile/wifisettings.cpp
+index dfe25f6..7e26fdc 100644
+--- a/kcms/kcm_wifi_mobile/wifisettings.cpp
++++ b/kcms/kcm_wifi_mobile/wifisettings.cpp
+@@ -9,6 +9,11 @@
+ #include "configuration.h"
+ 
+ #include <KLocalizedString>
++#include <QFileInfo>
++#include <QAbstractSocket>
++#include <QHostAddress>
++#include <QRegularExpression>
++#include <algorithm>
+ #include <KPluginFactory>
+ 
+ #include <NetworkManagerQt/AccessPoint>
+@@ -31,9 +36,44 @@ WifiSettings::WifiSettings(QObject *parent, const KPluginMetaData &metaData)
+     : KQuickConfigModule(parent, metaData)
+ {
+     setButtons({});
++    connect(NetworkManager::notifier(), &NetworkManager::Notifier::deviceAdded, this, &WifiSettings::wifiAdaptersChanged, Qt::QueuedConnection);
++    connect(NetworkManager::notifier(), &NetworkManager::Notifier::deviceRemoved, this, &WifiSettings::wifiAdaptersChanged, Qt::QueuedConnection);
+     connect(&Configuration::self(), &Configuration::connectionNotificationsEnabledChanged, this, &WifiSettings::connectionNotificationsEnabledChanged);
+ }
+ 
++QVariantList WifiSettings::listSavedWifi() const
++{
++    QVariantList rows;
++    for (const auto &connection : NetworkManager::listConnections()) {
++        if (!connection || !connection->settings() || connection->settings()->connectionType() != NetworkManager::ConnectionSettings::Wireless) continue;
++        rows.append(QVariantMap{{QStringLiteral("label"),connection->settings()->id()}, {QStringLiteral("path"),connection->path()}});
++    }
++    std::sort(rows.begin(),rows.end(),[](const QVariant &a,const QVariant &b) {
++        return QString::localeAwareCompare(a.toMap().value("label").toString(), b.toMap().value("label").toString())<0;
++    });
++    return rows;
++}
++
++QVariantList WifiSettings::wifiAdapters() const
++{
++    QVariantList out;
++    static const QRegularExpression usb(QStringLiteral("/usb[0-9]+/"));
++    for (const auto &d : NetworkManager::networkInterfaces()) {
++        if (!d || d->type() != NetworkManager::Device::Wifi) continue;
++        const auto name = d->interfaceName();
++        if (name.isEmpty() || name.contains(QLatin1Char('/')) || name == QLatin1String(".") || name == QLatin1String("..")) continue;
++        const QString deviceLink = QFileInfo(QStringLiteral("/sys/class/net/%1/device").arg(name)).canonicalFilePath();
++        out.append(QVariantMap{{QStringLiteral("path"), d->uni()}, {QStringLiteral("label"), name},
++                               {QStringLiteral("usb"), usb.match(deviceLink).hasMatch()}});
++    }
++    std::sort(out.begin(),out.end(),[](const QVariant &a,const QVariant &b) {
++        const auto x=a.toMap(), y=b.toMap();
++        if (x.value("usb").toBool()!=y.value("usb").toBool()) return !x.value("usb").toBool();
++        return x.value("label").toString()<y.value("label").toString();
++    });
++    return out;
++}
++
+ bool WifiSettings::connectionNotificationsEnabled() const
+ {
+     return Configuration::self().connectionNotificationsEnabled();
+@@ -64,16 +104,23 @@ QVariantMap WifiSettings::getConnectionSettings(const QString &connection, const
+         NetworkManager::Ipv4Setting::Ptr ipSettings = NetworkManager::Ipv4Setting::Ptr(new NetworkManager::Ipv4Setting());
+         ipSettings->fromMap(map);
+         map.clear();
++        const auto dns = ipSettings->dns();
++        QStringList servers;
++        for (const auto &server : dns) if (!server.isNull()) servers.append(server.toString());
++        map.insert("dnsOverride",ipSettings->ignoreAutoDns());
++        map.insert("dnsServers",servers.join(QStringLiteral(", ")));
+         if (ipSettings->method() == NetworkManager::Ipv4Setting::Automatic) {
+             map.insert(QLatin1String("method"), QVariant(QLatin1String("auto")));
+         }
+ 
+         if (ipSettings->method() == NetworkManager::Ipv4Setting::Manual) {
+             map.insert(QLatin1String("method"), QVariant(QLatin1String("manual")));
++            if (!ipSettings->addresses().isEmpty()) {
+             map.insert(QLatin1String("address"), QVariant(ipSettings->addresses().first().ip().toString()));
+             map.insert(QLatin1String("prefix"), QVariant(ipSettings->addresses().first().prefixLength()));
+             map.insert(QLatin1String("gateway"), QVariant(ipSettings->addresses().first().gateway().toString()));
+-            map.insert(QLatin1String("dns"), QVariant(ipSettings->dns().first().toString()));
++            }
++            if (!ipSettings->dns().isEmpty()) map.insert(QLatin1String("dns"), QVariant(ipSettings->dns().first().toString()));
+         }
+     }
+     return map;
+@@ -190,6 +237,20 @@ void WifiSettings::updateConnectionFromQML(const QString &path, const QVariantMa
+             ipSetting->setAddresses(QList<NetworkManager::IpAddress>({ipaddr}));
+             ipSetting->setDns(QList<QHostAddress>({QHostAddress(map["dns"].toString())}));
+         }
++        if (map.contains("dnsOverride")) {
++            QList<QHostAddress> servers;
++            const bool useCustom = map.value("dnsOverride").toBool();
++            if (useCustom) {
++                for (const auto &entry : map.value("dnsServers").toString().split(QLatin1Char(','),Qt::SkipEmptyParts)) {
++                    QHostAddress ip(entry.trimmed());
++                    if (ip.protocol()!=QAbstractSocket::IPv4Protocol) return;
++                    if (!servers.contains(ip)) servers.append(ip);
++                }
++                if (servers.isEmpty()) return;
++            }
++            ipSetting->setIgnoreAutoDns(useCustom);
++            ipSetting->setDns(servers);
++        }
+         toUpdateMap.insert("ipv4", ipSetting->toMap());
+     }
+ 
+@@ -241,7 +302,7 @@ void WifiSettings::updateConnectionFromQML(const QString &path, const QVariantMa
+ 
+         toUpdateMap.insert("802-11-wireless-security", securitySetting->toMap());
+     }
+-    qWarning() << toUpdateMap;
++    // Never log network profile contents or credentials.
+     con->update(toUpdateMap);
+ }
+ 
+diff --git a/kcms/kcm_wifi_mobile/wifisettings.h b/kcms/kcm_wifi_mobile/wifisettings.h
+index 3659143..20fd23e 100644
+--- a/kcms/kcm_wifi_mobile/wifisettings.h
++++ b/kcms/kcm_wifi_mobile/wifisettings.h
+@@ -12,6 +12,7 @@
+ class WifiSettings : public KQuickConfigModule
+ {
+     Q_OBJECT
++    Q_PROPERTY(QVariantList wifiAdapters READ wifiAdapters NOTIFY wifiAdaptersChanged)
+     Q_PROPERTY(bool connectionNotificationsEnabled READ connectionNotificationsEnabled WRITE setConnectionNotificationsEnabled NOTIFY
+                    connectionNotificationsEnabledChanged)
+ public:
+@@ -20,10 +21,13 @@ public:
+     Q_INVOKABLE void addConnectionFromQML(const QVariantMap &QMLmap);
+     Q_INVOKABLE void updateConnectionFromQML(const QString &path, const QVariantMap &map);
+ 
++    QVariantList wifiAdapters() const;
++    Q_INVOKABLE QVariantList listSavedWifi() const;
+     bool connectionNotificationsEnabled() const;
+     void setConnectionNotificationsEnabled(bool enabled);
+ 
+ Q_SIGNALS:
++    void wifiAdaptersChanged();
+     void connectionNotificationsEnabledChanged(bool enabled);
+ };
+ 
+diff --git a/libs/handler.cpp b/libs/handler.cpp
+index 05f16ce..f4252af 100644
+--- a/libs/handler.cpp
++++ b/libs/handler.cpp
+@@ -43,6 +43,7 @@
+ #include <KX11Extras>
+ 
+ #include <QCoroDBus>
++#include <algorithm>
+ #include <nm-client.h>
+ 
+ #define AGENT_SERVICE "org.kde.kded6"
+@@ -239,9 +240,11 @@ void Handler::requestWifiCode(const QString &connectionPath, const QString &ssid
+             break;
+         case NetworkManager::WpaPsk:
+         case NetworkManager::Wpa2Psk:
+-        case NetworkManager::SAE:
+             ret += QStringLiteral("T:WPA;");
+             break;
++        case NetworkManager::SAE:
++            ret += QStringLiteral("T:SAE;");
++            break;
+         default:
+         case NetworkManager::DynamicWep:
+         case NetworkManager::WpaEap:
+@@ -259,6 +262,14 @@ void Handler::requestWifiCode(const QString &connectionPath, const QString &ssid
+         return;
+     }
+ 
++    if (!connection->settings()) { Q_EMIT wifiCodeReceived(QString(),ssid); return; }
++    const auto wifi = connection->settings()->setting(NetworkManager::Setting::Wireless).dynamicCast<NetworkManager::WirelessSetting>();
++    if (!wifi || QString::fromUtf8(wifi->ssid()) != ssid) { Q_EMIT wifiCodeReceived(QString(),ssid); return; }
++    if (wifi->hidden()) ret += QStringLiteral("H:true;");
++    if (securityType == NetworkManager::NoneSecurity) {
++        Q_EMIT wifiCodeReceived(ret % QLatin1Char(';'),ssid); return;
++    }
++    if (securityType == NetworkManager::OWE) { Q_EMIT wifiCodeReceived(QString(),ssid); return; }
+     auto reply = connection->secrets(KEY_802_11_WIRELESS_SECURITY);
+     m_requestWifiCodeWatcher = new QDBusPendingCallWatcher(reply, this);
+     connect(m_requestWifiCodeWatcher, &QDBusPendingCallWatcher::finished, this, [=, this](QDBusPendingCallWatcher *watcher) mutable {
+@@ -774,79 +785,90 @@ void Handler::createHotspot()
+     createHotspotInternal();
+ }
+ 
+-QCoro::Task<> Handler::createHotspotInternal()
++QVariantList Handler::availableMobileHotspotAdapters() const
+ {
+-    bool foundInactive = false;
+-    bool useApMode = false;
+-    NetworkManager::WirelessDevice::Ptr wifiDev;
+-
+-    NetworkManager::ConnectionSettings::Ptr connectionSettings;
+-    connectionSettings = NetworkManager::ConnectionSettings::Ptr(new NetworkManager::ConnectionSettings(NetworkManager::ConnectionSettings::Wireless));
+-
+-    NetworkManager::WirelessSetting::Ptr wifiSetting =
+-        connectionSettings->setting(NetworkManager::Setting::Wireless).dynamicCast<NetworkManager::WirelessSetting>();
+-    wifiSetting->setMode(NetworkManager::WirelessSetting::Adhoc);
+-    wifiSetting->setSsid(Configuration::self().hotspotName().toUtf8());
+-
+-    for (const NetworkManager::Device::Ptr &device : NetworkManager::networkInterfaces()) {
+-        if (device->type() == NetworkManager::Device::Wifi) {
+-            wifiDev = device.objectCast<NetworkManager::WirelessDevice>();
+-            if (wifiDev) {
+-                if (!wifiDev->isActive()) {
+-                    foundInactive = true;
+-                } else {
+-                    // Prefer previous device if it was inactive
+-                    if (foundInactive) {
+-                        break;
+-                    }
+-                }
+-
+-                if (wifiDev->wirelessCapabilities().testFlag(NetworkManager::WirelessDevice::ApCap)) {
+-                    useApMode = true;
+-                }
+-
+-                // We prefer inactive wireless card with AP capabilities
+-                if (foundInactive && useApMode) {
+-                    break;
+-                }
+-            }
+-        }
++    QVariantList rows;
++    using W = NetworkManager::WirelessDevice;
++    for (const auto &dev : NetworkManager::networkInterfaces()) {
++        if (!dev || dev->type() != NetworkManager::Device::Wifi || dev->state() != NetworkManager::Device::Disconnected) continue;
++        const auto wifi = dev.objectCast<W>();
++        if (!wifi) continue;
++        const auto caps = wifi->wirelessCapabilities();
++        if (!caps.testFlag(W::ApCap) || !caps.testFlag(W::Rsn) || !caps.testFlag(W::Ccmp)) continue;
++        rows.append(QVariantMap{{QStringLiteral("path"),wifi->uni()}, {QStringLiteral("label"),wifi->interfaceName()},
++                    {QStringLiteral("band24"),caps.testFlag(W::FreqValid) && caps.testFlag(W::Freq2Ghz)},
++                    {QStringLiteral("band5"),caps.testFlag(W::FreqValid) && caps.testFlag(W::Freq5Ghz)}});
+     }
++    return rows;
++}
+ 
+-    if (!wifiDev) {
+-        qCWarning(PLASMA_NM_LIBS_LOG) << "Failed to create hotspot: missing wireless device";
+-        co_return;
++void Handler::startMobileHotspot(const QString &devicePath, int band, bool hidden,
++                                 const QString &ssid, const QString &password)
++{
++    if (devicePath.isEmpty()) {
++        Q_EMIT mobileHotspotError(i18n("No available Wi-Fi adapter."));
++        return;
+     }
++    createHotspotInternal(devicePath, band, hidden, ssid, password);
++}
+ 
+-    wifiSetting->setInitialized(true);
+-    wifiSetting->setMode(useApMode ? NetworkManager::WirelessSetting::Ap : NetworkManager::WirelessSetting::Adhoc);
+-
+-    if (!Configuration::self().hotspotPassword().isEmpty()) {
+-        NetworkManager::WirelessSecuritySetting::Ptr wifiSecurity =
+-            connectionSettings->setting(NetworkManager::Setting::WirelessSecurity).dynamicCast<NetworkManager::WirelessSecuritySetting>();
+-        wifiSecurity->setInitialized(true);
+-
+-        if (useApMode) {
+-            // Use WPA2
+-            wifiSecurity->setKeyMgmt(NetworkManager::WirelessSecuritySetting::WpaPsk);
+-            wifiSecurity->setPsk(Configuration::self().hotspotPassword());
+-            wifiSecurity->setPskFlags(NetworkManager::Setting::AgentOwned);
+-        } else {
+-            // Use WEP
+-            wifiSecurity->setKeyMgmt(NetworkManager::WirelessSecuritySetting::Wep);
+-            wifiSecurity->setWepKeyType(NetworkManager::WirelessSecuritySetting::Passphrase);
+-            wifiSecurity->setWepTxKeyindex(0);
+-            wifiSecurity->setWepKey0(Configuration::self().hotspotPassword());
+-            wifiSecurity->setWepKeyFlags(NetworkManager::Setting::AgentOwned);
+-            wifiSecurity->setAuthAlg(NetworkManager::WirelessSecuritySetting::Open);
++QCoro::Task<> Handler::createHotspotInternal(QString requestedDevice, int band, bool hidden,
++                                           QString selectedSsid, QString selectedPassword)
++{
++    // Restrict AP selection to an idle, explicitly capable device; never borrow an active Internet link.
++    const bool interactive = !requestedDevice.isEmpty();
++    if (!interactive) {
++        selectedSsid = Configuration::self().hotspotName();
++        selectedPassword = Configuration::self().hotspotPassword();
++    }
++    auto reject = [this,interactive](const QString &message) {
++        Q_EMIT mobileHotspotError(message);
++        if (!interactive) {
++            auto *notice = new KNotification(QStringLiteral("FailedToCreateHotspot"), KNotification::CloseOnTimeout, this);
++            notice->setComponentName(QStringLiteral("networkmanagement"));
++            notice->setText(message);
++            notice->sendEvent();
+         }
++    };
++    const auto raw = selectedSsid.toUtf8();
++    if (raw.isEmpty() || raw.size() > 32 || raw.contains(char(0)) || selectedPassword.size() < 8 || selectedPassword.size() > 63 ||
++        std::any_of(selectedPassword.cbegin(),selectedPassword.cend(),[](QChar x) { return x.unicode()<32 || x.unicode()>126; })) {
++        reject(i18n("Use a valid network name and a password with 8 to 63 printable ASCII characters."));
++        co_return;
+     }
++    if (m_hotspotActive || band < 0 || band > 2) { reject(i18n("Hotspot settings are unavailable.")); co_return; }
++    QString picked;
++    const auto adapters = availableMobileHotspotAdapters();
++    for (const auto &r : adapters) {
++        const auto row = r.toMap();
++        if (interactive && row.value("path").toString()!=requestedDevice) continue;
++        if (band==1 && !row.value("band24").toBool()) continue;
++        if (band==2 && !row.value("band5").toBool()) continue;
++        picked = row.value("path").toString(); break;
++    }
++    if (picked.isEmpty()) { reject(i18n("No available Wi-Fi adapter.")); co_return; }
++    const auto wifiDev = NetworkManager::findNetworkInterface(picked).objectCast<NetworkManager::WirelessDevice>();
++    if (!wifiDev || wifiDev->state()!=NetworkManager::Device::Disconnected) { reject(i18n("No available Wi-Fi adapter.")); co_return; }
++    NetworkManager::ConnectionSettings::Ptr connectionSettings(new NetworkManager::ConnectionSettings(NetworkManager::ConnectionSettings::Wireless));
++    const auto wifiSetting=connectionSettings->setting(NetworkManager::Setting::Wireless).dynamicCast<NetworkManager::WirelessSetting>();
++    wifiSetting->setInitialized(true);
++    wifiSetting->setSsid(raw);
++    wifiSetting->setMode(NetworkManager::WirelessSetting::Ap);
++    wifiSetting->setBand(band==1 ? NetworkManager::WirelessSetting::Bg : band==2 ? NetworkManager::WirelessSetting::A : NetworkManager::WirelessSetting::Automatic);
++    wifiSetting->setHidden(hidden);
++    const auto security=connectionSettings->setting(NetworkManager::Setting::WirelessSecurity).dynamicCast<NetworkManager::WirelessSecuritySetting>();
++    security->setInitialized(true);
++    security->setKeyMgmt(NetworkManager::WirelessSecuritySetting::WpaPsk);
++    security->setProto({NetworkManager::WirelessSecuritySetting::Rsn});
++    security->setPairwise({NetworkManager::WirelessSecuritySetting::Ccmp});
++    security->setPsk(selectedPassword);
++    security->setPskFlags(NetworkManager::Setting::AgentOwned);
+ 
+     NetworkManager::Ipv4Setting::Ptr ipv4Setting = connectionSettings->setting(NetworkManager::Setting::Ipv4).dynamicCast<NetworkManager::Ipv4Setting>();
+     ipv4Setting->setMethod(NetworkManager::Ipv4Setting::Shared);
+     ipv4Setting->setInitialized(true);
+ 
+-    connectionSettings->setId(Configuration::self().hotspotName());
++    connectionSettings->setId(selectedSsid);
+     connectionSettings->setAutoconnect(false);
+     connectionSettings->setUuid(NetworkManager::ConnectionSettings::createNewUuid());
+ 
+@@ -860,8 +882,9 @@ QCoro::Task<> Handler::createHotspotInternal()
+     }
+ 
+     if (!reply.isValid()) {
++        Q_EMIT mobileHotspotError(i18n("NetworkManager could not start the hotspot."));
+         KNotification *notification = new KNotification(QStringLiteral("FailedToCreateHotspot"), KNotification::CloseOnTimeout, this);
+-        notification->setTitle(i18n("Failed to create hotspot %1", Configuration::self().hotspotName()));
++        notification->setTitle(i18n("Failed to create hotspot %1", selectedSsid));
+         notification->setComponentName(QStringLiteral("networkmanagement"));
+         notification->setText(reply.error().message());
+         notification->setIconName(QStringLiteral("dialog-warning"));
+@@ -870,6 +893,7 @@ QCoro::Task<> Handler::createHotspotInternal()
+         const QString activeConnectionPath = reply.argumentAt(1).value<QDBusObjectPath>().path();
+ 
+         if (activeConnectionPath.isEmpty()) {
++            Q_EMIT mobileHotspotError(i18n("Hotspot settings are unavailable."));
+             co_return;
+         }
+ 
+@@ -878,6 +902,7 @@ QCoro::Task<> Handler::createHotspotInternal()
+         NetworkManager::ActiveConnection::Ptr hotspot = NetworkManager::findActiveConnection(activeConnectionPath);
+ 
+         if (!hotspot) {
++            Q_EMIT mobileHotspotError(i18n("Hotspot settings are unavailable."));
+             co_return;
+         }
+ 
+@@ -894,6 +919,21 @@ QCoro::Task<> Handler::createHotspotInternal()
+     }
+ }
+ 
++void Handler::requestCurrentHotspotCode()
++{
++    const auto active = NetworkManager::findActiveConnection(Configuration::self().hotspotConnectionPath());
++    if (!active || active->state()!=NetworkManager::ActiveConnection::Activated || !active->connection() || !active->connection()->settings()) {
++        Q_EMIT wifiCodeReceived({}, {}); return;
++    }
++    const auto profile = active->connection();
++    const auto wifi = profile->settings()->setting(NetworkManager::Setting::Wireless).dynamicCast<NetworkManager::WirelessSetting>();
++    const auto sec = profile->settings()->setting(NetworkManager::Setting::WirelessSecurity).dynamicCast<NetworkManager::WirelessSecuritySetting>();
++    if (!wifi || wifi->mode()!=NetworkManager::WirelessSetting::Ap || !sec || sec->keyMgmt()!=NetworkManager::WirelessSecuritySetting::WpaPsk) {
++        Q_EMIT wifiCodeReceived({}, {}); return;
++    }
++    requestWifiCode(profile->path(),QString::fromUtf8(wifi->ssid()),NetworkManager::Wpa2Psk);
++}
++
+ void Handler::stopHotspot()
+ {
+     const QString activeConnectionPath = Configuration::self().hotspotConnectionPath();
+@@ -1032,7 +1072,7 @@ void Handler::onWiFiCodeResponse(QDBusPendingCallWatcher *watcher, QString &&ret
+     watcher->deleteLater();
+     QDBusPendingReply<NMVariantMapMap> reply = *watcher;
+     if (!reply.isValid() || reply.isError()) {
+-        Q_EMIT wifiCodeReceived(ret % QLatin1Char(';'), ssid);
++        Q_EMIT wifiCodeReceived(QString(), ssid); // denied or failed; never turn a protected network into an open QR
+         return;
+     }
+ 
+@@ -1051,6 +1091,10 @@ void Handler::onWiFiCodeResponse(QDBusPendingCallWatcher *watcher, QString &&ret
+         Q_EMIT wifiCodeReceived(QString(), ssid);
+         return;
+     }
++    if (pass.isEmpty() && securityType != NetworkManager::NoneSecurity && securityType != NetworkManager::OWE) {
++        Q_EMIT wifiCodeReceived(QString(), ssid);
++        return;
++    }
+     if (!pass.isEmpty()) {
+         ret += QStringLiteral("P:") % escapeSpecialCharacters(pass) % QLatin1Char(';');
+     }
+diff --git a/libs/handler.h b/libs/handler.h
+index bb5847d..199898e 100644
+--- a/libs/handler.h
++++ b/libs/handler.h
+@@ -128,7 +128,11 @@ public Q_SLOTS:
+     void requestScan(const QString &interface = QString());
+ 
+     void createHotspot();
++    Q_INVOKABLE QVariantList availableMobileHotspotAdapters() const;
++    Q_INVOKABLE void startMobileHotspot(const QString &devicePath, int band, bool hidden,
++                                        const QString &ssid, const QString &password);
+     void stopHotspot();
++    Q_INVOKABLE void requestCurrentHotspotCode();
+ 
+ private Q_SLOTS:
+     void secretAgentError(const QString &connectionPath, const QString &message);
+@@ -138,6 +142,7 @@ private Q_SLOTS:
+ 
+ Q_SIGNALS:
+     void connectionActivationFailed(const QString &connectionPath, const QString &message);
++    void mobileHotspotError(const QString &message);
+     void hotspotSupportedChanged(bool hotspotSupported);
+     void hotspotActiveChanged(bool hotspotActive);
+     void scanningChanged();
+@@ -150,7 +155,8 @@ private:
+     QCoro::Task<> deactivateConnectionInternal(const QString &connection, const QString &device);
+     QCoro::Task<> removeConnectionInternal(const QString &connection);
+     QCoro::Task<> requestScanInternal(const QString &interface = QString());
+-    QCoro::Task<> createHotspotInternal();
++    QCoro::Task<> createHotspotInternal(QString requestedDevice = {}, int band = 0, bool hidden = false,
++                                        QString selectedSsid = {}, QString selectedPassword = {});
+ 
+     bool m_hotspotSupported;
+     bool m_hotspotActive;
+diff --git a/libs/models/mobileproxymodel.cpp b/libs/models/mobileproxymodel.cpp
+index 6d99dbb..1f18088 100644
+--- a/libs/models/mobileproxymodel.cpp
++++ b/libs/models/mobileproxymodel.cpp
+@@ -43,10 +43,24 @@ bool MobileProxyModel::wired() const
+     return m_wired;
+ }
+ 
++void MobileProxyModel::setDevicePathFilter(const QString &path)
++{
++    if (m_devicePathFilter == path) return;
++    beginFilterChange();
++    m_devicePathFilter = path;
++    endFilterChange(QSortFilterProxyModel::Direction::Rows);
++    Q_EMIT devicePathFilterChanged();
++}
++
+ bool MobileProxyModel::filterAcceptsRow(int source_row, const QModelIndex &source_parent) const
+ {
+     const QModelIndex index = sourceModel()->index(source_row, 0, source_parent);
+ 
++    // Bind the delegate's original DevicePath and SpecificPath to one adapter.
++    if (!m_devicePathFilter.isEmpty() && sourceModel()->data(index, NetworkModel::DevicePathRole).toString() != m_devicePathFilter) {
++        return false;
++    }
++
+     // slaves are always filtered-out
+     const bool isSlave = sourceModel()->data(index, NetworkModel::SlaveRole).toBool();
+ 
+diff --git a/libs/models/mobileproxymodel.h b/libs/models/mobileproxymodel.h
+index be91a41..2582675 100644
+--- a/libs/models/mobileproxymodel.h
++++ b/libs/models/mobileproxymodel.h
+@@ -17,6 +17,7 @@ class PLASMANM_INTERNAL_EXPORT MobileProxyModel : public QSortFilterProxyModel
+ {
+     Q_OBJECT
+     QML_ELEMENT
++    Q_PROPERTY(QString devicePathFilter READ devicePathFilter WRITE setDevicePathFilter NOTIFY devicePathFilterChanged)
+     Q_PROPERTY(QAbstractItemModel *sourceModel READ sourceModel WRITE setSourceModel)
+     Q_PROPERTY(bool showSavedMode READ showSavedMode WRITE setShowSavedMode NOTIFY showSavedModeChanged)
+     Q_PROPERTY(bool wired READ wired WRITE setWired NOTIFY wiredChanged)
+@@ -27,10 +28,13 @@ public:
+     bool showSavedMode() const;
+     void setWired(bool _wired);
+     bool wired() const;
++    QString devicePathFilter() const { return m_devicePathFilter; }
++    void setDevicePathFilter(const QString &path);
+ 
+ Q_SIGNALS:
+     void showSavedModeChanged(bool mode);
+     void wiredChanged();
++    void devicePathFilterChanged();
+ 
+ protected:
+     bool filterAcceptsRow(int source_row, const QModelIndex &source_parent) const Q_DECL_OVERRIDE;
+@@ -39,4 +43,5 @@ protected:
+ private:
+     bool m_showSavedMode { false };
+     bool m_wired { false };
++    QString m_devicePathFilter; // empty = original global view
+ };
+diff --git a/libs/models/networkmodel.cpp b/libs/models/networkmodel.cpp
+index 0aec031..88146fe 100644
+--- a/libs/models/networkmodel.cpp
++++ b/libs/models/networkmodel.cpp
+@@ -581,7 +581,10 @@ void NetworkModel::addWirelessNetwork(const NetworkManager::WirelessNetwork::Ptr
+         if (item->itemType() != NetworkModelItem::AvailableConnection)
+             continue;
+ 
+-        NetworkManager::ConnectionSettings::Ptr connectionSettings = NetworkManager::findConnection(item->connectionPath())->settings();
++        if (!item->devicePath().isEmpty() && item->devicePath() != device->uni()) continue;
++        const auto profile = NetworkManager::findConnection(item->connectionPath());
++        if (!profile) continue;
++        const auto connectionSettings = profile->settings();
+         if (connectionSettings && connectionSettings->connectionType() == NetworkManager::ConnectionSettings::Wireless) {
+             NetworkManager::WirelessSetting::Ptr wirelessSetting =
+                 connectionSettings->setting(NetworkManager::Setting::Wireless).dynamicCast<NetworkManager::WirelessSetting>();
+diff --git a/libs/qml/ConnectionItemDelegate.qml b/libs/qml/ConnectionItemDelegate.qml
+index 6d1f844..6b08734 100644
+--- a/libs/qml/ConnectionItemDelegate.qml
++++ b/libs/qml/ConnectionItemDelegate.qml
+@@ -138,10 +138,12 @@ FormCard.AbstractFormDelegate {
+                     handler.activateConnection(model.ConnectionPath, DevicePath, SpecificPath);
+                 }
+             } else {
+-                kcm.push("ConnectionInfo.qml", {details: model.ConnectionDetails,
+-                                                connectionName: ItemUniqueName,
+-                                                connectionPath: ConnectionPath,
+-                                                delegate: root})
++                const props = { details: model.ConnectionDetails, connectionName: ItemUniqueName,
++                                connectionPath: ConnectionPath, delegate: root };
++                if (Type === PlasmaNM.Enums.Wireless) {
++                    props.shareSsid = Ssid; props.shareSecurity = SecurityType;
++                }
++                kcm.push("ConnectionInfo.qml", props);
+ 
+             }
+         } else if (predictableWirelessPassword) {
+diff --git a/po/pt_BR/kcm_mobile_hotspot.po b/po/pt_BR/kcm_mobile_hotspot.po
+index b0e7555..1e493cc 100644
+--- a/po/pt_BR/kcm_mobile_hotspot.po
++++ b/po/pt_BR/kcm_mobile_hotspot.po
+@@ -88,3 +88,63 @@ msgstr "Configurar"
+ 
+ #~ msgid "Tobias Fella"
+ #~ msgstr "Tobias Fella"
++
++msgctxt "mobile AP"
++msgid "Hotspot is on."
++msgstr "Ponto de acesso ligado."
++
++msgctxt "mobile AP"
++msgid "No idle Wi-Fi adapter reports access point mode with WPA2."
++msgstr "Nenhum adaptador Wi-Fi livre informa suporte a ponto de acesso com WPA2."
++
++msgctxt "mobile AP"
++msgid "Your current Internet connection will not be disconnected."
++msgstr "Uma interface já conectada não será usada para criar o ponto de acesso."
++
++msgctxt "mobile AP"
++msgid "Adapter"
++msgstr "Adaptador"
++
++msgctxt "mobile AP"
++msgid "WPA2 password (8–63 characters)"
++msgstr "Senha WPA2 (8 a 63 caracteres)"
++
++msgctxt "mobile AP"
++msgid "Automatic band"
++msgstr "Banda automática"
++
++msgctxt "mobile AP"
++msgid "Frequency band"
++msgstr "Banda de frequência"
++
++msgctxt "mobile AP"
++msgid "Hidden network"
++msgstr "Ocultar rede"
++
++msgctxt "mobile AP"
++msgid "Does not replace password protection."
++msgstr "Isso não substitui a proteção por senha."
++
++msgctxt "mobile AP"
++msgid "Turn off hotspot"
++msgstr "Desligar ponto de acesso"
++
++msgctxt "mobile AP"
++msgid "Start hotspot"
++msgstr "Iniciar ponto de acesso"
++
++msgctxt "mobile AP"
++msgid "Refresh adapters"
++msgstr "Atualizar adaptadores"
++
++msgctxt "mobile AP"
++msgid "Share hotspot"
++msgstr "Compartilhar ponto de acesso"
++
++msgctxt "mobile AP"
++msgid "Sharing is unavailable or was not authorized."
++msgstr "O compartilhamento não está disponível ou não foi autorizado."
++
++msgctxt "mobile AP"
++msgid "Show password"
++msgstr "Mostrar senha"
+diff --git a/po/pt_BR/kcm_mobile_wifi.po b/po/pt_BR/kcm_mobile_wifi.po
+index 3035aff..388c952 100644
+--- a/po/pt_BR/kcm_mobile_wifi.po
++++ b/po/pt_BR/kcm_mobile_wifi.po
+@@ -368,3 +368,55 @@ msgstr "Senha…"
+ 
+ #~ msgid "Delete connection %1 from device?"
+ #~ msgstr "Remover conexão %1 do dispositivo?"
++
++msgctxt "wifi adapter"
++msgid "%1 (USB)"
++msgstr "%1 (USB)"
++
++msgctxt "wifi adapter"
++msgid "Networks detected by %1"
++msgstr "Redes detectadas por %1"
++
++msgctxt "wifi adapter"
++msgid "Refresh this adapter"
++msgstr "Atualizar este adaptador"
++
++msgctxt "wifi profiles"
++msgid "Saved networks"
++msgstr "Redes salvas"
++
++msgctxt "wifi profiles"
++msgid "No saved Wi-Fi profiles are available."
++msgstr "Nenhuma rede Wi-Fi salva disponível."
++
++msgctxt "wifi profiles"
++msgid "Unlock selected profile for editing"
++msgstr "Autorizar edição do perfil selecionado"
++
++msgctxt "wifi profiles"
++msgid "This profile requires its original enterprise or legacy network editor."
++msgstr "Este perfil exige seu editor original de rede corporativa ou legada."
++
++msgctxt "wifi profiles"
++msgid "Access to the selected profile was not granted."
++msgstr "O acesso ao perfil selecionado não foi autorizado."
++
++msgctxt "wifi profiles"
++msgid "Show password"
++msgstr "Mostrar senha"
++
++msgctxt "wifi profiles"
++msgid "Sharing is unavailable for this profile or permission was denied."
++msgstr "O compartilhamento não está disponível para este perfil ou não foi autorizado."
++
++msgctxt "wifi profiles"
++msgid "Custom IPv4 DNS"
++msgstr "DNS IPv4 personalizado"
++
++msgctxt "wifi profiles"
++msgid "Keep automatic addressing and set DNS servers for this network."
++msgstr "Mantenha o endereço automático e escolha os servidores DNS desta rede."
++
++msgctxt "wifi profiles"
++msgid "DNS servers, separated by commas"
++msgstr "Servidores DNS, separados por vírgulas"

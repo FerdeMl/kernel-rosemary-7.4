@@ -1,0 +1,44 @@
+# CANDIDATE ONLY; authorized disposable ARM64 builder and source/payload verification required.
+pkgname=plasma-nm
+pkgver=6.8.4
+pkgrel=1.1
+pkgdesc='Plasma network connections with Rosemary mobile UI (lean VPN variant)'
+arch=(aarch64)
+url='https://kde.org/plasma-desktop/'
+license=('GPL-2.0-or-later')
+groups=(plasma)
+options=('!debug' '!lto')
+depends=(glib2 glibc kcmutils kcolorscheme kcompletion kconfig kcoreaddons kdbusaddons kdeclarative ki18n kio kirigami kirigami-addons kjobwidgets knotifications kquickcharts kservice kwidgetsaddons kwindowsystem libnm libplasma libstdc++ modemmanager-qt networkmanager-qt openssl plasma-workspace prison qcoro qt6-base qt6-declarative qtkeychain-qt6 solid)
+makedepends=(cmake extra-cmake-modules ninja gettext mobile-broadband-provider-info)
+optdepends=('qrca: QR code scanner')
+source=('plasma-nm-6.8.4.tar.xz' 'plasma-nm-6.8.4.tar.xz.sig' '0001-review.patch' '0002-review.patch' '0003-review.patch')
+sha256sums=('74111ea898fa1fc5f72c895f22a261d1c8c2a4990ba6b4991be7458258570ced' '02c3913c7ce90b3a710a503768e49417b1f5288dfa0f0d630e7aabd2f6c6b9d4' '46d695c7eacf2d779887dd3d7c103081c6313bf86820a4ac6eb99cbc336b4bc9' '3e162c23d80196e1598015654ef257b930164d9a2de2ab1612fdb67bbef663f9' '29f45e531243a765981995f5b1baa966f49227fa6162635d8ae206f71465ec5e')
+validpgpkeys=('58743C0A93487794BC44ECE873C3D7758E7A544A')
+source+=('CMAKE-INSERTIONS.json')
+sha256sums+=('2691698699dbb053f9555be76ae699c03dd6faf7c53445cb1b8139c7ffed7a68')
+
+prepare() {
+  [[ "${ROSEMARY_ARM64_BUILDER_ADMITTED:-}" == yes && "$(uname -m)" == aarch64 ]] || return 1
+  cd "$srcdir/plasma-nm-$pkgver"
+  python "$startdir/../verify_source_patchset.py" "$PWD" "$startdir/PATCHED-SOURCE-MANIFEST.json" before
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0001-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0002-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0003-review.patch"
+  python "$startdir/../apply_cmake_insertions.py" "$PWD" "$srcdir/CMAKE-INSERTIONS.json" apply
+  python "$startdir/../verify_source_patchset.py" "$PWD" "$startdir/PATCHED-SOURCE-MANIFEST.json" after
+}
+build() {
+  cmake -S "$srcdir/plasma-nm-$pkgver" -B "$srcdir/build" -G Ninja \
+    -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib \
+    -DCMAKE_SKIP_INSTALL_RPATH=ON -DBUILD_OPENCONNECT=OFF -DBUILD_TESTING=OFF
+  grep -Fx 'BUILD_OPENCONNECT:BOOL=OFF' "$srcdir/build/CMakeCache.txt"
+  cmake --build "$srcdir/build" --parallel 2
+}
+package() {
+  DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+  test -z "$(find "$pkgdir" -type f -name 'plasmanetworkmanagement_openconnect_*.so' -print -quit)"
+  test -z "$(find "$pkgdir" -type f -name '*.orig' -print -quit)"
+  test -f "$pkgdir/usr/share/locale/pt_BR/LC_MESSAGES/plasmanetworkmanagement-libs.mo"
+  test -f "$pkgdir/usr/share/locale/pt_BR/LC_MESSAGES/kcm_mobile_wifi.mo"
+  test -f "$pkgdir/usr/share/locale/pt_BR/LC_MESSAGES/kcm_mobile_hotspot.mo"
+}

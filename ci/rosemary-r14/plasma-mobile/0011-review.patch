@@ -1,0 +1,134 @@
+--- a/components/mobileshellstate/startupfeedbackmodel.cpp
++++ b/components/mobileshellstate/startupfeedbackmodel.cpp
+@@ -3,8 +3,10 @@
+ 
+ #include "startupfeedbackmodel.h"
+ #include "windowlistener.h"
+-
+-constexpr int STARTUP_FEEDBACK_TIMEOUT_MS = 8000;
++#include <QPointer>
++#include <QDebug>
++
++constexpr int STARTUP_FEEDBACK_TIMEOUT_MS = 30000;
+ 
+ StartupFeedback::StartupFeedback(QObject *parent,
+                                  QString iconName,
+@@ -24,6 +26,7 @@
+     , m_screen{screen}
+     , m_timeoutTimer{new QTimer{this}}
+ {
++    m_timeoutTimer->setSingleShot(true);
+     connect(m_timeoutTimer, &QTimer::timeout, this, &StartupFeedback::timeout);
+ }
+ 
+@@ -74,7 +77,7 @@
+ 
+ void StartupFeedback::startTimeoutTimer()
+ {
+-    // Timeout of 5 seconds before closing
++    // Finite deadline; normally dismiss on exact active app window.
+     m_timeoutTimer->start(STARTUP_FEEDBACK_TIMEOUT_MS);
+ }
+ 
+@@ -88,6 +91,13 @@
+ 
+ void StartupFeedbackModel::addApp(StartupFeedback *startupFeedback)
+ {
++    // Do not add duplicate splash feedback from repeated taps on the same screen.
++    for (const auto *existing : m_list) {
++        if (existing->storageId() == startupFeedback->storageId() && existing->screen() == startupFeedback->screen()) {
++            startupFeedback->deleteLater();
++            return;
++        }
++    }
+     beginInsertRows(QModelIndex{}, m_list.size(), m_list.size());
+ 
+     m_list.append(startupFeedback);
+@@ -101,10 +111,12 @@
+             return;
+         }
+ 
++        qWarning() << "Startup feedback deadline expired; app may still open:" << startupFeedback->storageId();
+         beginRemoveRows(QModelIndex{}, index, index);
+         m_list.removeAt(index);
+         updateActiveWindowIsStartupFeedback();
+         endRemoveRows();
++        startupFeedback->deleteLater();
+     });
+ 
+     // Prepare state for active window being startupfeedback early, otherwise we have a race condition between
+@@ -157,13 +169,13 @@
+ 
+     QString appId = window->appId();
+ 
+-    int indexToRemove = 0;
++    int indexToRemove = -1;
+ 
+     // storageId may get suffixed with ".desktop", check for that
+     const QString suffix = QStringLiteral(".desktop");
+ 
+     // Remove StartupFeedback when the respective window is created
+-    // NOTE: often, the window "appId" does not match the actual app storageId in third-party apps, so we can't rely on this.
++    // Do not mistake an unrelated window for launch success; unmatched IDs retain a finite deadline.
+     for (int i = 0; i < m_list.size(); ++i) {
+         auto *startupFeedback = m_list[i];
+         if (startupFeedback->storageId() == appId || startupFeedback->storageId() == appId + suffix) {
+@@ -172,11 +184,8 @@
+         }
+     }
+ 
+-    // If no windows were matched, the oldest StartupFeedback (since indexToRemove = 0)
+-    // NOTE: This is our fallback if the window "appId" doesn't match anything.
+-
+-    if (m_list.size() > indexToRemove) {
+-        StartupFeedback *feedbackToRemove = m_list[indexToRemove];
++    if (indexToRemove >= 0 && m_list.size() > indexToRemove) {
++        const QPointer<StartupFeedback> feedbackToRemove = m_list[indexToRemove];
+ 
+         // Function to remove the startup feedback from the model
+         auto removeFunction = [this, window, feedbackToRemove]() {
+@@ -184,7 +193,11 @@
+                 return;
+             }
+ 
+-            int indexToRemove = m_list.indexOf(feedbackToRemove);
++            if (!feedbackToRemove) {
++                window->disconnect(this);
++                return;
++            }
++            int indexToRemove = m_list.indexOf(feedbackToRemove.data());
+ 
+             if (indexToRemove != -1) {
+                 beginRemoveRows(QModelIndex{}, indexToRemove, indexToRemove);
+--- a/components/mobileshell/qml/components/StartupFeedbackWindows.qml
++++ b/components/mobileshell/qml/components/StartupFeedbackWindows.qml
+@@ -203,6 +203,12 @@
+                                 onTriggered: loadingIndicator.opacity = 1
+                             }
+ 
++                            Timer {
++                                running: true
++                                interval: 8000
++                                onTriggered: slowLaunchLabel.visible = true
++                            }
++
+                             // Show loading indicator after two seconds have passed
+                             PC3.BusyIndicator {
+                                 id: loadingIndicator
+@@ -218,6 +224,16 @@
+                                 implicitHeight: Kirigami.Units.iconSizes.smallMedium
+                                 implicitWidth: Kirigami.Units.iconSizes.smallMedium
+                             }
++
++                            PC3.Label {
++                                id: slowLaunchLabel
++                                visible: false
++                                anchors.top: loadingIndicator.bottom
++                                anchors.horizontalCenter: icon.horizontalCenter
++                                anchors.topMargin: Kirigami.Units.smallSpacing
++                                text: i18n("Still opening…")
++                                color: Kirigami.Theme.textColor
++                            }
+                         }
+                     }
+                 }

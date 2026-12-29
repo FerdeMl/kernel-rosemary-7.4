@@ -1,0 +1,86 @@
+--- a/containments/homescreens/folio/homescreenstate.cpp
++++ b/containments/homescreens/folio/homescreenstate.cpp
+@@ -1031,10 +1031,8 @@
+     startDelegateDrag(startX, startY, pointerOffsetX, pointerOffsetY);
+     Q_EMIT delegateDragFromAppDrawerStarted(storageId);
+ 
+-    // we start dragging the delegate immediately from the app drawer, because we don't have a context menu to deal with!
+-    // NOTE: this has to happen after delegateDragFromAppDrawerStarted, because slots for that expect SwipeState::AwaitingDraggingDelegate
+-    setSwipeState(SwipeState::DraggingDelegate);
+-    Q_EMIT delegateDragStarted();
++    // Hold alone is not a drag. Stay pending until SwipeArea reports movement.
++    // This prevents a delayed short tap/release from leaving a drag ghost on Home.
+ }
+ 
+ void HomeScreenState::startDelegateFolderDrag(qreal startX,
+@@ -1179,8 +1177,23 @@
+     Q_EMIT isDraggingDelegateChanged();
+ }
+ 
++void HomeScreenState::cancelAbandonedAppDrawerDrag()
++{
++    const bool pending = m_swipeState == SwipeState::AwaitingDraggingDelegate;
++    const bool dragging = m_swipeState == SwipeState::DraggingDelegate;
++    if ((!pending && !dragging) || m_dragDropActive
++        || m_dragState->startPosition()->location() != DelegateDragPosition::AppDrawer) {
++        return;
++    }
++    // A normal drop already completed with swipeEnded, so this handles only
++    // pending/ungrabbed/cancelled drawer drags. Never delete an existing item.
++    Q_EMIT delegateDragCancelled();
++    setSwipeState(SwipeState::None);
++}
++
+ void HomeScreenState::swipeCancelled()
+ {
++    cancelAbandonedAppDrawerDrag();
+     setSwipeState(SwipeState::None);
+ }
+ 
+@@ -1221,6 +1234,9 @@
+         setDelegateDragY(m_delegateDragY + totalDeltaY);
+         setSwipeState(SwipeState::DraggingDelegate);
+         Q_EMIT delegateDragStarted();
++        if (m_dragState->startPosition()->location() == DelegateDragPosition::AppDrawer) {
++            closeAppDrawer();
++        }
+         break;
+     case SwipeState::DraggingDelegate:
+         setDelegateDragX(m_delegateDragX + deltaX);
+--- a/containments/homescreens/folio/homescreenstate.h
++++ b/containments/homescreens/folio/homescreenstate.h
+@@ -389,6 +389,7 @@
+     void startDelegateFolderDrag(qreal startX, qreal startY, qreal pointerOffsetX, qreal pointerOffsetY, FolioApplicationFolder *folder, int position);
+     void startDelegateWidgetListDrag(qreal startX, qreal startY, qreal pointerOffsetX, qreal pointerOffsetY, QString appletPluginId);
+     void cancelDelegateDrag();
++    void cancelAbandonedAppDrawerDrag();
+ 
+     // from SwipeArea
+     void swipeStarted(qreal deltaX, qreal deltaY);
+--- a/containments/homescreens/folio/qml/AppDrawerAppGrid.qml
++++ b/containments/homescreens/folio/qml/AppDrawerAppGrid.qml
+@@ -75,8 +75,9 @@
+             // prevent editing if lock layout is enabled
+             if (folio.FolioSettings.lockLayout) return;
+ 
+-            const mappedCoords = root.homeScreen.prepareStartDelegateDrag(model.delegate, delegateItem, true, true);
+-            folio.HomeScreenState.closeAppDrawer();
++            // Require actual motion following a hold; closing the drawer on a
++            // stationary hold can strand the drag when no swipeEnded is emitted.
++            const mappedCoords = root.homeScreen.prepareStartDelegateDrag(model.delegate, delegateItem, false, true);
+ 
+             haptics.buttonVibrate();
+ 
+--- a/containments/homescreens/folio/qml/FolioHomeScreen.qml
++++ b/containments/homescreens/folio/qml/FolioHomeScreen.qml
+@@ -172,6 +172,10 @@
+                 if (pressed) {
+                     // ensures that components like the widget settings overlay close when swiping
+                     noFocus.forceActiveFocus();
++                } else {
++                    // The SwipeArea does not emit swipeEnded for a stationary
++                    // hold. Normal moving releases already dropped the delegate.
++                    homeScreenState.cancelAbandonedAppDrawerDrag();
+                 }
+             }
+ 

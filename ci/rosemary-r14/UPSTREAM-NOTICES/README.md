@@ -1,0 +1,12 @@
+# Upstream Arch packaging notices
+
+These verbatim Arch packaging notices apply only to upstream Arch packaging material under its existing terms. They do not grant a licence to independently authored Rosemary scripts, generated tools, new recipe portions or other project code. The five specific owner-authorized SPDX declarations are unchanged. Package metadata license= describes packaged material and is not a blanket source-recipe licence. No other rights or publication consent are asserted.
+
+The original, pinned official release-tag LICENSE and REUSE.toml from each listed packaging repository are preserved byte-for-byte in arch-packaging/. The upstream annotations are historical/reference documents scoped to the corresponding upstream Arch packaging material, not REUSE annotations for the surrounding Rosemary tree. No new SPDX headers were added.
+
+- kclock: https://gitlab.archlinux.org/archlinux/packaging/packages/kclock/-/raw/26.12.0-1/PKGBUILD (upstream recipe SHA-256 d1a1987cf15b91d5b95a44737f3668178af5a809e3d307f0f846b7e779c0004b); verbatim LICENSE and REUSE.toml in kclock/ below arch-packaging.
+- plasma-login-manager: https://gitlab.archlinux.org/archlinux/packaging/packages/plasma-login-manager/-/raw/6.8.4-1/PKGBUILD (upstream recipe SHA-256 67c8589330610407a65d845f164cafcf7f947d3781cc82a0e135cbeef2b0c2ae); verbatim LICENSE and REUSE.toml in plasma-login-manager/ below arch-packaging.
+- plasma-mobile: https://gitlab.archlinux.org/archlinux/packaging/packages/plasma-mobile/-/raw/6.8.4-1/PKGBUILD (upstream recipe SHA-256 1c9f0a227a5746d78329be50734bf5122a06e3acb0f5f355db75f561b82b59ee); verbatim LICENSE and REUSE.toml in plasma-mobile/ below arch-packaging.
+- plasma-nm: https://gitlab.archlinux.org/archlinux/packaging/packages/plasma-nm/-/raw/6.8.4-1/PKGBUILD (upstream recipe SHA-256 90cbe1f2aa8265c600ed3248fe82e762b91eeade127899685b52afbba2044998); verbatim LICENSE and REUSE.toml in plasma-nm/ below arch-packaging.
+- plasma-settings: https://gitlab.archlinux.org/archlinux/packaging/packages/plasma-settings/-/raw/26.12.0-1/PKGBUILD (upstream recipe SHA-256 ce12e71ca9f982139d49199417acd4f9a579c247380e22aace2ba72b25bc00db); verbatim LICENSE and REUSE.toml in plasma-settings/ below arch-packaging.
+- plasma-workspace: https://gitlab.archlinux.org/archlinux/packaging/packages/plasma-workspace/-/raw/6.8.4-1/PKGBUILD (upstream recipe SHA-256 107eeb4d9b90eaf24389eb43b8d00f737326e24dd8b9a190b1d0ef8be5b4f31f); verbatim LICENSE and REUSE.toml in plasma-workspace/ below arch-packaging.

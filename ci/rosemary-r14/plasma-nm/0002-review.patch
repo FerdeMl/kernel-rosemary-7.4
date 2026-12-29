@@ -1,0 +1,77 @@
+diff --git a/kcms/kcm_hotspot/ui/main.qml b/kcms/kcm_hotspot/ui/main.qml
+--- a/kcms/kcm_hotspot/ui/main.qml
++++ b/kcms/kcm_hotspot/ui/main.qml
+@@ -89,7 +89,7 @@
+                 wrapMode: Text.WordWrap
+                 text: handler.hotspotActive ? i18nc("mobile AP", "Hotspot is on.")
+                     : !root.selected ? i18nc("mobile AP", "No idle Wi-Fi adapter reports access point mode with WPA2.")
+-                    : i18nc("mobile AP", "Your current Internet connection will not be disconnected.")
++                    : i18nc("mobile AP", "Only an idle Wi-Fi adapter will be used.")
+             }
+             Controls.ComboBox {
+                 Layout.fillWidth: true
+diff --git a/kcms/kcm_wifi_mobile/ui/main.qml b/kcms/kcm_wifi_mobile/ui/main.qml
+--- a/kcms/kcm_wifi_mobile/ui/main.qml
++++ b/kcms/kcm_wifi_mobile/ui/main.qml
+@@ -120,6 +120,15 @@
+                 }
+             }
+         }
++        // Report absence, not an invented wireless interface.
++        FormCard.FormCard {
++            visible: root.activeAdapter === null && enabledConnections.wirelessEnabled
++            FormCard.FormTextDelegate {
++                text: i18nc("wifi adapter", "No Wi-Fi adapter is available.")
++                description: i18nc("wifi adapter", "Connect a supported adapter or use a wired network.")
++            }
++        }
++
+         FormCard.FormCard {
+             visible: root.activeAdapter !== null && enabledConnections.wirelessEnabled
+             FormCard.FormButtonDelegate {
+diff --git a/po/pt_BR/kcm_mobile_hotspot.po b/po/pt_BR/kcm_mobile_hotspot.po
+--- a/po/pt_BR/kcm_mobile_hotspot.po
++++ b/po/pt_BR/kcm_mobile_hotspot.po
+@@ -98,7 +98,7 @@
+ msgstr "Nenhum adaptador Wi-Fi livre informa suporte a ponto de acesso com WPA2."
+ 
+ msgctxt "mobile AP"
+-msgid "Your current Internet connection will not be disconnected."
++msgid "Only an idle Wi-Fi adapter will be used."
+ msgstr "Uma interface já conectada não será usada para criar o ponto de acesso."
+ 
+ msgctxt "mobile AP"
+diff --git a/po/pt_BR/kcm_mobile_wifi.po b/po/pt_BR/kcm_mobile_wifi.po
+--- a/po/pt_BR/kcm_mobile_wifi.po
++++ b/po/pt_BR/kcm_mobile_wifi.po
+@@ -420,3 +420,11 @@
+ msgctxt "wifi profiles"
+ msgid "DNS servers, separated by commas"
+ msgstr "Servidores DNS, separados por vírgulas"
++
++msgctxt "wifi adapter"
++msgid "No Wi-Fi adapter is available."
++msgstr "Nenhum adaptador Wi-Fi disponível."
++
++msgctxt "wifi adapter"
++msgid "Connect a supported adapter or use a wired network."
++msgstr "Conecte um adaptador compatível ou use uma rede com fio."
+diff --git a/po/pt_BR/plasmanetworkmanagement-libs.po b/po/pt_BR/plasmanetworkmanagement-libs.po
+--- a/po/pt_BR/plasmanetworkmanagement-libs.po
++++ b/po/pt_BR/plasmanetworkmanagement-libs.po
+@@ -5568,3 +5568,15 @@
+ 
+ #~ msgid "Available connections"
+ #~ msgstr "Conexões disponíveis"
++
++msgid "No available Wi-Fi adapter."
++msgstr "Nenhum adaptador Wi-Fi disponível."
++
++msgid "Use a valid network name and a password with 8 to 63 printable ASCII characters."
++msgstr "Use um nome de rede válido e uma senha com 8 a 63 caracteres ASCII imprimíveis."
++
++msgid "Hotspot settings are unavailable."
++msgstr "As configurações do ponto de acesso não estão disponíveis."
++
++msgid "NetworkManager could not start the hotspot."
++msgstr "O NetworkManager não conseguiu iniciar o ponto de acesso."

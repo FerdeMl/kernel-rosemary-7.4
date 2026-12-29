@@ -1,0 +1,146 @@
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -6,8 +6,87 @@
+ #include <QQuickWindow>
+ #include <QTimer>
+ #include <QCommandLineParser>
++#include <QDBusConnection>
++#include <QDBusConnectionInterface>
++#include <QDBusReply>
++#include <QDBusMessage>
++#include <QDBusVirtualObject>
++#include <QPointer>
++#include <QVariant>
++#include <QMetaObject>
++#include <QDebug>
++
++namespace {
++class LibraryNavigation final : public QDBusVirtualObject {
++public:
++    LibraryNavigation(QQuickWindow *window, QObject *parent)
++        : QDBusVirtualObject(parent), m_window(window) {}
++    QString introspect(const QString &path) const override {
++        if (path != QStringLiteral("/Navigation")) return {};
++        return QStringLiteral(R"XML(<interface name="org.rosemary.GameLibraryNavigation"><method name="Back"><arg name="action" type="i" direction="out"/></method></interface>)XML");
++    }
++    bool handleMessage(const QDBusMessage &message, const QDBusConnection &connection) override {
++        if (message.type() != QDBusMessage::MethodCallMessage
++            || message.path() != QStringLiteral("/Navigation")
++            || message.interface() != QStringLiteral("org.rosemary.GameLibraryNavigation")
++            || message.member() != QStringLiteral("Back") || !message.arguments().isEmpty()) return false;
++        int action = 0;
++        auto *iface = connection.interface();
++        if (!iface || !message.service().startsWith(QStringLiteral(":"))) {
++            qInfo("ROSEMARY_BACK games: missing-bus-or-sender");
++        } else {
++            const QDBusReply<QString> owner = iface->serviceOwner(QStringLiteral("org.kde.plasmashell"));
++            if (!owner.isValid() || owner.value() != message.service()) {
++                qInfo("ROSEMARY_BACK games: sender-refused");
++            } else if (!m_window || !m_window->isActive()
++                       || QGuiApplication::focusWindow() != m_window
++                       || QGuiApplication::modalWindow()) {
++                qInfo("ROSEMARY_BACK games: focus-or-modal-refused");
++            } else {
++                QVariant result;
++                if (QMetaObject::invokeMethod(m_window, "backFromShell", Qt::DirectConnection,
++                                              Q_RETURN_ARG(QVariant, result))) {
++                    bool ok = false;
++                    const int value = result.toInt(&ok);
++                    if (ok && (value == 1 || value == 2)) action = value;
++                } else {
++                    qInfo("ROSEMARY_BACK games: invoke-failed");
++                }
++            }
++        }
++        qInfo("ROSEMARY_BACK games: result %d", action);
++        connection.send(message.createReply(QVariantList{action}));
++        return true;
++    }
++private:
++    QPointer<QQuickWindow> m_window;
++};
++
++void registerNavigation(QQuickWindow *window, QObject *parent) {
++    if (!window || !QGuiApplication::platformName().startsWith(QStringLiteral("wayland"))) {
++        qInfo("ROSEMARY_BACK games-register: platform-or-window");
++        return;
++    }
++    auto bus = QDBusConnection::sessionBus();
++    auto *endpoint = new LibraryNavigation(window, parent);
++    if (!bus.isConnected() || !bus.registerVirtualObject(QStringLiteral("/Navigation"), endpoint)) {
++        qInfo("ROSEMARY_BACK games-register: object-failed");
++        endpoint->deleteLater();
++        return;
++    }
++    if (!bus.registerService(QStringLiteral("org.rosemary.GameLibraryNavigation"))) {
++        bus.unregisterObject(QStringLiteral("/Navigation"));
++        qInfo("ROSEMARY_BACK games-register: owner-failed");
++        endpoint->deleteLater();
++        return;
++    }
++    qInfo("ROSEMARY_BACK games-register: ready");
++}
++}
+ int main(int argc,char**argv){
+  QGuiApplication app(argc,argv);app.setOrganizationName("Rosemary");app.setApplicationName("RosemaryGameLibrary");
++ // Match the existing desktop entry before the first native Wayland window.
++ app.setDesktopFileName(QStringLiteral("org.rosemary.GameLibrary"));
+  QCommandLineParser args;args.setApplicationDescription("Rosemary Game Library");args.addHelpOption();
+  args.addOption({{"d","demo"},"Open an isolated, in-memory example library."});
+  args.addOption({"check-ui","Open the example library, verify a real first frame, then close."});
+@@ -16,6 +95,8 @@
+  Backend bridge(check||args.isSet("demo"));QQmlApplicationEngine engine;
+  engine.rootContext()->setContextProperty("gameBridge",&bridge);
+  engine.load(QUrl("qrc:/ui/Main.qml"));if(engine.rootObjects().isEmpty())return 2;
++ // No endpoint in the short-lived --check-ui CI process. Demo is in-memory and can use ordinary UI navigation.
++ if(!check)registerNavigation(qobject_cast<QQuickWindow*>(engine.rootObjects().first()),&engine);
+  if(check)QTimer::singleShot(300,&app,[&]{
+   auto w=qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+   auto img=w?w->grabWindow():QImage();
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -3,13 +3,13 @@
+ set(CMAKE_CXX_STANDARD 17)
+ set(CMAKE_CXX_STANDARD_REQUIRED ON)
+ set(CMAKE_AUTOMOC ON)
+-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Qml Quick)
++find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Qml Quick DBus)
+ find_package(ZLIB REQUIRED)
+ add_library(rosemarycore STATIC src/backend.h src/backend.cpp src/probe.h src/probe.cpp)
+ target_include_directories(rosemarycore PUBLIC src)
+ target_link_libraries(rosemarycore PUBLIC Qt6::Core ZLIB::ZLIB)
+ add_executable(rosemary-games src/main.cpp)
+-target_link_libraries(rosemary-games PRIVATE rosemarycore Qt6::Gui Qt6::Qml Qt6::Quick)
++target_link_libraries(rosemary-games PRIVATE rosemarycore Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus)
+ file(GLOB QT_UI CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" ui/*.qml ui/*.js ui/R7/*.qml ui/R7/*.js)
+ qt_add_resources(rosemary-games ui PREFIX "/" FILES ${QT_UI})
+ include(CTest)
+--- a/ui/Main.qml
++++ b/ui/Main.qml
+@@ -92,6 +92,26 @@
+  function cancelDraft(){draft=null;section="profiles"}
+  function closeProfiles(){draft=null;section=globalSection?"settings":"details"}
+  function goBack(){if(["globalRuntime","globalHud"].includes(section)){section="settings";return}if(["settings","catalog"].includes(section)){section="library";return}if(section==="editor"){cancelDraft();return}if(["profiles","runtime","hud"].includes(section)){closeProfiles();return}section="library";currentId="";observed=null;chosenFile=""}
++ // Cooperate only for known clean states; never force-close pickers, editors, or unknown overlays.
++ // Return codes follow the session-shell contract: 0 declined, 1 page changed, 2 certified app root.
++ function backFromShell(){
++  if(!app.active){console.info("ROSEMARY_BACK games: inactive-or-busy");return 0}
++  if(picker.visible){console.info("ROSEMARY_BACK games: dialog-visible");return 0}
++  const overlay=C.Overlay.overlay;
++  if(!overlay||!overlay.children||overlay.children.length!==0){console.info("ROSEMARY_BACK games: overlay-attached");return 0}
++  if(app.draft!==null||app.section==="editor"){console.info("ROSEMARY_BACK games: draft-refused");return 0}
++  if(app.section==="import" && (app.observed||String(app.chosenFile)!==""||app.importTitle!=="")){
++   console.info("ROSEMARY_BACK games: import-refused");return 0
++  }
++  const before=app.section;
++  if(before==="library")return 2;
++  const targets={globalRuntime:"settings",globalHud:"settings",settings:"library",catalog:"library",
++      details:"library",import:"library",profiles:"details",runtime:"details",hud:"details"};
++  if(!Object.prototype.hasOwnProperty.call(targets,before)){console.info("ROSEMARY_BACK games: unknown-route");return 0}
++  app.goBack();
++  if(app.section!==targets[before]){console.info("ROSEMARY_BACK games: transition-no-effect");return 0}
++  return 1
++ }
+  function showGame(id){if(!rows.some(function(x){return x.id===id}))return;currentId=id;section="details"}
+  function openSettings(){currentId="";section="settings"}
+  function openCatalog(){currentId="";section="catalog"}

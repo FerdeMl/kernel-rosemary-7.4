@@ -1,0 +1,38 @@
+{
+  "plasma-workspace": {
+    "old_archive_sha256": "8eb21c4c4b6eda5988c7cc5a156b65a356d4615af964ad2f9c3bfce22bf66e09",
+    "old_sig_sha256": "f444956027efe8a20332ffc239f839174b448ec748638c9e9aa80c0bbd9cbb39",
+    "existing_path_count": 6803,
+    "added_notice": "usr/share/licenses/plasma-workspace/LGPL-2.0-only.txt",
+    "additional_directories": [
+      "usr/share/licenses",
+      "usr/share/licenses/plasma-workspace"
+    ],
+    "existing_license_paths": [],
+    "exact_notice_path_absent": true,
+    "expected_mode": "0644",
+    "expected_uid": 0,
+    "expected_gid": 0,
+    "dirs_mode": "0755",
+    "notice_sha256": "e2eb0591a1bd9f9d49bb8c0dbbdae232b6ee9e1b2f5584617b0f2d6072464afe",
+    "notice_bytes": 24782
+  },
+  "plasma-login-manager": {
+    "old_archive_sha256": "6f680ab3ddd5053345159123c1151504f96d3c2cd2487cc1ad0f894efb7c6a23",
+    "old_sig_sha256": "b87fd02d2621f37f8ecf6302a603680ec42b55a88fceb485a33e0bf9b5c35d76",
+    "existing_path_count": 236,
+    "added_notice": "usr/share/licenses/plasma-login-manager/LGPL-2.0-or-later.txt",
+    "additional_directories": [
+      "usr/share/licenses",
+      "usr/share/licenses/plasma-login-manager"
+    ],
+    "existing_license_paths": [],
+    "exact_notice_path_absent": true,
+    "expected_mode": "0644",
+    "expected_uid": 0,
+    "expected_gid": 0,
+    "dirs_mode": "0755",
+    "notice_sha256": "e2eb0591a1bd9f9d49bb8c0dbbdae232b6ee9e1b2f5584617b0f2d6072464afe",
+    "notice_bytes": 24782
+  }
+}

@@ -1,0 +1,42 @@
+diff --git a/po/pt_BR/mobile.plasmasettings.po b/po/pt_BR/mobile.plasmasettings.po
+index 183f543..c3767fd 100644
+--- a/po/pt_BR/mobile.plasmasettings.po
++++ b/po/pt_BR/mobile.plasmasettings.po
+@@ -170,6 +170,11 @@ msgid "About KDE"
+ msgstr "Sobre a KDE"
+ 
+ 
++#, kde-format
++msgctxt "mobile battery status"
++msgid "No battery detected"
++msgstr "Sem bateria detectada"
++
+ #, kde-format
+ msgctxt "mobile battery status"
+ msgid "Battery information is unavailable."
+diff --git a/src/qml/BatterySummary.qml b/src/qml/BatterySummary.qml
+index 9894b10..6cff9c0 100644
+--- a/src/qml/BatterySummary.qml
++++ b/src/qml/BatterySummary.qml
+@@ -12,7 +12,10 @@ QQC2.Label {
+     // Native Solid/UPower-backed model used by Plasma. A gamepad battery,
+     // an absent guest battery and a missing sensor are not the phone battery.
+     readonly property Battery.BatteryControlModel sourceModel: Battery.BatteryControlModel {}
+-    readonly property bool validReading: sourceModel.hasInternalBatteries && sourceModel.hasCumulative
++    // Same Solid/UPower-backed semantics as the QS singleton. Reuse this
++    // existing lazy model; do not create another polling or power service.
++    readonly property bool hasDetectedBattery: sourceModel.hasInternalBatteries && sourceModel.hasCumulative
++    readonly property bool validReading: hasDetectedBattery && Number.isInteger(sourceModel.percent)
+         && sourceModel.percent >= 0 && sourceModel.percent <= 100
+     readonly property string chargeState: {
+         switch (sourceModel.state) {
+@@ -22,7 +25,8 @@ QQC2.Label {
+         default: return ""
+         }
+     }
+-    text: !validReading ? i18nc("mobile battery status", "Battery information is unavailable.")
++    text: !hasDetectedBattery ? i18nc("mobile battery status", "No battery detected")
++        : !validReading ? i18nc("mobile battery status", "Battery information is unavailable.")
+         : chargeState.length ? i18nc("mobile battery status", "Estimated charge: %1% (%2)", sourceModel.percent, chargeState)
+         : i18nc("mobile battery status", "Estimated charge: %1%", sourceModel.percent)
+ }

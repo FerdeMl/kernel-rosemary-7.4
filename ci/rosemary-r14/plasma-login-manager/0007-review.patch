@@ -1,0 +1,70 @@
+diff --git a/src/frontend/greeter/qml/RosemaryLockCover.qml b/src/frontend/greeter/qml/RosemaryLockCover.qml
+--- a/src/frontend/greeter/qml/RosemaryLockCover.qml
++++ b/src/frontend/greeter/qml/RosemaryLockCover.qml
+@@ -12,7 +12,7 @@
+     property date now: new Date()
+     signal revealRequested()
+     Accessible.role: Accessible.Button
+-    Accessible.name: qsTr("Show sign-in controls")
++    Accessible.name: i18nd("plasma_login", "Show sign-in controls")
+     Accessible.onPressAction: cover.revealRequested()
+ 
+     readonly property color base: "#0d1720"
+@@ -34,12 +34,12 @@
+     readonly property bool wiredConnected: networkKind === "wired"
+     readonly property string connectionGlyph: wiredConnected ? "network-wired-symbolic"
+         : disconnected ? "network-wireless-disconnected-symbolic" : "network-wireless"
+-    readonly property string connectionDescription: wiredConnected ? qsTr("Wired connection")
+-        : disconnected ? qsTr("No active network connection")
+-        : wifiConnected ? qsTr("Wi-Fi connected; signal strength unavailable")
+-        : qsTr("Wi-Fi status unavailable")
++    readonly property string connectionDescription: wiredConnected ? i18nd("plasma_login", "Wired connection")
++        : disconnected ? i18nd("plasma_login", "No active network connection")
++        : wifiConnected ? i18nd("plasma_login", "Wi-Fi connected; signal strength unavailable")
++        : i18nd("plasma_login", "Wi-Fi status unavailable")
+     readonly property string mobileDescription: mobileConnected
+-        ? qsTr("Mobile data connected; signal strength unavailable") : qsTr("Mobile signal unavailable")
++        ? i18nd("plasma_login", "Mobile data connected; signal strength unavailable") : i18nd("plasma_login", "Mobile signal unavailable")
+ 
+     // Show the actual wallpaper unmodified until native sign-in is revealed.
+     // Solid fallback is used only when the caller explicitly has no wallpaper.
+@@ -103,7 +103,7 @@
+             width: cover.metrics.icon; height: cover.metrics.icon
+             source: "battery-missing-symbolic"
+             isMask: true; color: cover.ink
+-            Accessible.name: qsTr("Battery unavailable")
++            Accessible.name: i18nd("plasma_login", "Battery unavailable")
+         }
+         Row {
+             visible: cover.batteryKnown
+diff --git a/po/pt_BR/plasma_login.po b/po/pt_BR/plasma_login.po
+--- a/po/pt_BR/plasma_login.po
++++ b/po/pt_BR/plasma_login.po
+@@ -128,3 +128,27 @@
+ #, kde-format
+ msgid "Desktop Session: %1"
+ msgstr "Sessão de área de trabalho: %1"
++
++msgid "Show sign-in controls"
++msgstr "Mostrar controles de entrada"
++
++msgid "Wired connection"
++msgstr "Conexão com fio"
++
++msgid "No active network connection"
++msgstr "Nenhuma conexão de rede ativa"
++
++msgid "Wi-Fi connected; signal strength unavailable"
++msgstr "Wi-Fi conectado; intensidade do sinal indisponível"
++
++msgid "Wi-Fi status unavailable"
++msgstr "Estado do Wi-Fi indisponível"
++
++msgid "Mobile data connected; signal strength unavailable"
++msgstr "Dados móveis conectados; intensidade do sinal indisponível"
++
++msgid "Mobile signal unavailable"
++msgstr "Sinal da rede móvel indisponível"
++
++msgid "Battery unavailable"
++msgstr "Bateria indisponível"

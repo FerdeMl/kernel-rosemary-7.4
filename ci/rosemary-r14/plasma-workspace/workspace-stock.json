@@ -1,0 +1,173 @@
+{
+  "status": "stock_archive_sha_and_signature_bytes_match_R13_previously_signed_714_lock; not_new_gpgv_not_owner_build",
+  "old": "plasma-workspace-6.8.4-1-aarch64.pkg.tar.xz",
+  "archive_sha256": "8eb21c4c4b6eda5988c7cc5a156b65a356d4615af964ad2f9c3bfce22bf66e09",
+  "signature_sha256": "f444956027efe8a20332ffc239f839174b448ec748638c9e9aa80c0bbd9cbb39",
+  "signer_expected": "68b3537f39a313b3e574d06777193f152bdbe6a6",
+  "pkginfo": {
+    "pkgname": [
+      "plasma-workspace"
+    ],
+    "pkgbase": [
+      "plasma-workspace"
+    ],
+    "pkgver": [
+      "6.8.4-1"
+    ],
+    "pkgdesc": [
+      "KDE Plasma Workspace"
+    ],
+    "url": [
+      "https://kde.org/plasma-desktop/"
+    ],
+    "arch": [
+      "aarch64"
+    ],
+    "license": [
+      "LGPL-2.0-or-later"
+    ],
+    "depend": [
+      "accountsservice",
+      "appstream-qt",
+      "dbus",
+      "fontconfig",
+      "freetype2",
+      "glibc",
+      "icu",
+      "kactivitymanagerd",
+      "karchive",
+      "kauth",
+      "kbookmarks",
+      "kcmutils",
+      "kcolorscheme",
+      "kcompletion",
+      "kconfig",
+      "kconfigwidgets",
+      "kcoreaddons",
+      "kcrash",
+      "kde-cli-tools",
+      "kdeclarative",
+      "kded",
+      "kdbusaddons",
+      "kglobalaccel",
+      "kguiaddons",
+      "kholidays",
+      "ki18n",
+      "kiconthemes",
+      "kidletime",
+      "kio",
+      "kio-extras",
+      "kio-fuse",
+      "kirigami",
+      "kirigami-addons",
+      "kitemmodels",
+      "kjobwidgets",
+      "knewstuff",
+      "knighttime",
+      "knotifications",
+      "kpackage",
+      "kparts",
+      "kpipewire",
+      "krunner",
+      "kquickcharts",
+      "kscreenlocker",
+      "kservice",
+      "kstatusnotifieritem",
+      "ksvg",
+      "ksystemstats",
+      "ktexteditor",
+      "ktextwidgets",
+      "kuserfeedback",
+      "kwallet",
+      "kwayland",
+      "kwidgetsaddons",
+      "kwin",
+      "kwindowsystem",
+      "kxmlgui",
+      "layer-shell-qt",
+      "libcanberra",
+      "libice",
+      "libgcc",
+      "libkexiv2",
+      "libksysguard",
+      "libplasma",
+      "libqalculate",
+      "libsm",
+      "libstdc++",
+      "libx11",
+      "libxau",
+      "libxcb",
+      "libxcrypt",
+      "libxft",
+      "libxtst",
+      "milou",
+      "ocean-sound-theme",
+      "plasma-activities",
+      "plasma-activities-stats",
+      "prison",
+      "qt6-5compat",
+      "qt6-base",
+      "qt6-declarative",
+      "qt6-location",
+      "qt6-positioning",
+      "qt6-svg",
+      "qt6-tools",
+      "qt6-virtualkeyboard",
+      "sh",
+      "solid",
+      "systemd-libs",
+      "union",
+      "wayland",
+      "xcb-util",
+      "xcb-util-cursor",
+      "xcb-util-image",
+      "xcb-util-wm",
+      "xorg-xmessage",
+      "xorg-xrdb",
+      "xorg-xwayland",
+      "zlib",
+      "plasma-integration"
+    ],
+    "optdepend": [
+      "appmenu-gtk-module: global menu support for some GTK3 applications",
+      "baloo: Baloo search runner",
+      "discover: manage applications installation from the launcher",
+      "kdepim-addons: displaying PIM events in the calendar",
+      "kwayland-integration: Wayland integration for Qt5 applications",
+      "networkmanager-qt: IP based geolocation",
+      "plasma-workspace-wallpapers: additional wallpapers",
+      "plasma5-integration: use Plasma settings in Qt5 applications",
+      "xdg-desktop-portal-gtk: sync font settings to Flatpak apps"
+    ],
+    "provides": [],
+    "conflict": [
+      "plasma-wayland-session",
+      "plasma-x11-session"
+    ],
+    "replaces": [],
+    "backup": [],
+    "group": [
+      "plasma"
+    ]
+  },
+  "installed_recipe_hash": "0d15a6392f3c8d445710e80c7c45b89008ee446c689dc59493a1a949e4f3cf46",
+  "typed_payload_count": 6800,
+  "types": {
+    "dir": 652,
+    "file": 6130,
+    "link": 18
+  },
+  "meta_sha256": {
+    ".BUILDINFO": "10ef3ab01175a900515001155b14ba675f8b352bf6f7758ca864d30637aef6af",
+    ".MTREE": "f952935633b0555ca88006c0bec11dbc1356e388f6f2d655577753d76c2dd4c1",
+    ".PKGINFO": "0d404ea4b8b769f18f41109460c42201bbde865f1d2be0f26f910c24d3930a1a"
+  },
+  "cli": {
+    "path": "usr/bin/plasma-apply-colorscheme",
+    "type": "file",
+    "octmode": "0o755",
+    "sha256": "e360a0310a718a72299e9f6cfc44049dc5d0bdce2db92902410f848761690799"
+  },
+  "all_except_cli_canonical_json_sha256": "18620816a1402290e72b8629b24ecff5f2298084ae754b61dc9d6598e0b2e049",
+  "comparison_contract": "for rebuilt complete owner normalize same payload tuple (type, permissions, uid, gid, size, link target, sha256 if regular); all except explicitly reviewed CLI must match, additional valid xattr/ACL/capability checks still required; include original INSTALL/CHANGELOG/backup conservatively and rebuild generated .MTREE/.BUILDINFO/.PKGINFO only via ALPM/makepkg. BLOCK if new license notice needed and not approved, or same pkgver different payload."
+}

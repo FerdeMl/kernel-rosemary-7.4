@@ -1,0 +1,49 @@
+pkgname=rosemary-games
+pkgver=1.0
+pkgrel=2
+arch=(aarch64)
+pkgdesc='rosemary-games (private review fixture)'
+# Source file terms are declared; distribution still requires independent freeze/provenance clearance.
+license=('GPL-2.0-or-later')
+depends=(glibc=2.43+r22+g8362e8ce10b2-2 libgcc=16.1.1+r12+g301eb08fa2c5-1 libstdc++=16.1.1+r12+g301eb08fa2c5-1 zlib=1:1.4-1 qt6-base=6.12.1-2 qt6-declarative=6.12.1-1 qt6-svg=6.12.1-1)
+options=(!strip !debug docs emptydirs libtool staticlibs !zipman !purge)
+source=('launcher-R8.tar.gz' '0001-review.patch' '0002-review.patch' '0003-review.patch' '0004-review.patch' '0005-review.patch' '0006-review.patch' '0007-review.patch' '0008-review.patch')
+sha256sums=('782b92872b8c01a5b84311ccdbac4b41b6730af6c378934c07ee0b075059aa5e' '6db786768204f36704549dd884830270fe7d2567429ddbe62993e17f12005684' '6712927551e5cc62d119a81ddee6147b95ed1db2f8f040e69897b395418bcf12' '264bb26aab158097f50700e52ceecd91b6c79ae02f00532cb889d9d6d66c654c' '5cd40d0012d1ad1a4a78d92ec99b26908e5ec999e8b8bbf5e90eb9026f365b29' '16aa11764a7124ea31fcf08a7c06502e9690b80b30baec4987b0eebf4dfa778a' 'bcd0cec626b7718b5703770386ca9f9cd47ecd3d846243af02d93f4a7ba2bac6' '80fede61677a226bbcb6c13d832e2f57fcae0f664c9d51a0be494af6e7af2a75' '29a415ca5475686caf1abab479035281a28ea68af5b62870a58a90a23098b951')
+source+=('0009-review.patch')
+sha256sums+=('613ed038f1111fa624a24545b8db6ec1a7696d13774e9f98859ca78bbb2f721a')
+
+source+=('0010-review.patch')
+sha256sums+=('862eb1f4879606b97e0c8550b6d2f94fb8cbb7ee89a4e0988b135e68e32ac571')
+
+prepare() {
+  [[ "${ROSEMARY_ARM64_BUILDER_ADMITTED:-}" = yes && "$(uname -m)" = aarch64 && -f /.dockerenv ]] || return 1
+  cd "$srcdir/R8"
+  python "$startdir/../verify_source_patchset.py" "$PWD" "$startdir/PATCHED-SOURCE-MANIFEST.json" before
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0001-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0002-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0003-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0004-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0005-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0006-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0007-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0008-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0009-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0010-review.patch"
+  python "$startdir/../verify_source_patchset.py" "$PWD" "$startdir/PATCHED-SOURCE-MANIFEST.json" after
+}
+
+build() {
+  cmake -S "$srcdir/R8" -B "$srcdir/build" -G Ninja -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib
+  cmake --build "$srcdir/build" --target rosemary-games rosemary-tests --parallel 2
+}
+check() {
+  QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Basic ctest --test-dir "$srcdir/build" --output-on-failure --no-tests=error
+  mkdir -p "$srcdir/game-home" "$srcdir/game-xdg"
+  HOME="$srcdir/game-home" XDG_CONFIG_HOME="$srcdir/game-xdg" XDG_DATA_HOME="$srcdir/game-xdg" XDG_CACHE_HOME="$srcdir/game-xdg" QT_QPA_PLATFORM=offscreen "$srcdir/build/rosemary-games" --check-ui
+}
+package() {
+  DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+  install -Dm0644 "$srcdir/R8/LICENSES/GPL-2.0-or-later.txt" "$pkgdir/usr/share/licenses/rosemary-games/GPL-2.0-or-later.txt"
+  test -x "$pkgdir/usr/bin/rosemary-games"
+  test -f "$pkgdir/usr/share/applications/org.rosemary.GameLibrary.desktop"
+}

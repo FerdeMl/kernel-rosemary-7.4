@@ -1,0 +1,245 @@
+diff --git a/po/pt_BR/mobile.plasmasettings.po b/po/pt_BR/mobile.plasmasettings.po
+--- a/po/pt_BR/mobile.plasmasettings.po
++++ b/po/pt_BR/mobile.plasmasettings.po
+@@ -503,3 +503,51 @@
+ msgctxt "mobile connection providers"
+ msgid "Casting and printers: this mobile panel has no configured provider for these features."
+ msgstr "Espelhamento de tela e impressoras: este painel móvel não tem provedor configurado para esses recursos."
++
++msgctxt "mobile connection capabilities"
++msgid "VPN: WireGuard kernel component detected; a working tunnel is not verified."
++msgstr "VPN: componente WireGuard do kernel detectado; nenhum túnel funcional foi verificado."
++
++msgctxt "mobile connection capabilities"
++msgid "VPN: TUN detected, WireGuard not confirmed. Other VPN types require an installed provider."
++msgstr "VPN: TUN detectado, WireGuard não confirmado. Outros tipos exigem um provedor instalado."
++
++msgctxt "mobile connection capabilities"
++msgid "VPN: no WireGuard or TUN component detected. Tunnels are not available for testing here."
++msgstr "VPN: nenhum componente WireGuard ou TUN detectado. Túneis não estão disponíveis para teste aqui."
++
++msgctxt "mobile connection capabilities"
++msgid "Advanced connection editor"
++msgstr "Editor avançado de conexões"
++
++msgctxt "mobile connection capabilities"
++msgid "DNS: resolver installed. Private DNS is not yet integrated; normal per-network DNS remains available."
++msgstr "DNS: resolvedor instalado. DNS privado ainda não integrado; DNS normal por rede disponível."
++
++msgctxt "mobile connection capabilities"
++msgid "DNS: private DNS provider not detected. Normal per-network DNS remains available."
++msgstr "DNS: provedor de DNS privado não detectado. DNS normal por rede disponível."
++
++msgctxt "mobile connection capabilities"
++msgid "Screen mirroring: sharing portal detected, but no configured wireless casting sender."
++msgstr "Espelhamento: portal de compartilhamento detectado, mas sem transmissor sem fio configurado."
++
++msgctxt "mobile connection capabilities"
++msgid "Screen mirroring: no configured casting sender."
++msgstr "Espelhamento: nenhum transmissor configurado."
++
++msgctxt "mobile connection capabilities"
++msgid "Printers: management installed; actual printers and print jobs still need validation."
++msgstr "Impressoras: gerenciamento instalado; impressoras e trabalhos de impressão ainda precisam de validação."
++
++msgctxt "mobile connection capabilities"
++msgid "Printers: local print service or management module is not available."
++msgstr "Impressoras: serviço local ou módulo de gerenciamento indisponível."
++
++msgctxt "mobile connection capabilities"
++msgid "Open printer settings"
++msgstr "Abrir configurações de impressão"
++
++msgctxt "mobile connection capabilities"
++msgid "The printer settings could not start."
++msgstr "Não foi possível abrir as configurações de impressão."
+diff --git a/src/qml/SidebarSubCategoryPage.qml b/src/qml/SidebarSubCategoryPage.qml
+--- a/src/qml/SidebarSubCategoryPage.qml
++++ b/src/qml/SidebarSubCategoryPage.qml
+@@ -92,18 +92,31 @@
+         standardButtons: QQC2.Dialog.Close
+         property bool provider: false
+         property bool failed: false
+-        onOpened: { provider=SettingsApp.advancedConnectionEditorAvailable(); failed=false; }
++        property bool printer: false
++        property bool printerFailed: false
++        property var evidence: ({})
++        onOpened: {
++            provider=SettingsApp.advancedConnectionEditorAvailable();
++            evidence=SettingsApp.connectionCapabilityEvidence();
++            printer=SettingsApp.printEditorAvailable();
++            failed=false;
++            printerFailed=false;
++        }
++        onClosed: evidence=({})
+         ColumnLayout {
+             QQC2.Label {
+                 Layout.fillWidth: true
+                 wrapMode: Text.WordWrap
+-                text: providerDialog.provider ? i18nc("mobile connection providers", "VPN and DNS: the advanced KDE connection editor is available. VPN types depend on installed providers.")
+-                    : i18nc("mobile connection providers", "The advanced VPN and DNS editor is not available.")
++                text: providerDialog.evidence.wireguard
++                    ? i18nc("mobile connection capabilities", "VPN: WireGuard kernel component detected; a working tunnel is not verified.")
++                    : providerDialog.evidence.tun
++                        ? i18nc("mobile connection capabilities", "VPN: TUN detected, WireGuard not confirmed. Other VPN types require an installed provider.")
++                        : i18nc("mobile connection capabilities", "VPN: no WireGuard or TUN component detected. Tunnels are not available for testing here.")
+             }
+             QQC2.Button {
+                 Layout.fillWidth: true
+                 visible: providerDialog.provider
+-                text: i18nc("mobile connection providers", "Open VPN and DNS editor")
++                text: i18nc("mobile connection capabilities", "Advanced connection editor")
+                 onClicked: providerDialog.failed = !SettingsApp.openAdvancedConnectionEditor()
+             }
+             QQC2.Label {
+@@ -115,7 +128,41 @@
+             QQC2.Label {
+                 Layout.fillWidth: true
+                 wrapMode: Text.WordWrap
+-                text: i18nc("mobile connection providers", "Casting and printers: this mobile panel has no configured provider for these features.")
++                visible: !providerDialog.provider
++                text: i18nc("mobile connection providers", "The advanced VPN and DNS editor is not available.")
++            }
++            QQC2.Label {
++                Layout.fillWidth: true
++                wrapMode: Text.WordWrap
++                text: providerDialog.evidence.resolverInstalled
++                    ? i18nc("mobile connection capabilities", "DNS: resolver installed. Private DNS is not yet integrated; normal per-network DNS remains available.")
++                    : i18nc("mobile connection capabilities", "DNS: private DNS provider not detected. Normal per-network DNS remains available.")
++            }
++            QQC2.Label {
++                Layout.fillWidth: true
++                wrapMode: Text.WordWrap
++                text: providerDialog.evidence.screenPortalInstalled
++                    ? i18nc("mobile connection capabilities", "Screen mirroring: sharing portal detected, but no configured wireless casting sender.")
++                    : i18nc("mobile connection capabilities", "Screen mirroring: no configured casting sender.")
++            }
++            QQC2.Label {
++                Layout.fillWidth: true
++                wrapMode: Text.WordWrap
++                text: providerDialog.printer
++                    ? i18nc("mobile connection capabilities", "Printers: management installed; actual printers and print jobs still need validation.")
++                    : i18nc("mobile connection capabilities", "Printers: local print service or management module is not available.")
++            }
++            QQC2.Button {
++                Layout.fillWidth: true
++                visible: providerDialog.printer
++                text: i18nc("mobile connection capabilities", "Open printer settings")
++                onClicked: providerDialog.printerFailed = !SettingsApp.openPrintEditor()
++            }
++            QQC2.Label {
++                Layout.fillWidth: true
++                wrapMode: Text.WordWrap
++                visible: providerDialog.printerFailed
++                text: i18nc("mobile connection capabilities", "The printer settings could not start.")
+             }
+         }
+     }
+diff --git a/src/settingsapp.cpp b/src/settingsapp.cpp
+--- a/src/settingsapp.cpp
++++ b/src/settingsapp.cpp
+@@ -9,7 +9,10 @@
+ #include "settingsapp.h"
+ 
+ #include <QDebug>
++#include <QDir>
++#include <QFile>
+ #include <QFileInfo>
++#include <QSysInfo>
+ #include <QProcess>
+ #include <KAuthorized>
+ #include <KPluginMetaData>
+@@ -46,6 +49,72 @@
+ {
+     if (!advancedConnectionEditorAvailable()) return false;
+     return QProcess::startDetached(QStringLiteral("/usr/bin/kcmshell6"), QStringList{QStringLiteral("kcm_networkmanagement")});
++}
++
++namespace
++{
++// This is evidence of a kernel component, not a driver probe or a successful tunnel.
++// Only fixed paths of the running guest's own release; never load a module here.
++bool kernelComponentEvidence(const QString &loadedPath, const QString &modulePath)
++{
++    if (QFileInfo::exists(loadedPath)) {
++        return true;
++    }
++    const QString release = QSysInfo::kernelVersion();
++    if (release.isEmpty() || release.contains(QLatin1Char('/')) || release.contains(QStringLiteral(".."))) {
++        return false;
++    }
++    const QDir modules(QStringLiteral("/usr/lib/modules/") + release);
++    for (const auto &suffix : {QStringLiteral(".ko"), QStringLiteral(".ko.xz"), QStringLiteral(".ko.zst"), QStringLiteral(".ko.gz")}) {
++        if (QFileInfo(modules.filePath(modulePath + suffix)).isFile()) {
++            return true;
++        }
++    }
++    QFile builtin(modules.filePath(QStringLiteral("modules.builtin")));
++    if (!builtin.open(QIODevice::ReadOnly)) {
++        return false;
++    }
++    const QByteArray wanted = (modulePath + QStringLiteral(".ko")).toUtf8();
++    const auto listing = builtin.read(512 * 1024).split('\n');
++    for (const auto &line : listing) {
++        if (line.trimmed() == wanted) {
++            return true;
++        }
++    }
++    return false;
++}
++
++bool printDaemonInstalled()
++{
++    return QFileInfo(QStringLiteral("/usr/bin/cupsd")).isExecutable()
++        || QFileInfo(QStringLiteral("/usr/sbin/cupsd")).isExecutable();
++}
++}
++
++QVariantMap SettingsApp::connectionCapabilityEvidence() const
++{
++    // Called on opening the connection details only. No D-Bus calls or scans.
++    return {{QStringLiteral("wireguard"), kernelComponentEvidence(QStringLiteral("/sys/module/wireguard"), QStringLiteral("kernel/drivers/net/wireguard/wireguard"))},
++            {QStringLiteral("tun"), kernelComponentEvidence(QStringLiteral("/sys/class/misc/tun"), QStringLiteral("kernel/drivers/net/tun"))},
++            {QStringLiteral("resolverInstalled"), QFileInfo(QStringLiteral("/usr/lib/systemd/systemd-resolved")).isExecutable()},
++            {QStringLiteral("printerDaemonInstalled"), printDaemonInstalled()},
++            {QStringLiteral("screenPortalInstalled"), QFileInfo(QStringLiteral("/usr/share/xdg-desktop-portal/portals/kde.portal")).isFile()}};
++}
++
++bool SettingsApp::printEditorAvailable() const
++{
++    const QString id = QStringLiteral("kcm_printer_manager");
++    const QFileInfo app(QStringLiteral("/usr/bin/kcmshell6"));
++    return printDaemonInstalled() && app.isFile() && app.isExecutable() && KAuthorized::authorizeControlModule(id)
++        && KPluginMetaData::findPluginById(QStringLiteral("plasma/kcms/systemsettings"), id).isValid();
++}
++
++bool SettingsApp::openPrintEditor() const
++{
++    if (!printEditorAvailable()) {
++        return false;
++    }
++    return QProcess::startDetached(QStringLiteral("/usr/bin/kcmshell6"), QStringList{QStringLiteral("kcm_printer_manager")});
+ }
+ 
+ void SettingsApp::init(QCommandLineParser &parser, QString startModule, bool singleModule)
+diff --git a/src/settingsapp.h b/src/settingsapp.h
+--- a/src/settingsapp.h
++++ b/src/settingsapp.h
+@@ -18,6 +18,7 @@
+ #include <QWindow>
+ #include <QDBusMessage>
+ #include <QPersistentModelIndex>
++#include <QVariantMap>
+ 
+ #include <KDescendantsProxyModel>
+ #include <KSelectionProxyModel>
+@@ -65,6 +66,9 @@
+     void loadModuleById(QString id);
+     Q_INVOKABLE bool advancedConnectionEditorAvailable() const;
+     Q_INVOKABLE bool openAdvancedConnectionEditor() const;
++    Q_INVOKABLE QVariantMap connectionCapabilityEvidence() const;
++    Q_INVOKABLE bool printEditorAvailable() const;
++    Q_INVOKABLE bool openPrintEditor() const;
+     Q_INVOKABLE bool selectGroup(const QModelIndex &index);
+     Q_INVOKABLE void loadModule(const QModelIndex &activeModule, const QStringList &args = QStringList());
+ 

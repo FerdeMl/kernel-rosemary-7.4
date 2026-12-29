@@ -1,0 +1,188 @@
+--- a/src/backend.cpp
++++ b/src/backend.cpp
+@@ -83,6 +83,49 @@
+  return fail("platform");
+ #endif
+ }
++// Non-native items are **catalog data**, never commands. Only four fixed paths;
++ // a system hook checks each digest from an independently signed package before publishing
++ // the root-owned stamp. Revalidate mount id/options and file type on every listing.
++namespace {
++QVariantList pinnedCatalogFiles(){
++ QVariantList out;
++#ifdef Q_OS_LINUX
++ const QString root="/run/rosemary-lab/stk-variants", stamp="/run/rosemary-catalog/variants-verified.json";
++ if(!systemRegular(stamp,false)||QFileInfo(stamp).size()>4096)return out;
++ QFile st(stamp);if(!st.open(QIODevice::ReadOnly))return out;
++ const auto doc=QJsonDocument::fromJson(st.read(4097));
++ const auto device=doc.object().value("device").toString();const auto seq=doc.object().value("diskseq").toString().toLatin1();
++ static const QRegularExpression numbers(QStringLiteral("^[0-9]{1,10}:[0-9]{1,10}$"));
++ if(!numbers.match(device).hasMatch()||seq.toULongLong()==0)return out;
++ const auto sys=QStringLiteral("/sys/dev/block/")+device;
++ QFile ds(sys+"/diskseq"), ro(sys+"/ro");
++ if(!ds.open(QIODevice::ReadOnly)||ds.read(64).trimmed()!=seq||!ro.open(QIODevice::ReadOnly)||ro.read(8).trimmed()!="1")return out;
++ QFile mt("/proc/self/mountinfo");if(!mt.open(QIODevice::ReadOnly))return out;
++ const auto data=mt.read(1024*1024+1);if(data.size()>1024*1024)return out;
++ int matched=0;
++ for(const auto &line:data.split('\n')){
++  const auto f=line.split(' ');if(f.size()<10)continue;
++  if(f[4].startsWith(root.toLatin1()+"/"))return {};
++  if(f[4]!=root.toLatin1())continue;
++  const auto k=f.indexOf("-");const auto flags=f[5].split(',');
++  if(++matched!=1||f[2]!=device.toLatin1()||f[3]!="/"||k<6||k+3>=f.size()||f[k+1]!="ext4"||
++     !f[k+2].startsWith("/dev/")||!f[k+3].split(',').contains("ro")||
++     !flags.contains("ro")||!flags.contains("noexec")||!flags.contains("nosuid")||!flags.contains("nodev"))return {};
++ }
++ if(matched!=1)return {};
++ struct F{const char *route,*leaf;};
++ static constexpr F files[]={{"android","SuperTuxKart-1.5.apk"},{"i386","supertuxkart-i386.elf"},
++   {"amd64","supertuxkart-amd64.elf"},{"win64","supertuxkart-win64.exe"}};
++ for(const auto &e:files){
++  const auto path=root+"/"+QString::fromLatin1(e.leaf); if(!systemRegular(path,false))return {};
++  const auto u=QUrl::fromLocalFile(path);const auto m=probe(u);
++  if(!m.value("ok").toBool()||m.value("route").toString()!=QString::fromLatin1(e.route))return {};
++  out.append(QVariantMap{{"title",QStringLiteral("SuperTuxKart")},{"route",QString::fromLatin1(e.route)},{"source",u.toString(QUrl::FullyEncoded)},{"catalogOnly",true}});
++ }
++#endif
++ return out;
++}
++}
+ QVariantList Backend::installedGames() const {
+  QVariantList result;
+  const auto native=nativeStk();
+@@ -92,6 +135,7 @@
+  }
+ #ifdef Q_OS_LINUX
+  if(m_demo)return result;
++ result.append(pinnedCatalogFiles());
+  // Bounded, nonrecursive read of OS-owned app descriptors only. Never run Exec.
+  const QStringList roots{"/usr/share/applications","/usr/local/share/applications"};
+  QSet<QString> observed{stkNative};
+--- a/src/probe.cpp
++++ b/src/probe.cpp
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ #include "probe.h"
+ #include <QFile>
++#include <QCryptographicHash>
+ #include <QFileInfo>
+ #include <QSet>
+ #include <QtEndian>
+@@ -81,8 +82,13 @@
+  U endSz=qMin<U>(65557,r.total);auto tail=r.get(r.total-endSz,endSz);
+  int e=tail.lastIndexOf(QByteArray("PK\5\6",4));if(e<0||e+22>tail.size()||e+22+u16(tail,e+20)!=tail.size())return reject("zip-end");
+  U n=u16(tail,e+10),bytes=u32(tail,e+12),o=u32(tail,e+16);
+- if(u16(tail,e+4)||u16(tail,e+6)||n!=u16(tail,e+8)||!n||n>4096||!bytes||bytes>4*1024*1024||!range(o,bytes,r.total-endSz+e)||o+bytes!=r.total-endSz+e)return reject("zip-layout");
+- auto c=r.get(o,bytes);if(U(c.size())!=bytes)return reject("zip-central");QSet<QByteArray> seen;QByteArray plain;U at=0;
++ // This specific upstream APK exceeds the ordinary entry-count cap. Keep all
++ // generic bounds and require its known entry count, file size, CD size and digest.
++ // This identifies a directory only, never authorizes APK signing or execution.
++ const bool stkDir=(n==5615 && r.total==183727403 && bytes==515992 && o==183211389);
++ if(u16(tail,e+4)||u16(tail,e+6)||n!=u16(tail,e+8)||!n||(n>4096&&!stkDir)||!bytes||bytes>4*1024*1024||!range(o,bytes,r.total-endSz+e)||o+bytes!=r.total-endSz+e)return reject("zip-layout");
++ auto c=r.get(o,bytes);if(U(c.size())!=bytes)return reject("zip-central");if(stkDir && QCryptographicHash::hash(c,QCryptographicHash::Sha256).toHex()!="80d5facca217458c074cab9122d46cc5ac51171aa68c5a610b4f6128bbe6f636")return reject("zip-central");
++ QSet<QByteArray> seen;QByteArray plain;U at=0;
+  for(U i=0;i<n;i++){
+   if(!range(at,46,bytes)||u32(c,at)!=0x02014b50)return reject("zip-central");
+   U nl=u16(c,at+28),extra=u16(c,at+30),comment=u16(c,at+32);if(!nl||nl>1024||!range(at+46,nl+extra+comment,bytes))return reject("zip-name");
+--- a/tests/native.cpp
++++ b/tests/native.cpp
+@@ -72,6 +72,11 @@
+      ev("openImport()");
+      QTRY_VERIFY(item(root,"import_linux")&&item(root,"import_windows")&&item(root,"import_android")&&item(root,"chooseFile"));
+      QVERIFY(ev("importFamily==='linux'").toBool());
++     QTRY_VERIFY(ready("import_linuxx86"));
++     QVERIFY(click("import_linuxx86"));
++     QTRY_COMPARE(ev("importFamily").toString(),QStringLiteral("linuxx86"));
++     QTRY_VERIFY(ready("importArchitecture"));
++     QTRY_VERIFY(item(root,"emptyInstalledGames")&&item(root,"emptyInstalledGames")->isVisible());
+      QTRY_VERIFY(ready("import_windows"));
+      QVERIFY(click("import_windows"));
+      QTRY_COMPARE(ev("importFamily").toString(),QStringLiteral("windows"));
+--- a/ui/ImportPage.qml
++++ b/ui/ImportPage.qml
+@@ -5,6 +5,7 @@
+ import "Library.js" as Lib
+ Item{
+  id:p;required property var host;signal choose()
++ property int abiBits:0
+  function t(pt,en){return host.t(pt,en)}
+  ColumnLayout{anchors.fill:parent;spacing:12
+   RowLayout{Layout.fillWidth:true
+@@ -12,21 +13,23 @@
+    Item{Layout.fillWidth:true}
+    Action{objectName:"chooseFile";text:p.t("Importar manualmente","Import manually");onClicked:p.choose()}
+   }
+-  RowLayout{Layout.fillWidth:true;spacing:6
+-   Repeater{model:[["linux","Linux"],["windows","Windows"],["android","APK"]];delegate:Action{
++  GridLayout{Layout.fillWidth:true;columns:width<620?2:4;rowSpacing:4;columnSpacing:6
++   Repeater{model:Lib.importGroups();delegate:Action{
+     required property var modelData
+     objectName:"import_"+modelData[0];Layout.fillWidth:true;Layout.minimumWidth:44;Layout.preferredWidth:44;text:modelData[1];filled:p.host.importFamily===modelData[0]
+-    onClicked:p.host.importFamily=modelData[0]}}
++    onClicked:{p.abiBits=0;p.host.observed=null;p.host.chosenFile="";p.host.importFamily=modelData[0]}}}
+   }
++  C.ComboBox{objectName:"importArchitecture";Layout.fillWidth:true;visible:p.host.importFamily==="linuxx86"||p.host.importFamily==="windows"
++   model:[p.t("Todas as arquiteturas","All architectures"),"x86 (32-bit)","x64 (64-bit)"];currentIndex:[0,32,64].indexOf(p.abiBits);onActivated:i=>{p.abiBits=[0,32,64][i];p.host.observed=null;p.host.chosenFile=""}}
+   C.ScrollView{id:sc;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;contentWidth:availableWidth
+    ColumnLayout{width:sc.availableWidth;spacing:14
+     Text{text:p.t("IMPORTAÇÃO LOCAL","LOCAL IMPORT");font.pixelSize:11;font.letterSpacing:1.3;color:"#b3dfbb"}
+     Text{Layout.fillWidth:true;text:p.t("Adicionar jogo","Add a game");font.pixelSize:32;font.weight:Font.DemiBold;color:"#f0f4ec";wrapMode:Text.Wrap}
+     Text{Layout.fillWidth:true;wrapMode:Text.Wrap;color:"#bdcac0";font.pixelSize:15;text:p.t("Escolha um executável Linux, Windows ou um APK. O formato é conferido pelo conteúdo, não pelo nome.","Choose a Linux or Windows executable, or an APK. The format is checked by content rather than filename.")}
+-    Text{objectName:"emptyInstalledGames";visible:Lib.installedFilter(p.host.installedCandidates,p.host.importFamily).length===0;Layout.fillWidth:true;wrapMode:Text.Wrap;color:"#bdcac0";text:p.t("Nenhum jogo instalado detectado nesta categoria. Use a importação manual se tiver um arquivo.","No installed game detected in this category. Import manually if you have a file.")}
+-    Repeater{model:Lib.installedFilter(p.host.installedCandidates,p.host.importFamily);delegate:Action{
++    Text{objectName:"emptyInstalledGames";visible:Lib.installedFilter(p.host.installedCandidates,p.host.importFamily,p.abiBits).length===0;Layout.fillWidth:true;wrapMode:Text.Wrap;color:"#bdcac0";text:p.t("Nenhum jogo disponível nesta categoria. Use a importação manual se tiver um arquivo.","No available game found in this category. Import manually if you have a file.")}
++    Repeater{model:Lib.installedFilter(p.host.installedCandidates,p.host.importFamily,p.abiBits);delegate:Action{
+      required property var modelData
+-     Layout.fillWidth:true;text:modelData.title+"  /  "+Lib.tag(modelData.route)
++     Layout.fillWidth:true;text:modelData.title+"  /  "+Lib.tag(modelData.route)+(modelData.catalogOnly?p.t("  ·  Só importar","  ·  Import only"):"")
+      onClicked:p.host.chooseInstalled(modelData)}}
+ 
+     Text{visible:!!p.host.observed;Layout.fillWidth:true;wrapMode:Text.Wrap;font.pixelSize:15;color:p.host.observed&&p.host.observed.ok?"#b2e9bc":"#f0b7a5";text:!p.host.observed?"":p.host.observed.ok?(Lib.platform(p.host.observed.route)+"  /  "+Lib.tag(p.host.observed.route)+"  ·  "+p.host.observed.format):p.t("Arquivo não reconhecido ou alterado. Escolha outro.","Unrecognized or changed file. Choose another.")}
+--- a/ui/Library.js
++++ b/ui/Library.js
+@@ -29,9 +29,11 @@
+  if(list.some(function(x){return x.source===r.source||x.id===r.id})||list.length>=128)return list;
+  return [r].concat(list)
+ }
+-function installedFilter(list,category){
+- var rank={arm64:0,i386:1,amd64:2,winarm64:0,win32:1,win64:2,android:0};
+- return list.filter(function(r){return family(r.route)===category}).sort(function(a,b){return rank[a.route]-rank[b.route]||a.title.localeCompare(b.title)})
++function importGroups(){return [["android","APK"],["linux","Linux ARM64"],["linuxx86","Linux x86_x64"],["windows","Windows x86_x64"]]}
++function importGroup(route){return {android:"android",arm64:"linux",i386:"linuxx86",amd64:"linuxx86",win32:"windows",win64:"windows"}[route]||""}
++function installedFilter(list,category,bits){
++ var rank={i386:32,amd64:64,win32:32,win64:64};
++ return list.filter(function(r){return importGroup(r.route)===category&&(!bits||rank[r.route]===bits)}).sort(function(a,b){return (rank[a.route]||0)-(rank[b.route]||0)||a.title.localeCompare(b.title)})
+ }
+ function examples(){return [["SuperTuxKart","arm64"],["Órbita","android"],["Linha do Norte","amd64"],["Contra o Tempo","win64"],["Circuito 32","i386"]].map(function(a,i){return {id:"a8410000-00aa-4000-b000-00000000000"+(i+1),title:a[0],route:a[1],source:"",example:true}})}
+ function search(rows,category,q){q=String(q||"").trim().toLocaleLowerCase();return rows.filter(function(g){return (category==="all"||family(g.route)===category)&&(!q||[g.title,platform(g.route),g.route,tag(g.route)].join(" ").toLocaleLowerCase().includes(q))})}
+--- a/ui/Main.qml
++++ b/ui/Main.qml
+@@ -89,7 +89,7 @@
+   var existing=rows.find(function(r){return r.source===candidate.source});
+   if(existing){showGame(existing.id);return true}
+   inspectChosen(candidate.source);
+-  if(!observed||!observed.ok||observed.route!==candidate.route)return false;
++  if(!observed||!observed.ok||observed.route!==candidate.route){observed=null;chosenFile="";return false}
+   importTitle=candidate.title;return true
+  }
+  function inspectChosen(url){chosenFile=url;observed=gameBridge.inspect(url);importTitle=observed.ok?String(observed.fileName).replace(/\.(exe|apk|bin)$/i,"").slice(0,96):""}
+--- a/ui/TestCatalogPage.qml
++++ b/ui/TestCatalogPage.qml
+@@ -6,14 +6,16 @@
+ import "Library.js" as Lib
+ Item {
+  id:page; objectName:"testCatalogPage"; required property var host
++ property string group:"linux"
+  function t(p,e){return host.t(p,e)}
+  ColumnLayout{anchors.fill:parent;spacing:12
+   Action{text:page.t("< Biblioteca","< Library");flatTone:true;onClicked:page.host.goBack()}
+   Text{Layout.fillWidth:true;text:page.t("SuperTuxKart 1.5 – catálogo de testes","SuperTuxKart 1.5 – test catalogue");font.pixelSize:25;color:"#f0f4ec";wrapMode:Text.Wrap}
+   Text{Layout.fillWidth:true;text:page.t("Referências oficiais; nenhuma instalação, arquitetura ou execução é inferida pela lista.","Official references; no installation, architecture or execution is inferred from this list.");color:"#b9c7bb";wrapMode:Text.Wrap}
++  C.ComboBox{objectName:"catalogCategory";Layout.fillWidth:true;model:Lib.importGroups().map(v=>v[1]);currentIndex:Lib.importGroups().findIndex(v=>v[0]===page.group);onActivated:i=>page.group=Lib.importGroups()[i][0]}
+   C.ScrollView{id:sc;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;contentWidth:availableWidth
+    ColumnLayout{width:sc.availableWidth;spacing:8
+-    Repeater{model:Catalogue.rows;delegate:Rectangle{required property var modelData;Layout.fillWidth:true;implicitHeight:content.implicitHeight+20;radius:10;color:"#1b2720"
++    Repeater{model:Catalogue.rows.filter(r=>Lib.importGroup(r.route)===page.group);delegate:Rectangle{required property var modelData;Layout.fillWidth:true;implicitHeight:content.implicitHeight+20;radius:10;color:"#1b2720"
+      ColumnLayout{id:content;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:10;anchors.verticalCenter:parent.verticalCenter;spacing:4
+       Text{Layout.fillWidth:true;text:Lib.platform(modelData.route)+" / "+Lib.tag(modelData.route);color:"#edf3ea";wrapMode:Text.Wrap;font.pixelSize:15;font.bold:true}
+       Text{Layout.fillWidth:true;text:modelData.officialAsset+" · "+Math.round(modelData.bytes/1048576)+" MiB";color:"#b8c9bb";wrapMode:Text.Wrap;font.pixelSize:12;textFormat:Text.PlainText}

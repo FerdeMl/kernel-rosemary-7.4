@@ -1,0 +1,8 @@
+{
+  "changed": {
+    "kcms/colors/plasma-apply-colorscheme.cpp": {
+      "preimage": "0ef5ccef867e8f4eb2975bb9177a3bb17a36136ed27d4f47d938a5946b8e5e04",
+      "patchedSourceSha256": "da6c46d700875e8195abe8afb4dda6583dc2c564d8c0f3e616efc28093483e93"
+    }
+  }
+}

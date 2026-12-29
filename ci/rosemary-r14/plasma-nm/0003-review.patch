@@ -1,0 +1,112 @@
+diff --git a/kcms/kcm_connections/kcm.cpp b/kcms/kcm_connections/kcm.cpp
+--- a/kcms/kcm_connections/kcm.cpp
++++ b/kcms/kcm_connections/kcm.cpp
+@@ -601,6 +601,9 @@
+     const QList<KPluginMetaData> services = KPluginMetaData::findPlugins(QStringLiteral("plasma/network/vpn"));
+     QStringList extensions;
+     for (const KPluginMetaData &service : services) {
++        if (!VpnUiPlugin::backendAvailable(service.value(QStringLiteral("X-NetworkManager-Services")))) {
++            continue;
++        }
+         const auto result = KPluginFactory::instantiatePlugin<VpnUiPlugin>(service);
+         if (result) {
+             extensions += result.plugin->supportedFileExtensions();
+@@ -657,6 +660,9 @@
+ 
+     const QVector<KPluginMetaData> services = KPluginMetaData::findPlugins(QStringLiteral("plasma/network/vpn"));
+     for (const KPluginMetaData &service : services) {
++        if (!VpnUiPlugin::backendAvailable(service.value(QStringLiteral("X-NetworkManager-Services")))) {
++            continue;
++        }
+         const auto result = KPluginFactory::instantiatePlugin<VpnUiPlugin>(service);
+ 
+         if (!result) {
+diff --git a/libs/editor/vpnuiplugin.cpp b/libs/editor/vpnuiplugin.cpp
+--- a/libs/editor/vpnuiplugin.cpp
++++ b/libs/editor/vpnuiplugin.cpp
+@@ -9,6 +9,7 @@
+ 
+ #include <KLocalizedString>
+ #include <KPluginMetaData>
++#include <libnm/nm-vpn-plugin-info.h>
+ 
+ VpnUiPlugin::VpnUiPlugin(QObject *parent, const QVariantList & /*args*/)
+     : QObject(parent)
+@@ -27,10 +28,24 @@
+     return {};
+ }
+ 
++bool VpnUiPlugin::backendAvailable(const QString &serviceType)
++{
++    if (serviceType.isEmpty()) {
++        return false;
++    }
++    // Read only NetworkManager's installed VPN metadata. Do not load a UI plugin
++    // until the corresponding service provider is installed.
++    GSList *plugins = nm_vpn_plugin_info_list_load();
++    const QByteArray name = serviceType.toUtf8();
++    const bool found = nm_vpn_plugin_info_list_find_by_service(plugins, name.constData()) != nullptr;
++    g_slist_free_full(plugins, g_object_unref);
++    return found;
++}
++
+ KPluginFactory::Result<VpnUiPlugin> VpnUiPlugin::loadPluginForType(QObject *parent, const QString &serviceType)
+ {
+     auto filter = [serviceType](const KPluginMetaData &md) {
+-        return md.value(QStringLiteral("X-NetworkManager-Services")) == serviceType;
++        return md.value(QStringLiteral("X-NetworkManager-Services")) == serviceType && VpnUiPlugin::backendAvailable(serviceType);
+     };
+ 
+     const QList<KPluginMetaData> offers = KPluginMetaData::findPlugins(QStringLiteral("plasma/network/vpn"), filter);
+diff --git a/libs/editor/vpnuiplugin.h b/libs/editor/vpnuiplugin.h
+--- a/libs/editor/vpnuiplugin.h
++++ b/libs/editor/vpnuiplugin.h
+@@ -97,6 +97,7 @@
+ 
+     virtual QMessageBox::StandardButtons suggestedAuthDialogButtons() const;
+ 
++    static bool backendAvailable(const QString &serviceType);
+     static KPluginFactory::Result<VpnUiPlugin> loadPluginForType(QObject *parent, const QString &serviceType);
+ };
+ 
+diff --git a/libs/models/creatableconnectionsmodel.cpp b/libs/models/creatableconnectionsmodel.cpp
+--- a/libs/models/creatableconnectionsmodel.cpp
++++ b/libs/models/creatableconnectionsmodel.cpp
+@@ -5,6 +5,7 @@
+ */
+ 
+ #include "creatableconnectionsmodel.h"
++#include "vpnuiplugin.h"
+ #include <KLocalizedString>
+ #include <KPluginMetaData>
+ #include <NetworkManagerQt/Manager>
+@@ -235,6 +236,9 @@
+ 
+     for (const auto &service : std::as_const(plugins)) {
+         const QString vpnType = service.value(QStringLiteral("X-NetworkManager-Services"));
++        if (!VpnUiPlugin::backendAvailable(vpnType)) {
++            continue;
++        }
+         const QString vpnSubType = service.value(QStringLiteral("X-NetworkManager-Services-Subtype"));
+         const QString vpnDescription = service.description();
+ 
+@@ -253,7 +257,7 @@
+     if (NetworkManager::checkVersion(1, 16, 0)) {
+         connectionItem = new CreatableConnectionItem(i18n("WireGuard"),
+                                                      i18n("VPN connections"),
+-                                                     i18n("WireGuard"),
++                                                     i18nc("VPN device requirements", "Requires WireGuard support in the running kernel."),
+                                                      QStringLiteral("network-vpn"),
+                                                      NetworkManager::ConnectionSettings::WireGuard,
+                                                      QStringLiteral("WireGuard"),
+diff --git a/po/pt_BR/plasmanetworkmanagement-libs.po b/po/pt_BR/plasmanetworkmanagement-libs.po
+--- a/po/pt_BR/plasmanetworkmanagement-libs.po
++++ b/po/pt_BR/plasmanetworkmanagement-libs.po
+@@ -5580,3 +5580,7 @@
+ 
+ msgid "NetworkManager could not start the hotspot."
+ msgstr "O NetworkManager não conseguiu iniciar o ponto de acesso."
++
++msgctxt "VPN device requirements"
++msgid "Requires WireGuard support in the running kernel."
++msgstr "Exige suporte ao WireGuard no kernel em execução."

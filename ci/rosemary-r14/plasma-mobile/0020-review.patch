@@ -1,0 +1,37 @@
+--- a/components/mobileshell/qml/components/StartupFeedbackWindows.qml
++++ b/components/mobileshell/qml/components/StartupFeedbackWindows.qml
+@@ -231,7 +231,7 @@
+                                 anchors.top: loadingIndicator.bottom
+                                 anchors.horizontalCenter: icon.horizontalCenter
+                                 anchors.topMargin: Kirigami.Units.smallSpacing
+-                                text: i18n("Still opening…")
++                                text: i18nd("plasma_org.kde.plasma.private.mobileshell", "Still opening…")
+                                 color: Kirigami.Theme.textColor
+                             }
+                         }
+--- a/po/pt_BR/plasma_org.kde.plasma.private.mobileshell.po
++++ b/po/pt_BR/plasma_org.kde.plasma.private.mobileshell.po
+@@ -455,8 +455,8 @@
+ msgid "Network connection"
+ msgstr "Conexão de rede"
+ 
+-msgid "Still opening."
+-msgstr "Ainda abrindo."
++msgid "Still opening…"
++msgstr "Ainda abrindo…"
+ 
+ msgid "Audio output unavailable"
+ msgstr "Saída de áudio indisponível"
+--- a/quicksettings/battery/contents/ui/main.qml
++++ b/quicksettings/battery/contents/ui/main.qml
+@@ -8,8 +8,8 @@
+ 
+ QS.QuickSetting {
+     text: i18n("Battery")
+-    status: !MobileShell.BatteryInfo.hasDetectedBattery ? i18n("No battery detected")
+-        : !MobileShell.BatteryInfo.hasValidPercentage ? i18n("Unavailable")
++    status: !MobileShell.BatteryInfo.hasDetectedBattery ? i18nd("plasma_org.kde.plasma.quicksetting.battery", "No battery detected")
++        : !MobileShell.BatteryInfo.hasValidPercentage ? i18nd("plasma_org.kde.plasma.quicksetting.battery", "Unavailable")
+         : i18n("%1%", MobileShell.BatteryInfo.percent)
+     icon: {
+         // Missing data gets a neutral missing-battery glyph, not an empty

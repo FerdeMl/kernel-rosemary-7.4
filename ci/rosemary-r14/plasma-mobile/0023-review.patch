@@ -1,0 +1,239 @@
+--- a/components/mobileshell/qml/actiondrawer/private/QuickSettings.qml
++++ b/components/mobileshell/qml/actiondrawer/private/QuickSettings.qml
+@@ -15,6 +15,7 @@
+ import org.kde.plasma.components 3.0 as PlasmaComponents
+ import org.kde.plasma.private.mobileshell.quicksettingsplugin as QS
+ import org.kde.kirigami as Kirigami
++import org.kde.plasma.quicksetting.powermenu as PowerMenu
+ 
+ /**
+  * Quick settings elements layout, change the height to clip.
+@@ -33,6 +34,11 @@
+     readonly property bool familiarStyle: ShellSettings.Settings.familiarMobileUxEnabled
+                                          && !ShellSettings.Settings.convergenceModeEnabled
+                                          && !actionDrawer.restrictedPermissions
++    // The existing column preference is for landscape. Portrait has a two-column
++    // phone grid; very narrow windows can still reduce it to one column.
++    readonly property bool familiarPortrait: familiarStyle && actionDrawer.mode === MobileShell.ActionDrawer.Portrait
++    readonly property bool fixedActionsAvailable: familiarStyle && actionDrawer.opened && root.fullViewProgress >= 0.99
++    readonly property real fixedActionsHeight: Kirigami.Units.gridUnit * 3
+     function familiarColumnCount(availableWidth, preferredColumns, gridUnit) {
+         return Math.max(1, Math.min(6, Math.max(1, preferredColumns),
+                                     Math.floor(availableWidth / Math.max(1, gridUnit * 9))));
+@@ -40,7 +46,8 @@
+     function familiarCompactCount(availableWidth, gridUnit) {
+         return Math.max(1, Math.min(4, Math.floor(availableWidth / Math.max(1, gridUnit * 4))));
+     }
+-    readonly property real columns: familiarStyle ? familiarColumnCount(width, ShellSettings.Settings.quickSettingsColumns, Kirigami.Units.gridUnit)
++    readonly property real columns: familiarPortrait ? Math.max(1, Math.min(2, Math.floor(width / Math.max(1, Kirigami.Units.gridUnit * 8))))
++                                                  : familiarStyle ? familiarColumnCount(width, ShellSettings.Settings.quickSettingsColumns, Kirigami.Units.gridUnit)
+                                                   : Math.round(Math.min(6, Math.max(ShellSettings.Settings.quickSettingsColumns, width / intendedColumnWidth)))
+     readonly property real columnWidth: Math.max(1, Math.floor(width / Math.max(1, columns)))
+     readonly property int minimizedColumns: familiarStyle ? familiarCompactCount(width, Kirigami.Units.gridUnit)
+@@ -59,8 +66,10 @@
+     readonly property int columnCount: Math.max(1, Math.floor(width / columnWidth))
+     readonly property int rowCount: {
+         let totalRows = Math.ceil(quickSettingsCount / columnCount);
+-        let maxRows = 5; // more than 5 is just disorienting
+-        let targetRows = Math.floor(Window.height * 0.65 / rowHeight);
++        let maxRows = familiarPortrait ? 4 : 5;
++        // Leave room for the fixed controls instead of clipping the final row.
++        const footer = familiarStyle ? fixedActionsHeight + Kirigami.Units.smallSpacing : 0;
++        let targetRows = Math.floor(Math.max(0, Window.height * 0.65 - footer) / rowHeight);
+         return totalRows === 0 ? 0 : Math.max(1, Math.min(maxRows, Math.min(totalRows, targetRows)));
+     }
+ 
+@@ -68,6 +77,132 @@
+     readonly property int quickSettingsCount: quickSettingsModel.count
+ 
+     readonly property alias brightnessPressedValue: brightnessItem.brightnessPressedValue
++
++    function openPowerMenu() {
++        if (!fixedActionsAvailable) {
++            return;
++        }
++        actionDrawer.close();
++        PowerMenu.PowerMenuUtil.openShutdownScreen();
++    }
++    function openSettings() {
++        if (!fixedActionsAvailable) {
++            return;
++        }
++        actionDrawer.close();
++        MobileShell.ShellUtil.executeCommand("plasma-open-settings");
++    }
++    onFixedActionsAvailableChanged: {
++        if (!fixedActionsAvailable && editor.visible) {
++            editor.close();
++        }
++    }
++
++    // The stock saved settings API edits and persists the actual list, not a copy.
++    // Instantiate model/delegates only while the editor is open.
++    Dialog {
++        id: editor
++        parent: root.actionDrawer
++        width: Math.max(1, Math.min(parent.width - Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 26))
++        height: Math.max(1, Math.min(parent.height - Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 32))
++        x: Math.round((parent.width - width) / 2)
++        y: Math.round((parent.height - height) / 2)
++        modal: true
++        focus: true
++        title: i18nd("kcm_mobileshell", "Edit quick settings")
++        standardButtons: Dialog.Close
++
++        Loader {
++            anchors.fill: parent
++            active: editor.visible && root.fixedActionsAvailable
++            sourceComponent: ScrollView {
++                id: editorScroll
++                contentWidth: availableWidth
++                clip: true
++
++                QS.SavedQuickSettings {
++                    id: savedQuickSettings
++                }
++
++                ColumnLayout {
++                    width: editorScroll.availableWidth
++
++                    Label {
++                        Layout.fillWidth: true
++                        text: i18nd("kcm_mobileshell", "Quick Settings")
++                        font.bold: true
++                    }
++                    Repeater {
++                        id: enabledTiles
++                        model: savedQuickSettings.enabledModel
++                        delegate: RowLayout {
++                            Layout.fillWidth: true
++                            Label {
++                                Layout.fillWidth: true
++                                text: model.name
++                                elide: Text.ElideRight
++                            }
++                            ToolButton {
++                                icon.name: "go-up"
++                                text: i18nd("kcm_mobileshell", "Move up")
++                                display: AbstractButton.IconOnly
++                                enabled: root.fixedActionsAvailable && index > 0
++                                onClicked: {
++                                    if (enabled) savedQuickSettings.enabledModel.moveRow(index, index - 1);
++                                }
++                            }
++                            ToolButton {
++                                icon.name: "go-down"
++                                text: i18nd("kcm_mobileshell", "Move down")
++                                display: AbstractButton.IconOnly
++                                enabled: root.fixedActionsAvailable && index + 1 < enabledTiles.count
++                                onClicked: {
++                                    if (enabled) savedQuickSettings.enabledModel.moveRow(index, index + 1);
++                                }
++                            }
++                            ToolButton {
++                                icon.name: "hide_table_row"
++                                text: i18ndc("kcm_mobileshell", "@action:button", "Hide")
++                                display: AbstractButton.IconOnly
++                                enabled: root.fixedActionsAvailable
++                                onClicked: {
++                                    if (enabled) savedQuickSettings.disableQS(index);
++                                }
++                            }
++                        }
++                    }
++
++                    Label {
++                        Layout.fillWidth: true
++                        visible: disabledTiles.count > 0
++                        text: i18nd("kcm_mobileshell", "Disabled Quick Settings")
++                        font.bold: true
++                    }
++                    Repeater {
++                        id: disabledTiles
++                        model: savedQuickSettings.disabledModel
++                        delegate: RowLayout {
++                            Layout.fillWidth: true
++                            Label {
++                                Layout.fillWidth: true
++                                text: model.name
++                                elide: Text.ElideRight
++                            }
++                            ToolButton {
++                                icon.name: "show_table_row"
++                                text: i18ndc("kcm_mobileshell", "@action:button", "Show")
++                                display: AbstractButton.IconOnly
++                                enabled: root.fixedActionsAvailable
++                                onClicked: {
++                                    if (enabled) savedQuickSettings.enableQS(index);
++                                }
++                            }
++                        }
++                    }
++                }
++            }
++        }
++    }
+ 
+     function resetSwipeView() {
+         swipeView.currentIndex = 0;
+@@ -249,6 +384,45 @@
+             Layout.rightMargin: Kirigami.Units.smallSpacing
+             Layout.fillWidth: true
+         }
++
++        // These actions are outside the paginated tile model, so they remain
++        // accessible on all expanded pages and cannot disappear when tiles are edited.
++        RowLayout {
++            id: fixedActions
++            visible: root.familiarStyle
++            enabled: root.fixedActionsAvailable
++            opacity: brightnessPressedValue
++            Layout.alignment: Qt.AlignHCenter
++            Layout.preferredHeight: root.fixedActionsHeight
++            spacing: Kirigami.Units.largeSpacing
++
++            ToolButton {
++                icon.name: "system-shutdown-symbolic"
++                text: i18nd("plasma_org.kde.plasma.quicksetting.powermenu", "Open power menu")
++                display: AbstractButton.IconOnly
++                onClicked: root.openPowerMenu()
++                ToolTip.visible: hovered
++                ToolTip.text: text
++            }
++            ToolButton {
++                icon.name: "configure"
++                text: i18nd("plasma_org.kde.plasma.quicksetting.settingsapp", "Settings")
++                display: AbstractButton.IconOnly
++                onClicked: root.openSettings()
++                ToolTip.visible: hovered
++                ToolTip.text: text
++            }
++            ToolButton {
++                icon.name: "document-edit"
++                text: i18nd("kcm_mobileshell", "Edit quick settings")
++                display: AbstractButton.IconOnly
++                onClicked: {
++                    if (root.fixedActionsAvailable) editor.open();
++                }
++                ToolTip.visible: hovered
++                ToolTip.text: text
++            }
++        }
+     }
+ 
+ }
+--- a/po/pt_BR/kcm_mobileshell.po
++++ b/po/pt_BR/kcm_mobileshell.po
+@@ -360,3 +360,12 @@
+ 
+ msgid "You can also change this using the Desktop Mode tile in Quick Settings."
+ msgstr "Você também pode alterar isso pelo bloco Modo desktop nas configurações rápidas."
++
++msgid "Edit quick settings"
++msgstr "Editar configurações rápidas"
++
++msgid "Move up"
++msgstr "Mover para cima"
++
++msgid "Move down"
++msgstr "Mover para baixo"

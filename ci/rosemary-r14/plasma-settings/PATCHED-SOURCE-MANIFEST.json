@@ -1,0 +1,112 @@
+{
+  "changed": {
+    "CMakeLists.txt": {
+      "preimage": "857046bf9f2606ce452d540e960a3a941f1b7babccad6121d2cc2fd746d917d1",
+      "patchedSourceSha256": "aff9468cae09b4687647d84df444f8036f3dfc868f93cc0cf801ec30c2cb893d"
+    },
+    "po/pt_BR/mobile.plasmasettings.po": {
+      "preimage": "e90e5961155f9bb632300dd8ef9bec52868dbe1e235dd90a7acb7cde69051530",
+      "patchedSourceSha256": "68d9fd1dba67509c3041d19ebe182e547df826201e35628ee65caafee8f6b24a"
+    },
+    "src/CMakeLists.txt": {
+      "preimage": "6585975cd79e3041f8b7fea80741fdbc9e2eee9f9fdb7b6b2c0657e52bb7f17e",
+      "patchedSourceSha256": "bf6544ebb476b5d2ff72d3f70f9239c24cbf40ae1f2369dc1d73e48870811ffd"
+    },
+    "src/main.cpp": {
+      "preimage": "a274fe4214e939b671eb4b64893c424950c08aa826adc4d259d7cf45d12d649e",
+      "patchedSourceSha256": "2b80017ceee494cc8f2d633afcce37361e3ff2f4fb69ba834a79f780d14724c6"
+    },
+    "src/menuitem.cpp": {
+      "preimage": "fc0e4333fea99cf1b8d12e914fb616a41f26a18d044c310dd61ad5fa4b452bbd",
+      "patchedSourceSha256": "3ee319e8314b974ea5740c52f7b44e7b6a6474584abc9f91a0c3a51f58fb740d"
+    },
+    "src/menuitem.h": {
+      "preimage": "1ab152ec9151463c6e9634278c9831388b8da1899f8d074841ca6f413c13b3c5",
+      "patchedSourceSha256": "fffd9fde887f886f850651e918fd05b73f07e395e5b4e34d6335c4b91e1a55ab"
+    },
+    "src/mobilegroups.h": {
+      "preimage": null,
+      "patchedSourceSha256": "5e057cb76923b0d8dcbfa788be02b49180e512cb03a9f5457c45595f6593e0ec"
+    },
+    "src/modulesmodel.cpp": {
+      "preimage": "a4806e2acfc97485aa359abe196c8337f2f8882c00c94ee92f2174faf2768f26",
+      "patchedSourceSha256": "20e2aec34c4c3b33a8167edf78f84d82c9acb7887de2e35c19d2556b148a4502"
+    },
+    "src/modulesmodel.h": {
+      "preimage": "fd30d96a9171e2b2aa7a912c8ce1c81e017a77dac8c9452a4fb8579a88b601bc",
+      "patchedSourceSha256": "4fa4de10dced31b887043651c5ac4e9c7fe40d70ea530ad6d28d33b42f2e4ce5"
+    },
+    "src/modulesproxymodel.cpp": {
+      "preimage": "7810c16dd4c58c1311bd96a458d6555aefe5dde9451a40907fb59eeae9e423a1",
+      "patchedSourceSha256": "c8b3162a5f3bc9b04450680d41b56935eb0f2a3edccc77cfbb011883ab63a493"
+    },
+    "src/qml/BatterySummary.qml": {
+      "preimage": null,
+      "patchedSourceSha256": "58212c96891391e7cd36ed499ef123640e6190ea7596ec947a6efef03ad07c5d"
+    },
+    "src/qml/KCMContainer.qml": {
+      "preimage": "170ec4d5deb49321c2c8e5e4fa6df00296818737a288707268eed3c938b1ed75",
+      "patchedSourceSha256": "cf541be63ec9c51e407904d5a9e8c2c658f074016b2abcc847063d18247f7515"
+    },
+    "src/qml/KCMPageContainer.qml": {
+      "preimage": "7611a47213766b90ad0f7c5f5fa49471a485059317074ce36d63a03f31c6c62a",
+      "patchedSourceSha256": "8399fa49210581b9e6916fa591ab554684abf81fd0b072fb6ffe82663f24fe6f"
+    },
+    "src/qml/Main.qml": {
+      "preimage": "913fe0d8b83ab3a01c62d293c6058bc0c22b48585e942713ce8b385fe0958a54",
+      "patchedSourceSha256": "b2557d645c77ae9ada993bda2710fc81dacb593a744d08f66f35befa015cda09"
+    },
+    "src/qml/MaterialTokens.js": {
+      "preimage": null,
+      "patchedSourceSha256": "2a59c3115e1a59d0d6b18549b29c43e92941553004bd7096ed804047c95e75e7"
+    },
+    "src/qml/PowerProfilesStatus.qml": {
+      "preimage": null,
+      "patchedSourceSha256": "47eca85c706e179ef0700dc2faa64350ce4ce8362da7f97fcb10eecd3ea631e6"
+    },
+    "src/qml/Sidebar.qml": {
+      "preimage": "7a88fa9d8fb547b49c5c565d65747ece1884e943b8aa110ec37594664478339c",
+      "patchedSourceSha256": "31d909302e901795f09191a987762cad9786de256b2a482b6a6cd60e48b4cc55"
+    },
+    "src/qml/SidebarCategoriesPage.qml": {
+      "preimage": "458e4d317f3ded82f2ac2fc03a29311b9f0daf060351178ecd090d0da1373dc7",
+      "patchedSourceSha256": "0686e1203c6feb820cab9b03749912c76342bfa249a152bbacd5cef3b1467be3"
+    },
+    "src/qml/SidebarDelegate.qml": {
+      "preimage": "52da2e56b5838e14883c33d5261ce1c8b09a756ef4747d134ecb5a23815cdf23",
+      "patchedSourceSha256": "9e4bcacef95b70e5b5cc3275eaf9f235af7fc4dad7b01be10d41dfe7a53010f1"
+    },
+    "src/qml/SidebarSubCategoryPage.qml": {
+      "preimage": "dac5ae2eca20730650060317f02e5096757818d67154a2f06f008ead894d3d62",
+      "patchedSourceSha256": "d02007308ecf137a6769236791f62899e1480bd3bf3147d4abbfba60d0679a8a"
+    },
+    "src/qml/WifiAdaptersDialog.qml": {
+      "preimage": null,
+      "patchedSourceSha256": "931f85741cff561d93a70faf237b6c6f3077484371d5f7c93dce13f89b2b1919"
+    },
+    "src/qml/components/PageHeader.qml": {
+      "preimage": "5bb6a417f5b4eb91002fdb4207e15695cf23dc74c3d7b8d40f32dcf6043c37f3",
+      "patchedSourceSha256": "cc8068a2ee05a5af78efc8c73e863cc75df379ec2f4facd39b46918e4520299a"
+    },
+    "src/qml/components/PageStack.qml": {
+      "preimage": "50dac27ca5f1137f10397c2dd01d1eb195aabd981ded85cac3121d0c6c6526fd",
+      "patchedSourceSha256": "032746c20a6aafc32d46b86858472bc99fe3138c7b58cc92cd139a4838f635d2"
+    },
+    "src/settingsapp.cpp": {
+      "preimage": "8a2e89428c8eca423baa7f81cbb3a84659e22869581cd0c625450b4c3cb2fa1f",
+      "patchedSourceSha256": "2ef14f0b6001f4851468a2e68eeac6fc55011029ec27c2eb1c33b59ddf082246"
+    },
+    "src/settingsapp.h": {
+      "preimage": "55bdca6264c42b7060353206f2198bb00490c8e7ffbeb8569b6261239e8f7da4",
+      "patchedSourceSha256": "e230f57f51e35b388f91955d12401229f20fa4c1e5533bbd17536caef6084365"
+    },
+    "src/wifiadapteroverview.cpp": {
+      "preimage": null,
+      "patchedSourceSha256": "df129fdecbd092f6fc55a2a6c366fe82a115638fa43b166a6ff4cde8da1af8b1"
+    },
+    "src/wifiadapteroverview.h": {
+      "preimage": null,
+      "patchedSourceSha256": "dcaa16e0c0f2204fc5fb8cdf8945dd3a982322bd948ce8e6e9bda0b7f719008f"
+    }
+  }
+}

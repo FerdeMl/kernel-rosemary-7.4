@@ -1,0 +1,14 @@
+--- a/components/mobileshell/components/darkmodecontrol.cpp
++++ b/components/mobileshell/components/darkmodecontrol.cpp
+@@ -91,8 +91,9 @@
+     const bool hasRosemary = !QStandardPaths::locate(QStandardPaths::GenericDataLocation,
+                                                      u"color-schemes/RosemaryMaterialDark.colors"_s).isEmpty();
+     m_inFlightScheme = m_requested ? (hasRosemary ? u"RosemaryMaterialDark"_s : u"BreezeDark"_s) : u"BreezeLight"_s;
+-    // Keep KDE's normal notifications without blocking the QML GUI thread.
+-    m_applyProcess->start(u"/usr/bin/plasma-apply-colorscheme"_s, {m_inFlightScheme});
++    // The paired Workspace package supports this opt-in. Palette update and KDE
++    // notification are unchanged; omit only the optional blocking blend on Mobile.
++    m_applyProcess->start(u"/usr/bin/plasma-apply-colorscheme"_s, {u"--no-transition"_s, m_inFlightScheme});
+ }
+ 
+ void DarkModeControl::finishApply(bool success)

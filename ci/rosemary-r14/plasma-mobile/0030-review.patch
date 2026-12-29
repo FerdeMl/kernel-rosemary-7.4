@@ -1,0 +1,11 @@
+--- a/components/windowplugin/windowutil.cpp
++++ b/components/windowplugin/windowutil.cpp
+@@ -305,6 +305,8 @@
+         capability = QStringLiteral("org.rosemary.SettingsNavigation");
+     } else if (appId == QStringLiteral("org.kde.kclock") || appId == QStringLiteral("org.kde.kclock.desktop")) {
+         capability = QStringLiteral("org.rosemary.ClockNavigation");
++    } else if (appId == QStringLiteral("org.rosemary.GameLibrary") || appId == QStringLiteral("org.rosemary.GameLibrary.desktop")) {
++        capability = QStringLiteral("org.rosemary.GameLibraryNavigation");
+     } else {
+         qInfo() << "ROSEMARY_BACK shell: unsupported-app";
+         return;

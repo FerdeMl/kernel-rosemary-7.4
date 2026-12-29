@@ -1,0 +1,117 @@
+--- a/ui/GlobalSettingsPage.qml
++++ b/ui/GlobalSettingsPage.qml
+@@ -4,7 +4,7 @@
+ import QtQuick.Layouts
+ import "Library.js" as Lib
+ Item {
+- id:page; required property var host
++ id:page; objectName:"globalSettingsPage"; required property var host
+  function t(p,e){return host.t(p,e)}
+  ColumnLayout { anchors.fill:parent; spacing:12
+   Action { text:page.t("< Biblioteca","< Library"); flatTone:true; onClicked:page.host.goBack() }
+--- a/ui/TestCatalogPage.qml
++++ b/ui/TestCatalogPage.qml
+@@ -3,8 +3,9 @@
+ import QtQuick.Controls as C
+ import QtQuick.Layouts
+ import "TestCatalogData.js" as Catalogue
++import "Library.js" as Lib
+ Item {
+- id:page; required property var host
++ id:page; objectName:"testCatalogPage"; required property var host
+  function t(p,e){return host.t(p,e)}
+  ColumnLayout{anchors.fill:parent;spacing:12
+   Action{text:page.t("< Biblioteca","< Library");flatTone:true;onClicked:page.host.goBack()}
+@@ -14,10 +15,10 @@
+    ColumnLayout{width:sc.availableWidth;spacing:8
+     Repeater{model:Catalogue.rows;delegate:Rectangle{required property var modelData;Layout.fillWidth:true;implicitHeight:content.implicitHeight+20;radius:10;color:"#1b2720"
+      ColumnLayout{id:content;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:10;anchors.verticalCenter:parent.verticalCenter;spacing:4
+-      Text{Layout.fillWidth:true;text:modelData.platform;color:"#edf3ea";wrapMode:Text.Wrap;font.pixelSize:15;font.bold:true}
++      Text{Layout.fillWidth:true;text:Lib.platform(modelData.route)+" / "+Lib.tag(modelData.route);color:"#edf3ea";wrapMode:Text.Wrap;font.pixelSize:15;font.bold:true}
+       Text{Layout.fillWidth:true;text:modelData.officialAsset+" · "+Math.round(modelData.bytes/1048576)+" MiB";color:"#b8c9bb";wrapMode:Text.Wrap;font.pixelSize:12;textFormat:Text.PlainText}
+       Text{Layout.fillWidth:true;text:modelData.historicalNativeMedia?page.t("Mídia nativa anteriormente conferida; estado ativo não verificado.","Native media previously verified; live state not verified."):page.t("Referência oficial; instalação e execução pendentes.","Official reference; installation and execution pending.");color:"#b8c9bb";wrapMode:Text.Wrap;font.pixelSize:12}
+-      Action{Layout.fillWidth:true;text:page.t("Configurar padrão desta arquitetura","Configure this architecture default");onClicked:{page.host.settingsRoute=modelData.route;page.host.section="settings"}}
++      Action{objectName:"catalog_"+modelData.route;Layout.fillWidth:true;text:page.t("Configurar padrão desta arquitetura","Configure this architecture default");onClicked:{page.host.settingsRoute=modelData.route;page.host.section="settings"}}
+      }
+     }}
+    }
+--- a/ui/TestCatalogData.js
++++ b/ui/TestCatalogData.js
+@@ -43,12 +43,12 @@
+   },
+   {
+     "route": "win64",
+-    "platform": "Windows x64",
+-    "officialAsset": "SuperTuxKart-1.5-installer-x86_64.exe",
++    "platform": "Windows x64 (portable archive; inspect x64 PE)",
++    "officialAsset": "SuperTuxKart-1.5-win.zip",
+     "version": "1.5",
+-    "bytes": 723247478,
+-    "digest": "sha256:a1260ebb73dd9da13ec3e37f526f29e494b3b66c00c05fd70767b30a4497d95e",
+-    "origin": "https://github.com/supertuxkart/stk-code/releases/download/1.5/SuperTuxKart-1.5-installer-x86_64.exe",
++    "bytes": 922430727,
++    "digest": "sha256:9df7e2d67e8562127a3bb633030f1bd4ee77fa9e7f0ae110897473025af8acdc",
++    "origin": "https://github.com/supertuxkart/stk-code/releases/download/1.5/SuperTuxKart-1.5-win.zip",
+     "historicalNativeMedia": false
+   }
+ ]
+--- a/tests/native.cpp
++++ b/tests/native.cpp
+@@ -34,6 +34,57 @@
+     if(i==0){QCOMPARE(eval(w,"rows.length").toInt(),0);eval(w,"openImport()");w->setProperty("chosenFile",fx("x64.exe"));eval(w,"inspectChosen(chosenFile)");QVERIFY(eval(w,"confirmImport()").toBool());uuid=eval(w,"currentId").toString();QVERIFY(!uuid.isEmpty());QVERIFY(eval(w,"setRuntime(runtimeView.options[1].id)").toBool());}
+     else {QCOMPARE(eval(w,"rows.length").toInt(),1);QCOMPARE(eval(w,"rows[0].id").toString(),uuid);eval(w,"showGame(rows[0].id)");QCOMPARE(eval(w,"route").toString(),QString("amd64"));QVERIFY(eval(w,"pref.runtime.indexOf('fex-')===0").toBool());QVERIFY(eval(w,"!runtimeView.canLaunch").toBool());}}
+  }
++ void globalUi(){
++   QTemporaryDir d;QVERIFY(d.isValid());
++   qputenv("XDG_CONFIG_HOME",d.path().toUtf8());qputenv("XDG_DATA_HOME",d.path().toUtf8());
++   qputenv("LANGUAGE","pt_BR:en_US");
++   for(int cycle=0;cycle<2;++cycle){
++    Backend bridge(false); QQmlApplicationEngine eng; QList<QQmlError> warnings;
++    QObject::connect(&eng,&QQmlEngine::warnings,&eng,[&](const QList<QQmlError>& e){warnings+=e;});
++    eng.rootContext()->setContextProperty("gameBridge",&bridge);eng.load(QUrl("qrc:/ui/Main.qml"));
++    QVERIFY2(!eng.rootObjects().isEmpty(),"QML entry failed");
++    auto w=qobject_cast<QQuickWindow*>(eng.rootObjects().first());QVERIFY(w);w->resize(430,820);w->show();
++    auto root=w->contentItem();auto ev=[&](const QString &s){return eval(w,s);};
++    auto click=[&](const QString &n){
++     auto q=item(root,n);if(!q||!q->isVisible()||!q->isEnabled())return false;
++     auto p=q->mapToScene(q->boundingRect().center()).toPoint();
++     if(!QRect(0,0,w->width(),w->height()).contains(p))return false;
++     QTest::mouseClick(w,Qt::LeftButton,Qt::NoModifier,p);return true;
++    };
++    QTRY_VERIFY(item(root,"globalSettingsButton") && item(root,"testCatalogButton"));
++    QCOMPARE(ev("rows.length").toInt(),0);
++    if(cycle==0){
++     QVERIFY(click("testCatalogButton"));
++     QTRY_VERIFY(item(root,"testCatalogPage"));
++     QCOMPARE(ev("section").toString(),"catalog");
++     QTRY_VERIFY(item(root,"catalog_arm64"));
++     QVERIFY(click("catalog_arm64"));
++     QTRY_VERIFY(item(root,"globalSettingsPage"));
++     QCOMPARE(ev("settingsRoute").toString(),"arm64");
++     QVERIFY(ev("updatePref({energy:'balanced'})").toBool());
++     ev("goBack()");
++     QTRY_VERIFY(item(root,"globalSettingsButton"));
++     QVERIFY(click("globalSettingsButton"));
++     QTRY_VERIFY(item(root,"globalSettingsPage"));
++     QVERIFY(w->setProperty("settingsRoute","win64"));
++     QVERIFY(click("globalRuntime"));
++     QTRY_COMPARE(ev("section").toString(),"globalRuntime");
++     QVERIFY(ev("setRuntime(runtimeView.options[1].id)").toBool());
++     QVERIFY(ev("runtimeView.activeRuntime===null&&!runtimeView.canLaunch&&!runtimeView.canInstall").toBool());
++     ev("goBack()");
++     QTRY_VERIFY(item(root,"globalSettingsPage"));
++     QVERIFY(click("globalHud"));
++     QTRY_COMPARE(ev("section").toString(),"globalHud");
++     QTRY_VERIFY(item(root,"hudScale"));
++     ev("goBack()");
++    }else{
++     QCOMPARE(ev("globalPrefs.arm64.energy").toString(),"balanced");
++     QVERIFY(ev("globalPrefs.win64.runtime.indexOf('cachyos-')===0").toBool());
++     QCOMPARE(ev("rows.length").toInt(),0);
++    }
++    QVERIFY2(warnings.isEmpty(),qPrintable(warnings.isEmpty()?QString():warnings[0].toString()));
++   }
++ }
+  void gui(){
+    QTemporaryDir d;QVERIFY(d.isValid());qputenv("XDG_CONFIG_HOME",d.path().toUtf8());qputenv("LANGUAGE","pt_BR:en_US");
+    Backend bridge(true);QQmlApplicationEngine eng;QList<QQmlError> warnings;

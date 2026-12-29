@@ -1,0 +1,105 @@
+--- a/components/mobileshellstate/startupfeedbackmodel.cpp
++++ b/components/mobileshellstate/startupfeedbackmodel.cpp
+@@ -6,7 +6,8 @@
+ #include <QPointer>
+ #include <QDebug>
+ 
+-constexpr int STARTUP_FEEDBACK_TIMEOUT_MS = 30000;
++// Emulated/cold launches can exceed 30 s; the visual remains dismissible.
++constexpr int STARTUP_FEEDBACK_TIMEOUT_MS = 120000;
+ 
+ StartupFeedback::StartupFeedback(QObject *parent,
+                                  QString iconName,
+@@ -89,6 +90,14 @@
+     connect(WindowListener::instance(), &WindowListener::activeWindowChanged, this, &StartupFeedbackModel::onActiveWindowChanged);
+ }
+ 
++void StartupFeedback::dismissFeedback()
++{
++    if (m_timeoutTimer) {
++        m_timeoutTimer->stop();
++    }
++    Q_EMIT dismissed();
++}
++
+ void StartupFeedbackModel::addApp(StartupFeedback *startupFeedback)
+ {
+     // Do not add duplicate splash feedback from repeated taps on the same screen.
+@@ -105,18 +114,24 @@
+ 
+     startupFeedback->startTimeoutTimer();
+ 
+-    connect(startupFeedback, &StartupFeedback::timeout, this, [this, startupFeedback]() {
++    auto removeFeedback = [this, startupFeedback](const char *reason) {
+         int index = m_list.indexOf(startupFeedback);
+         if (index == -1) {
+             return;
+         }
+ 
+-        qWarning() << "Startup feedback deadline expired; app may still open:" << startupFeedback->storageId();
++        qInfo() << "Startup feedback" << reason << "; app may still open:" << startupFeedback->storageId();
+         beginRemoveRows(QModelIndex{}, index, index);
+         m_list.removeAt(index);
+         updateActiveWindowIsStartupFeedback();
+         endRemoveRows();
+         startupFeedback->deleteLater();
++    };
++    connect(startupFeedback, &StartupFeedback::timeout, this, [removeFeedback] {
++        removeFeedback("deadline expired");
++    });
++    connect(startupFeedback, &StartupFeedback::dismissed, this, [removeFeedback] {
++        removeFeedback("dismissed by user");
+     });
+ 
+     // Prepare state for active window being startupfeedback early, otherwise we have a race condition between
+--- a/components/mobileshellstate/startupfeedbackmodel.h
++++ b/components/mobileshellstate/startupfeedbackmodel.h
+@@ -49,9 +49,12 @@
+     void setWindowUuid(QString uuid);
+ 
+     void startTimeoutTimer();
++    // Dismiss only the presentation; never terminate/activate an app.
++    Q_INVOKABLE void dismissFeedback();
+ 
+ Q_SIGNALS:
+     void timeout();
++    void dismissed();
+ 
+ private:
+     const QString m_iconName;
+--- a/components/mobileshell/qml/components/StartupFeedbackWindows.qml
++++ b/components/mobileshell/qml/components/StartupFeedbackWindows.qml
+@@ -234,6 +234,21 @@
+                                 text: i18nd("plasma_org.kde.plasma.private.mobileshell", "Still opening…")
+                                 color: Kirigami.Theme.textColor
+                             }
++
++                            PC3.Button {
++                                id: stopWaiting
++                                anchors.top: slowLaunchLabel.bottom
++                                anchors.horizontalCenter: icon.horizontalCenter
++                                anchors.topMargin: Kirigami.Units.largeSpacing
++                                visible: slowLaunchLabel.visible
++                                text: i18nd("plasma_org.kde.plasma.private.mobileshell", "Stop waiting")
++                                Accessible.description: i18nd("plasma_org.kde.plasma.private.mobileshell", "The app may still open.")
++                                onClicked: {
++                                    if (window.startupFeedback) {
++                                        window.startupFeedback.dismissFeedback();
++                                    }
++                                }
++                            }
+                         }
+                     }
+                 }
+--- a/po/pt_BR/plasma_org.kde.plasma.private.mobileshell.po
++++ b/po/pt_BR/plasma_org.kde.plasma.private.mobileshell.po
+@@ -460,3 +460,9 @@
+ 
+ msgid "Audio output unavailable"
+ msgstr "Saída de áudio indisponível"
++
++msgid "Stop waiting"
++msgstr "Parar de esperar"
++
++msgid "The app may still open."
++msgstr "O aplicativo ainda pode abrir."

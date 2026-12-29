@@ -1,0 +1,28 @@
+--- a/src/qml/KCMPageContainer.qml
++++ b/src/qml/KCMPageContainer.qml
+@@ -18,6 +18,7 @@
+     id: container
+     property QtObject kcm
+     property bool isWifiRoot: false
++    readonly property bool needsAdapterFallback: isWifiRoot && kcm && typeof kcm.wifiAdapters === "undefined"
+     property var adapterDialog: null
+     Component { id: adapterDialogComponent; WifiAdaptersDialog {} }
+     Kirigami.Action {
+@@ -71,7 +72,7 @@
+     }
+ 
+     Component.onCompleted: {
+-        if (container.isWifiRoot) actions.push(adapterAction);
++        if (container.needsAdapterFallback) actions.push(adapterAction);
+         // setting a binding seems to not work, add them manually
+         for (let action of internalPage.actions) {
+             actions.push(action);
+@@ -83,7 +84,7 @@
+             target: internalPage
+             function onActionsChanged() {
+                 container.actions.length = 0;
+-                if (container.isWifiRoot) container.actions.push(adapterAction);
++                if (container.needsAdapterFallback) container.actions.push(adapterAction);
+                 for (let action of internalPage.actions) {
+                     container.actions.push(action);
+                 }

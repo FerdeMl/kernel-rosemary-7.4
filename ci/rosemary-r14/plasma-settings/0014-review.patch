@@ -1,0 +1,258 @@
+diff --git a/po/pt_BR/mobile.plasmasettings.po b/po/pt_BR/mobile.plasmasettings.po
+--- a/po/pt_BR/mobile.plasmasettings.po
++++ b/po/pt_BR/mobile.plasmasettings.po
+@@ -541,13 +541,17 @@
+ msgstr "Impressoras: gerenciamento instalado; impressoras e trabalhos de impressão ainda precisam de validação."
+ 
+ msgctxt "mobile connection capabilities"
+-msgid "Printers: local print service or management module is not available."
+-msgstr "Impressoras: serviço local ou módulo de gerenciamento indisponível."
++msgid "Printers: local print service, policy or management module is not available."
++msgstr "Impressoras: serviço local, política ou módulo de gerenciamento indisponível."
+ 
+ msgctxt "mobile connection capabilities"
+ msgid "Open printer settings"
+ msgstr "Abrir configurações de impressão"
+ 
+ msgctxt "mobile connection capabilities"
+-msgid "The printer settings could not start."
+-msgstr "Não foi possível abrir as configurações de impressão."
++msgid "The printer settings could not start or were not authorized."
++msgstr "Não foi possível abrir as configurações de impressão ou a ação não foi autorizada."
++
++msgctxt "mobile connection capabilities"
++msgid "Waiting for print authorization and local socket…"
++msgstr "Aguardando autorização de impressão e conexão local…"
+diff --git a/src/qml/SidebarSubCategoryPage.qml b/src/qml/SidebarSubCategoryPage.qml
+--- a/src/qml/SidebarSubCategoryPage.qml
++++ b/src/qml/SidebarSubCategoryPage.qml
+@@ -102,7 +102,16 @@
+             failed=false;
+             printerFailed=false;
+         }
+-        onClosed: evidence=({})
++        onClosed: {
++            SettingsApp.cancelPrintEditorRequest();
++            evidence=({});
++        }
++        Connections {
++            target: SettingsApp
++            function onPrintActivationFinished(opened) {
++                if (providerDialog.visible) providerDialog.printerFailed = !opened;
++            }
++        }
+         ColumnLayout {
+             QQC2.Label {
+                 Layout.fillWidth: true
+@@ -150,19 +159,22 @@
+                 wrapMode: Text.WordWrap
+                 text: providerDialog.printer
+                     ? i18nc("mobile connection capabilities", "Printers: management installed; actual printers and print jobs still need validation.")
+-                    : i18nc("mobile connection capabilities", "Printers: local print service or management module is not available.")
++                    : i18nc("mobile connection capabilities", "Printers: local print service, policy or management module is not available.")
+             }
+             QQC2.Button {
+                 Layout.fillWidth: true
+                 visible: providerDialog.printer
+-                text: i18nc("mobile connection capabilities", "Open printer settings")
++                enabled: !SettingsApp.printActivationPending
++                text: SettingsApp.printActivationPending
++                    ? i18nc("mobile connection capabilities", "Waiting for print authorization and local socket…")
++                    : i18nc("mobile connection capabilities", "Open printer settings")
+                 onClicked: providerDialog.printerFailed = !SettingsApp.openPrintEditor()
+             }
+             QQC2.Label {
+                 Layout.fillWidth: true
+                 wrapMode: Text.WordWrap
+                 visible: providerDialog.printerFailed
+-                text: i18nc("mobile connection capabilities", "The printer settings could not start.")
++                text: i18nc("mobile connection capabilities", "The printer settings could not start or were not authorized.")
+             }
+         }
+     }
+diff --git a/src/settingsapp.cpp b/src/settingsapp.cpp
+--- a/src/settingsapp.cpp
++++ b/src/settingsapp.cpp
+@@ -9,6 +9,12 @@
+ #include "settingsapp.h"
+ 
+ #include <QDebug>
++#include <QCryptographicHash>
++#include <QDBusObjectPath>
++#include <QDBusPendingCallWatcher>
++#include <QDBusPendingReply>
++#include <QDBusVariant>
++#include <QTimer>
+ #include <QDir>
+ #include <QFile>
+ #include <QFileInfo>
+@@ -84,6 +90,23 @@
+     return false;
+ }
+ 
++bool matchesPolicyFile(const QString &fileName, const QByteArray &expectedHash)
++{
++    QFile file(fileName);
++    if (!file.open(QIODevice::ReadOnly) || file.size() > 32768) {
++        return false;
++    }
++    return QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha256).toHex() == expectedHash;
++}
++
++bool localPrintPolicyPresent()
++{
++    return QFileInfo(QStringLiteral("/etc/cups/rosemary-local.conf")).isFile() && matchesPolicyFile(QStringLiteral("/etc/xdg/kded5rc"), QByteArrayLiteral("d704d3fafc225781920c796f4a815542d2146a79edb64eb65d032730204a0442"))
++        && matchesPolicyFile(QStringLiteral("/usr/lib/systemd/system-preset/50-rosemary-print-local.preset"), QByteArrayLiteral("63676b768c244bd98a99ab540d27bb491767c7636f2b1e359f85a7085a408217"))
++        && matchesPolicyFile(QStringLiteral("/usr/lib/systemd/system/cups.service.d/50-rosemary-local-print.conf"), QByteArrayLiteral("52ca8e0ab9d0bee06a3a4fa33d328f9806fb6914136ffd5e6c91417ca7be0f12"))
++        && matchesPolicyFile(QStringLiteral("/usr/share/rosemary/print/local-config.sha256"), QByteArrayLiteral("823b18cdf6691a0c6e45d34c93495ca58100c129b87360c26be5228bfdf48ceb"));
++}
++
+ bool printDaemonInstalled()
+ {
+     return QFileInfo(QStringLiteral("/usr/bin/cupsd")).isExecutable()
+@@ -105,16 +128,98 @@
+ {
+     const QString id = QStringLiteral("kcm_printer_manager");
+     const QFileInfo app(QStringLiteral("/usr/bin/kcmshell6"));
+-    return printDaemonInstalled() && app.isFile() && app.isExecutable() && KAuthorized::authorizeControlModule(id)
++    return printDaemonInstalled() && localPrintPolicyPresent() && app.isFile() && app.isExecutable() && KAuthorized::authorizeControlModule(id)
+         && KPluginMetaData::findPluginById(QStringLiteral("plasma/kcms/systemsettings"), id).isValid();
+ }
+ 
+-bool SettingsApp::openPrintEditor() const
+-{
+-    if (!printEditorAvailable()) {
++bool SettingsApp::openPrintEditor()
++{
++    if (m_printActivationPending || !printEditorAvailable()) {
+         return false;
+     }
+-    return QProcess::startDetached(QStringLiteral("/usr/bin/kcmshell6"), QStringList{QStringLiteral("kcm_printer_manager")});
++    const quint64 generation = ++m_printActivationGeneration;
++    m_printActivationPending = true;
++    Q_EMIT printActivationPendingChanged();
++
++    // Only an explicit user action reaches this method. Request the standard
++    // systemd authorization for a fixed, local socket. Never enable a unit,
++    // launch a shell, modify policy, or start a service as root here.
++    auto request = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.systemd1"),
++                                                  QStringLiteral("/org/freedesktop/systemd1"),
++                                                  QStringLiteral("org.freedesktop.systemd1.Manager"),
++                                                  QStringLiteral("StartUnit"));
++    request << QStringLiteral("cups.socket") << QStringLiteral("fail");
++    request.setInteractiveAuthorizationAllowed(true);
++    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(request, 60000), this);
++    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this,generation](QDBusPendingCallWatcher *call) {
++        const QDBusPendingReply<QDBusObjectPath> reply = *call;
++        const bool accepted = !reply.isError() && !reply.value().path().isEmpty();
++        call->deleteLater();
++        if (generation != m_printActivationGeneration) {
++            return;
++        }
++        if (!accepted) {
++            finishPrintActivation(generation, false);
++            return;
++        }
++        // The StartUnit reply confirms a queued job, not an active socket.
++        waitForPrintSocket(generation, 12);
++    });
++    return true;
++}
++
++void SettingsApp::waitForPrintSocket(quint64 generation, int retries)
++{
++    if (generation != m_printActivationGeneration) {
++        return;
++    }
++    if (retries <= 0) {
++        finishPrintActivation(generation, false);
++        return;
++    }
++    auto message = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.systemd1"),
++                                                  QStringLiteral("/org/freedesktop/systemd1/unit/cups_2esocket"),
++                                                  QStringLiteral("org.freedesktop.DBus.Properties"),
++                                                  QStringLiteral("Get"));
++    message << QStringLiteral("org.freedesktop.systemd1.Unit") << QStringLiteral("ActiveState");
++    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message, 1500), this);
++    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this,generation,retries](QDBusPendingCallWatcher *call) {
++        const QDBusPendingReply<QDBusVariant> reply = *call;
++        const QString state = reply.isError() ? QString() : reply.value().variant().toString();
++        call->deleteLater();
++        if (generation != m_printActivationGeneration) {
++            return;
++        }
++        if (state == QStringLiteral("active") && QFileInfo::exists(QStringLiteral("/run/cups/cups.sock"))) {
++            const bool started = printEditorAvailable()
++                && QProcess::startDetached(QStringLiteral("/usr/bin/kcmshell6"), QStringList{QStringLiteral("kcm_printer_manager")});
++            finishPrintActivation(generation, started);
++        } else if (state == QStringLiteral("failed")) {
++            finishPrintActivation(generation, false);
++        } else {
++            QTimer::singleShot(200, this, [this,generation,retries] { waitForPrintSocket(generation, retries - 1); });
++        }
++    });
++}
++
++void SettingsApp::finishPrintActivation(quint64 generation, bool opened)
++{
++    if (generation != m_printActivationGeneration) {
++        return;
++    }
++    m_printActivationPending = false;
++    Q_EMIT printActivationPendingChanged();
++    Q_EMIT printActivationFinished(opened);
++}
++
++void SettingsApp::cancelPrintEditorRequest()
++{
++    // Withdraw UI launch only; do not kill a socket or interrupt another job.
++    ++m_printActivationGeneration;
++    if (m_printActivationPending) {
++        m_printActivationPending = false;
++        Q_EMIT printActivationPendingChanged();
++    }
+ }
+ 
+ void SettingsApp::init(QCommandLineParser &parser, QString startModule, bool singleModule)
+diff --git a/src/settingsapp.h b/src/settingsapp.h
+--- a/src/settingsapp.h
++++ b/src/settingsapp.h
+@@ -39,6 +39,7 @@
+ 
+     Q_PROPERTY(QString startModule MEMBER m_startModule CONSTANT)
+     Q_PROPERTY(bool singleModule MEMBER m_singleModule CONSTANT)
++    Q_PROPERTY(bool printActivationPending READ printActivationPending NOTIFY printActivationPendingChanged)
+ 
+     Q_PROPERTY(QString filterString READ filterString WRITE setFilterString NOTIFY filterStringChanged)
+     Q_PROPERTY(bool showAllModules READ showAllModules WRITE setShowAllModules NOTIFY showAllModulesChanged)
+@@ -68,7 +69,9 @@
+     Q_INVOKABLE bool openAdvancedConnectionEditor() const;
+     Q_INVOKABLE QVariantMap connectionCapabilityEvidence() const;
+     Q_INVOKABLE bool printEditorAvailable() const;
+-    Q_INVOKABLE bool openPrintEditor() const;
++    Q_INVOKABLE bool openPrintEditor();
++    Q_INVOKABLE void cancelPrintEditorRequest();
++    bool printActivationPending() const { return m_printActivationPending; }
+     Q_INVOKABLE bool selectGroup(const QModelIndex &index);
+     Q_INVOKABLE void loadModule(const QModelIndex &activeModule, const QStringList &args = QStringList());
+ 
+@@ -88,6 +91,8 @@
+     Module *activeModule();
+ 
+ Q_SIGNALS:
++    void printActivationPendingChanged();
++    void printActivationFinished(bool opened);
+     void moduleChangeRequested();
+     void activateRequested();
+ 
+@@ -104,6 +109,10 @@
+     void subCategoryRequested();
+ 
+ private:
++    bool m_printActivationPending = false;
++    quint64 m_printActivationGeneration = 0;
++    void waitForPrintSocket(quint64 generation, int retries);
++    void finishPrintActivation(quint64 generation, bool opened);
+     QPointer<QWindow> m_navigationWindow;
+     void setupKDBus();
+     QCommandLineParser *m_parser;

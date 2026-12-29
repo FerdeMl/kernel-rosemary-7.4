@@ -1,0 +1,36 @@
+{
+  "changed": {
+    "po/pt_BR/plasma_login.po": {
+      "preimage": "381fa94a547199646825fa2af73cf2bdef6bf9bf3c4dea0fe4df4a4cdaf1fcc0",
+      "patchedSourceSha256": "82295ac840e789596583877f76063e37ad59a687bd4630d97f032724abcf2497"
+    },
+    "src/frontend/greeter/CMakeLists.txt": {
+      "preimage": "e15de7b25ff724d8e1de7b3405e3b893a41f9955fc9961caff8bb454e1e6a4df",
+      "patchedSourceSha256": "55a58db55676d56c642122e6e633f7131e86f4dd8923fe7851a655eb5b7026a3"
+    },
+    "src/frontend/greeter/main.cpp": {
+      "preimage": "58c3889b00ccedcd8c4307b92371fc9d08af9a13e80e183729982f7a6d25ee44",
+      "patchedSourceSha256": "7b1115be6c24a686982f4fe508cfb885280a098d8c039e721dd9bd389094ef7b"
+    },
+    "src/frontend/greeter/qml/CoverLogic.js": {
+      "preimage": null,
+      "patchedSourceSha256": "3eb35135e9958071aabbf309908c324cb7c54983bb9149d30e93027d82e198d4"
+    },
+    "src/frontend/greeter/qml/Main.qml": {
+      "preimage": "23f593336d95b130988b3d2127ed72a78482c196675d197b5a0a586bf4161728",
+      "patchedSourceSha256": "72f7b5e6d3447b45c9a9495672c805521dcc29d19a9bb6949532eec4eca24fef"
+    },
+    "src/frontend/greeter/qml/RosemaryLockCover.qml": {
+      "preimage": null,
+      "patchedSourceSha256": "37a2f3aa747e0c695f5df3a1cc12798d405ffbd8eb392e544c66e87deeb3130d"
+    },
+    "src/frontend/greeter/rosemarylockstatus.cpp": {
+      "preimage": null,
+      "patchedSourceSha256": "c243dec2eba125a2f647dd9b5c7ee016763dc195e28e85fb1c292ca074a11585"
+    },
+    "src/frontend/greeter/rosemarylockstatus.h": {
+      "preimage": null,
+      "patchedSourceSha256": "ee975e06f747bc337b5a7461878bfe1476b46fd1938d07feea36b1a06a291464"
+    }
+  }
+}

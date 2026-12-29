@@ -1,0 +1,625 @@
+diff --git a/components/mobileshell/qml/actiondrawer/private/QuickSettings.qml b/components/mobileshell/qml/actiondrawer/private/QuickSettings.qml
+--- a/components/mobileshell/qml/actiondrawer/private/QuickSettings.qml
++++ b/components/mobileshell/qml/actiondrawer/private/QuickSettings.qml
+@@ -29,12 +29,25 @@
+ 
+     required property QS.QuickSettingsModel quickSettingsModel
+ 
+-    readonly property real columns: Math.round(Math.min(6, Math.max(ShellSettings.Settings.quickSettingsColumns, width / intendedColumnWidth)))
+-    readonly property real columnWidth: Math.floor(width / columns)
+-    readonly property int minimizedColumns: Math.round(Math.min(8, Math.max(5, width / intendedMinimizedColumnWidth)))
+-    readonly property real minimizedColumnWidth: Math.floor(width / minimizedColumns)
+-
+-    readonly property real rowHeight: columnWidth * 0.7
++    // Opt-out restores the original layout; desktop and restricted surfaces keep upstream style.
++    readonly property bool familiarStyle: ShellSettings.Settings.familiarMobileUxEnabled
++                                         && !ShellSettings.Settings.convergenceModeEnabled
++                                         && !actionDrawer.restrictedPermissions
++    function familiarColumnCount(availableWidth, preferredColumns, gridUnit) {
++        return Math.max(1, Math.min(6, Math.max(1, preferredColumns),
++                                    Math.floor(availableWidth / Math.max(1, gridUnit * 9))));
++    }
++    function familiarCompactCount(availableWidth, gridUnit) {
++        return Math.max(1, Math.min(4, Math.floor(availableWidth / Math.max(1, gridUnit * 4))));
++    }
++    readonly property real columns: familiarStyle ? familiarColumnCount(width, ShellSettings.Settings.quickSettingsColumns, Kirigami.Units.gridUnit)
++                                                  : Math.round(Math.min(6, Math.max(ShellSettings.Settings.quickSettingsColumns, width / intendedColumnWidth)))
++    readonly property real columnWidth: Math.max(1, Math.floor(width / Math.max(1, columns)))
++    readonly property int minimizedColumns: familiarStyle ? familiarCompactCount(width, Kirigami.Units.gridUnit)
++                                                           : Math.round(Math.min(8, Math.max(5, width / intendedMinimizedColumnWidth)))
++    readonly property real minimizedColumnWidth: Math.max(1, Math.floor(width / Math.max(1, minimizedColumns)))
++
++    readonly property real rowHeight: familiarStyle ? Math.max(Kirigami.Units.gridUnit * 3.5, Math.min(Kirigami.Units.gridUnit * 4.5, columnWidth * 0.58)) : columnWidth * 0.7
+     readonly property real fullHeight: fullView.implicitHeight
+ 
+     readonly property real intendedColumnWidth: Kirigami.Units.gridUnit * 7
+@@ -43,15 +56,15 @@
+ 
+     property real fullViewProgress: 1
+ 
+-    readonly property int columnCount: Math.floor(width/columnWidth)
++    readonly property int columnCount: Math.max(1, Math.floor(width / columnWidth))
+     readonly property int rowCount: {
+         let totalRows = Math.ceil(quickSettingsCount / columnCount);
+         let maxRows = 5; // more than 5 is just disorienting
+         let targetRows = Math.floor(Window.height * 0.65 / rowHeight);
+-        return Math.min(maxRows, Math.min(totalRows, targetRows));
+-    }
+-
+-    readonly property int pageSize: rowCount * columnCount
++        return totalRows === 0 ? 0 : Math.max(1, Math.min(maxRows, Math.min(totalRows, targetRows)));
++    }
++
++    readonly property int pageSize: Math.max(1, rowCount * columnCount)
+     readonly property int quickSettingsCount: quickSettingsModel.count
+ 
+     readonly property alias brightnessPressedValue: brightnessItem.brightnessPressedValue
+@@ -93,10 +106,11 @@
+ 
+                 implicitHeight: root.minimizedRowHeight
+                 implicitWidth: root.minimizedColumnWidth
+-                horizontalPadding: (width - Kirigami.Units.gridUnit * 3) / 2
+-                verticalPadding: (height - Kirigami.Units.gridUnit * 3) / 2
++                horizontalPadding: Math.max(0, (width - Kirigami.Units.gridUnit * 3) / 2)
++                verticalPadding: Math.max(0, (height - Kirigami.Units.gridUnit * 3) / 2)
+ 
+                 contentItem: QuickSettingsMinimizedDelegate {
++                    familiarStyle: root.familiarStyle
+                     restrictedPermissions: actionDrawer.restrictedPermissions
+ 
+                     text: modelData.text
+@@ -161,6 +175,7 @@
+                                 padding: Kirigami.Units.smallSpacing
+ 
+                                 contentItem: QuickSettingsFullDelegate {
++                                    familiarStyle: root.familiarStyle
+                                     animationsEnabled: ShellSettings.Settings.animationsEnabled && actionDrawer.intendedToBeVisible && root.fullViewProgress > 0 && flow.index === swipeView.currentIndex
+                                     restrictedPermissions: actionDrawer.restrictedPermissions
+ 
+diff --git a/components/mobileshell/qml/actiondrawer/private/QuickSettingsFullDelegate.qml b/components/mobileshell/qml/actiondrawer/private/QuickSettingsFullDelegate.qml
+--- a/components/mobileshell/qml/actiondrawer/private/QuickSettingsFullDelegate.qml
++++ b/components/mobileshell/qml/actiondrawer/private/QuickSettingsFullDelegate.qml
+@@ -17,8 +17,10 @@
+ 
+ QuickSettingsDelegate {
+     id: root
++    property bool familiarStyle: false
+ 
+     required property bool animationsEnabled
++    readonly property bool horizontalTile: familiarStyle && width >= Kirigami.Units.gridUnit * 8
+ 
+     padding: Kirigami.Units.smallSpacing * 2
+     iconItem: icon
+@@ -35,14 +37,14 @@
+             anchors.right: parent.right
+             height: parent.height
+ 
+-            radius: Kirigami.Units.cornerRadius
++            radius: root.familiarStyle ? Math.min(height / 2, Kirigami.Units.gridUnit * 1.5) : Kirigami.Units.cornerRadius
+             color: Qt.rgba(0, 0, 0, 0.075)
+         }
+ 
+         // background color
+         Rectangle {
+             anchors.fill: parent
+-            radius: Kirigami.Units.cornerRadius
++            radius: root.familiarStyle ? Math.min(height / 2, Kirigami.Units.gridUnit * 1.5) : Kirigami.Units.cornerRadius
+             border.pixelAligned: false
+             border.width: 1
+             border.color: root.enabled ? root.enabledButtonBorderColor : root.disabledButtonBorderColor
+@@ -74,9 +76,10 @@
+ 
+         Kirigami.Icon {
+             id: icon
+-            anchors.top: parent.top
++            anchors.top: root.horizontalTile ? undefined : parent.top
++            anchors.verticalCenter: root.horizontalTile ? parent.verticalCenter : undefined
+             anchors.left: parent.left
+-            implicitWidth: Kirigami.Units.iconSizes.small
++            implicitWidth: root.familiarStyle ? Kirigami.Units.iconSizes.smallMedium : Kirigami.Units.iconSizes.small
+             implicitHeight: width
+             source: root.icon
+         }
+@@ -85,14 +88,16 @@
+             id: column
+             spacing: Kirigami.Units.smallSpacing
+             anchors.right: parent.right
+-            anchors.left: parent.left
+-            anchors.bottom: parent.bottom
++            anchors.left: root.horizontalTile ? icon.right : parent.left
++            anchors.leftMargin: root.horizontalTile ? Kirigami.Units.smallSpacing * 2 : 0
++            anchors.bottom: root.horizontalTile ? undefined : parent.bottom
++            anchors.verticalCenter: root.horizontalTile ? parent.verticalCenter : undefined
+ 
+             MobileShell.MarqueeLabel {
+                 scrollingEnabled: root.animationsEnabled
+                 Layout.fillWidth: true
+                 inputText: root.text
+-                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.75 // TODO base height off of size of delegate
++                font.pointSize: Kirigami.Theme.defaultFont.pointSize * (root.familiarStyle ? 0.9 : 0.75) // use theme font
+                 font.weight: Font.Bold
+             }
+ 
+@@ -102,7 +107,7 @@
+                 opacity: 0.6
+ 
+                 Layout.fillWidth: true
+-                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.75
++                font.pointSize: Kirigami.Theme.defaultFont.pointSize * (root.familiarStyle ? 0.8 : 0.75)
+             }
+         }
+     }
+diff --git a/components/mobileshell/qml/actiondrawer/private/QuickSettingsMinimizedDelegate.qml b/components/mobileshell/qml/actiondrawer/private/QuickSettingsMinimizedDelegate.qml
+--- a/components/mobileshell/qml/actiondrawer/private/QuickSettingsMinimizedDelegate.qml
++++ b/components/mobileshell/qml/actiondrawer/private/QuickSettingsMinimizedDelegate.qml
+@@ -17,6 +17,7 @@
+ 
+ QuickSettingsDelegate {
+     id: root
++    property bool familiarStyle: false
+ 
+     iconItem: icon
+ 
+@@ -32,14 +33,14 @@
+             anchors.right: parent.right
+             height: parent.height
+ 
+-            radius: Kirigami.Units.cornerRadius
++            radius: root.familiarStyle ? Math.min(height / 2, Kirigami.Units.gridUnit * 1.5) : Kirigami.Units.cornerRadius
+             color: Qt.rgba(0, 0, 0, 0.075)
+         }
+ 
+         // background
+         Rectangle {
+             anchors.fill: parent
+-            radius: Kirigami.Units.cornerRadius
++            radius: root.familiarStyle ? Math.min(height / 2, Kirigami.Units.gridUnit * 1.5) : Kirigami.Units.cornerRadius
+             border.pixelAligned: false
+             border.width: 1
+             border.color: root.enabled ? root.enabledButtonBorderColor : root.disabledButtonBorderColor
+diff --git a/components/mobileshell/qml/navigationpanel/GesturePanel.qml b/components/mobileshell/qml/navigationpanel/GesturePanel.qml
+--- a/components/mobileshell/qml/navigationpanel/GesturePanel.qml
++++ b/components/mobileshell/qml/navigationpanel/GesturePanel.qml
+@@ -19,6 +19,10 @@
+     // Whether the bar background should be opaque
+     required property bool opaqueBar
+ 
++    readonly property bool familiarStyle: ShellSettings.Settings.familiarMobileUxEnabled && !ShellSettings.Settings.convergenceModeEnabled
++    readonly property bool sideHandle: familiarStyle && height > width
++    property bool inTaskSwitcher: false
++
+     signal handleClicked()
+     signal handlePressedAndHeld()
+ 
+@@ -27,32 +31,57 @@
+     // Handle
+     MouseArea {
+         anchors.centerIn: parent
+-        width: Math.min(root.width * 0.2, Kirigami.Units.gridUnit * 12)
+-        height: parent.height
++        width: root.sideHandle ? parent.width : Math.min(root.width * 0.2, Kirigami.Units.gridUnit * 12)
++        height: root.sideHandle ? Math.min(root.height * 0.2, Kirigami.Units.gridUnit * 12) : parent.height
+ 
+         cursorShape: Qt.PointingHandCursor
+ 
+-        onClicked: root.handleClicked()
+-        onPressAndHold: root.handlePressedAndHeld()
++        Accessible.role: Accessible.Button
++        Accessible.name: root.familiarStyle ? i18nc("@action:button", "Home") : (root.inTaskSwitcher ? i18nc("@action:button", "Return to selected app") : i18nc("@action:button", "Task switcher"))
++        Accessible.description: root.inTaskSwitcher ? "" : (root.familiarStyle ? i18n("Press and hold for recent apps") : i18n("Press and hold for Home"))
++        Accessible.onPressAction: root.handleClicked()
++
++        property bool gestureConsumed: false
++        function triggerOnce(held) {
++            if (gestureConsumed) {
++                return;
++            }
++            gestureConsumed = true;
++            if (held) {
++                root.handlePressedAndHeld();
++            } else {
++                root.handleClicked();
++            }
++        }
++        onClicked: root.familiarStyle ? triggerOnce(false) : root.handleClicked()
++        onPressAndHold: root.familiarStyle ? triggerOnce(true) : root.handlePressedAndHeld()
++        onCanceled: gestureConsumed = true
+ 
+         property real startX
+         property real startY
+         onPressed: {
++            gestureConsumed = false;
+             startX = mouseX;
+             startY = mouseY;
+         }
+         onPositionChanged: (mouse) => {
+             // Trigger gesture after threshold is crossed (root.height)
+-            if (startY - mouse.y > root.height) {
++            if (root.familiarStyle) {
++                const inward = root.sideHandle ? startX - mouse.x : startY - mouse.y;
++                const threshold = Math.max(Kirigami.Units.gridUnit, root.sideHandle ? root.width : root.height);
++                if (inward > threshold) {
++                    triggerOnce(false);
++                }
++            } else if (startY - mouse.y > root.height) {
+                 root.handleClicked();
+             }
+         }
+ 
+         Rectangle {
+             anchors.centerIn: parent
+-            width: parent.width
+-            height: 4
+-            radius: height / 2
++            width: root.sideHandle ? 4 : parent.width
++            height: root.sideHandle ? parent.height : 4
++            radius: Math.min(width, height) / 2
+ 
+             opacity: 0.8
+             color: Kirigami.Theme.textColor
+diff --git a/components/shellsettingsplugin/mobileshellsettings.cpp b/components/shellsettingsplugin/mobileshellsettings.cpp
+--- a/components/shellsettingsplugin/mobileshellsettings.cpp
++++ b/components/shellsettingsplugin/mobileshellsettings.cpp
+@@ -32,6 +32,7 @@
+             Q_EMIT vibrationsEnabledChanged();
+             Q_EMIT vibrationDurationChanged();
+             Q_EMIT animationsEnabledChanged();
++            Q_EMIT familiarMobileUxEnabledChanged();
+             Q_EMIT dateInStatusBarChanged();
+             Q_EMIT statusBarScaleFactorChanged();
+             Q_EMIT showBatteryPercentageChanged();
+@@ -95,6 +96,19 @@
+     m_config->sync();
+ }
+ 
++bool MobileShellSettings::familiarMobileUxEnabled() const
++{
++    auto group = KConfigGroup{m_config, GENERAL_CONFIG_GROUP};
++    return group.readEntry("familiarMobileUxEnabled", true);
++}
++
++void MobileShellSettings::setFamiliarMobileUxEnabled(bool enabled)
++{
++    auto group = KConfigGroup{m_config, GENERAL_CONFIG_GROUP};
++    group.writeEntry("familiarMobileUxEnabled", enabled, KConfigGroup::Notify);
++    m_config->sync();
++}
++
+ bool MobileShellSettings::dateInStatusBar() const
+ {
+     auto group = KConfigGroup{m_config, GENERAL_CONFIG_GROUP};
+diff --git a/components/shellsettingsplugin/mobileshellsettings.h b/components/shellsettingsplugin/mobileshellsettings.h
+--- a/components/shellsettingsplugin/mobileshellsettings.h
++++ b/components/shellsettingsplugin/mobileshellsettings.h
+@@ -29,6 +29,8 @@
+     Q_PROPERTY(int vibrationDuration READ vibrationDuration WRITE setVibrationDuration NOTIFY vibrationDurationChanged)
+     Q_PROPERTY(bool animationsEnabled READ animationsEnabled WRITE setAnimationsEnabled NOTIFY animationsEnabledChanged)
+ 
++    Q_PROPERTY(bool familiarMobileUxEnabled READ familiarMobileUxEnabled WRITE setFamiliarMobileUxEnabled NOTIFY familiarMobileUxEnabledChanged)
++
+     // status bar
+     Q_PROPERTY(bool dateInStatusBar READ dateInStatusBar WRITE setDateInStatusBar NOTIFY dateInStatusBarChanged)
+     Q_PROPERTY(float statusBarScaleFactor READ statusBarScaleFactor WRITE setStatusBarScaleFactor NOTIFY statusBarScaleFactorChanged)
+@@ -116,6 +118,9 @@
+      * @param animationsEnabled Whether animations should be enabled in the shell.
+      */
+     void setAnimationsEnabled(bool animationsEnabled);
++
++    bool familiarMobileUxEnabled() const;
++    void setFamiliarMobileUxEnabled(bool enabled);
+ 
+     /**
+      * Whether date is shown in the status bar.
+@@ -301,6 +306,7 @@
+     void alwaysShowKeyboardToggleOnNavigationPanelChanged();
+     void keyboardButtonEnabledChanged();
+     void animationsEnabledChanged();
++    void familiarMobileUxEnabledChanged();
+     void dateInStatusBarChanged();
+     void statusBarScaleFactorChanged();
+     void showBatteryPercentageChanged();
+diff --git a/containments/taskpanel/qml/GesturePanelComponent.qml b/containments/taskpanel/qml/GesturePanelComponent.qml
+--- a/containments/taskpanel/qml/GesturePanelComponent.qml
++++ b/containments/taskpanel/qml/GesturePanelComponent.qml
+@@ -15,6 +15,18 @@
+ MobileShell.GesturePanel {
+     id: root
+ 
+-    onHandlePressedAndHeld: MobileShellState.ShellDBusClient.openHomeScreen()
+-    onHandleClicked: Plasmoid.triggerTaskSwitcher()
++    onHandlePressedAndHeld: {
++        if (familiarStyle) {
++            Plasmoid.triggerTaskSwitcher();
++        } else {
++            MobileShellState.ShellDBusClient.openHomeScreen();
++        }
++    }
++    onHandleClicked: {
++        if (familiarStyle) {
++            MobileShellState.ShellDBusClient.openHomeScreen();
++        } else {
++            Plasmoid.triggerTaskSwitcher();
++        }
++    }
+ }
+diff --git a/containments/taskpanel/qml/NavigationPanelComponent.qml b/containments/taskpanel/qml/NavigationPanelComponent.qml
+--- a/containments/taskpanel/qml/NavigationPanelComponent.qml
++++ b/containments/taskpanel/qml/NavigationPanelComponent.qml
+@@ -20,6 +20,8 @@
+ 
+ MobileShell.NavigationPanel {
+     id: root
++
++    readonly property bool familiarStyle: ShellSettings.Settings.familiarMobileUxEnabled && !ShellSettings.Settings.convergenceModeEnabled
+ 
+     // Whether the bar background should be opaque
+     required property bool opaqueBar
+@@ -68,13 +70,37 @@
+     // ~~~~
+     // navigation panel actions
+ 
++    // Familiar order is Back (shell only), Home, Recents. Do not close apps to emulate Back.
++    leftAction: familiarStyle ? shellBackAction : taskSwitcherAction
++    rightAction: familiarStyle ? taskSwitcherAction : closeAppAction
++
++    MobileShell.NavigationPanelAction {
++        id: shellBackAction
++        enabled: MobileShellState.ShellDBusClient.isActionDrawerOpen
++                 || Keyboards.KWinVirtualKeyboard.visible
++                 || MobileShellState.ShellDBusClient.isTaskSwitcherVisible
++        iconSource: "go-previous-symbolic"
++        accessibleText: enabled ? i18nc("@action:button", "Back") : i18nc("@action:button", "Back unavailable in this app")
++        onTriggered: root.dismissShellSurface()
++    }
++
++    function dismissShellSurface() {
++        if (MobileShellState.ShellDBusClient.isActionDrawerOpen) {
++            MobileShellState.ShellDBusClient.closeActionDrawer();
++        } else if (Keyboards.KWinVirtualKeyboard.visible) {
++            Keyboards.KWinVirtualKeyboard.active = false;
++        } else if (MobileShellState.ShellDBusClient.isTaskSwitcherVisible) {
++            Plasmoid.triggerTaskSwitcher();
++        }
++    }
++
+     // toggle task switcher button
+-    leftAction: MobileShell.NavigationPanelAction {
++    MobileShell.NavigationPanelAction {
+         id: taskSwitcherAction
+ 
+         enabled: true
+         iconSource: "mobile-task-switcher"
+-        accessibleText: i18nc("@action:button", "Task switcher")
++        accessibleText: root.familiarStyle ? i18nc("@action:button", "Recent apps") : i18nc("@action:button", "Task switcher")
+         shrinkSize: 4
+ 
+         onTriggered: {
+@@ -87,7 +113,7 @@
+         id: homeAction
+ 
+         enabled: true
+-        iconSource: "start-here-kde"
++        iconSource: root.familiarStyle ? "go-home-symbolic" : "start-here-kde"
+         accessibleText: i18nc("@action:button", "Home")
+ 
+         onTriggered: {
+@@ -96,7 +122,7 @@
+     }
+ 
+     // close app/keyboard button
+-    rightAction: MobileShell.NavigationPanelAction {
++    MobileShell.NavigationPanelAction {
+         id: closeAppAction
+ 
+         enabled: Keyboards.KWinVirtualKeyboard.visible || WindowPlugin.WindowUtil.hasCloseableActiveWindow
+diff --git a/kcms/mobileshell/ui/main.qml b/kcms/mobileshell/ui/main.qml
+--- a/kcms/mobileshell/ui/main.qml
++++ b/kcms/mobileshell/ui/main.qml
+@@ -62,7 +62,21 @@
+                 }
+             }
+ 
+-            FormCard.FormDelegateSeparator { above: autoHidePanels; below: doubleTapWakeup }
++            FormCard.FormDelegateSeparator { above: autoHidePanels; below: familiarMobileUx }
++
++            FormCard.FormSwitchDelegate {
++                id: familiarMobileUx
++                text: i18n("Familiar mobile layout")
++                description: i18n("Larger quick settings tiles and familiar mobile navigation. Back dismisses supported shell surfaces, not arbitrary application pages.")
++                checked: ShellSettings.Settings.familiarMobileUxEnabled
++                onCheckedChanged: {
++                    if (checked !== ShellSettings.Settings.familiarMobileUxEnabled) {
++                        ShellSettings.Settings.familiarMobileUxEnabled = checked;
++                    }
++                }
++            }
++
++            FormCard.FormDelegateSeparator { above: familiarMobileUx; below: doubleTapWakeup }
+ 
+             FormCard.FormSwitchDelegate {
+                 id: doubleTapWakeup
+diff --git a/kcms/navigation/ui/main.qml b/kcms/navigation/ui/main.qml
+--- a/kcms/navigation/ui/main.qml
++++ b/kcms/navigation/ui/main.qml
+@@ -20,6 +20,9 @@
+     id: root
+ 
+     title: i18n("Navigation")
++    readonly property bool familiarButtons: ShellSettings.Settings.familiarMobileUxEnabled
++                                            && !ShellSettings.Settings.convergenceModeEnabled
++                                            && ShellSettings.Settings.navigationPanelEnabled
+ 
+     topPadding: 0
+     bottomPadding: 0
+@@ -29,6 +32,7 @@
+     ColumnLayout {
+         ListView {
+             id: tutorialView
++            visible: !root.familiarButtons
+ 
+             property int phoneWidth: Math.min(Screen.width * 0.25, gestureSelectionCard.maximumWidth * 0.65)
+             property int phoneHeight: phoneWidth * Screen.height / Screen.width
+@@ -53,7 +57,7 @@
+ 
+             property int activeTutorialIndex: currentIndex
+ 
+-            model: tutorialView.count
++            model: visible ? tutorialView.count : 0
+             delegate: Item {
+                 id: delegateItem
+ 
+@@ -125,6 +129,7 @@
+         }
+ 
+         Controls.PageIndicator {
++            visible: !root.familiarButtons
+             currentIndex: tutorialView.activeTutorialIndex
+             count: tutorialView.count
+ 
+@@ -134,7 +139,7 @@
+         FormCard.FormSectionText {
+             id: tutorialText
+             verticalAlignment: Text.AlignTop
+-            Layout.preferredHeight: textMetrics.lineSpacing * 2
++            Layout.preferredHeight: textMetrics.lineSpacing * (root.familiarButtons ? 5 : 2)
+ 
+             property bool isGestureMode: !ShellSettings.Settings.navigationPanelEnabled
+ 
+@@ -144,6 +149,9 @@
+             }
+ 
+             text: {
++                if (root.familiarButtons) {
++                    return i18nd("kcm_mobileshell", "Back dismisses supported shell surfaces; Home opens the launcher; Recent apps opens the task switcher. Close apps from the task switcher. App-specific Back is not universal.");
++                }
+                 if (isGestureMode) {
+                     switch (tutorialView.activeTutorialIndex) {
+                         case 0: return i18n("Swipe up, hold, then release to enter the Task Switcher.");
+diff --git a/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcher.qml b/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcher.qml
+--- a/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcher.qml
++++ b/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcher.qml
+@@ -495,6 +495,7 @@
+         id: gesturePanelComponent
+ 
+         MobileShell.GesturePanel {
++            inTaskSwitcher: true
+             anchors.left: parent.left
+             anchors.right: parent.right
+             anchors.bottom: parent.bottom
+@@ -503,8 +504,12 @@
+             Kirigami.Theme.colorSet: Kirigami.Theme.Complementary
+             opaqueBar: false
+ 
+-            // Trigger home action on tap
++            // On the familiar handle, Home returns to Home from Recents.
+             onHandleClicked: {
++                if (familiarStyle) {
++                    root.hide();
++                    return;
++                }
+                 if (taskList.count === 0) {
+                     root.hide();
+                 } else {
+@@ -542,9 +547,12 @@
+             leftPadding: panelSettings.navigationPanelLeftPadding
+             rightPadding: panelSettings.navigationPanelRightPadding
+ 
++            readonly property bool familiarStyle: ShellSettings.Settings.familiarMobileUxEnabled && !ShellSettings.Settings.convergenceModeEnabled
+             leftAction: MobileShell.NavigationPanelAction {
++                id: returnAction
+                 enabled: true
+-                iconSource: "mobile-task-switcher"
++                iconSource: navigationPanel.familiarStyle ? "go-previous-symbolic" : "mobile-task-switcher"
++                accessibleText: navigationPanel.familiarStyle ? i18ndc("plasma_applet_org.kde.plasma.mobile.taskpanel", "@action:button", "Back") : i18ndc("plasma_applet_org.kde.plasma.mobile.taskpanel", "@action:button", "Task switcher")
+                 shrinkSize: 4
+ 
+                 onTriggered: {
+@@ -567,17 +575,22 @@
+             // home button
+             middleAction: MobileShell.NavigationPanelAction {
+                 enabled: true
+-                iconSource: "start-here-kde"
++                iconSource: navigationPanel.familiarStyle ? "go-home-symbolic" : "start-here-kde"
++                accessibleText: i18ndc("plasma_applet_org.kde.plasma.mobile.taskpanel", "@action:button", "Home")
+                 onTriggered: root.hide()
+             }
+ 
+             // close app/keyboard button
+             rightAction: MobileShell.NavigationPanelAction {
+                 enabled: true
+-                iconSource: "mobile-close-app"
++                iconSource: navigationPanel.familiarStyle ? "mobile-task-switcher" : "mobile-close-app"
++                accessibleText: navigationPanel.familiarStyle ? i18ndc("plasma_applet_org.kde.plasma.mobile.taskpanel", "@action:button", "Recent apps") : i18ndc("plasma_applet_org.kde.plasma.mobile.taskpanel", "@action:button", "Close app")
+                 shrinkSize: 4
+-
+                 onTriggered: {
++                    if (navigationPanel.familiarStyle) {
++                        returnAction.triggered();
++                        return;
++                    }
+                     taskList.getTaskAt(root.state.currentTaskIndex).closeApp();
+                 }
+             }
+diff --git a/po/pt_BR/kcm_mobileshell.po b/po/pt_BR/kcm_mobileshell.po
+--- a/po/pt_BR/kcm_mobileshell.po
++++ b/po/pt_BR/kcm_mobileshell.po
+@@ -315,3 +315,12 @@
+ #~ msgstr ""
+ #~ "Se deve ou não sempre mostrar o botão de alternância do teclado no painel "
+ #~ "de navegação."
++
++msgid "Familiar mobile layout"
++msgstr "Layout móvel familiar"
++
++msgid "Back dismisses supported shell surfaces; Home opens the launcher; Recent apps opens the task switcher. Close apps from the task switcher. App-specific Back is not universal."
++msgstr "Voltar fecha elementos compatíveis da interface; Início abre a tela inicial; Recentes abre o seletor de tarefas. Feche aplicativos pelo seletor. Voltar dentro de aplicativos não é universal."
++
++msgid "Larger quick settings tiles and familiar mobile navigation. Back dismisses supported shell surfaces, not arbitrary application pages."
++msgstr "Blocos de configurações rápidas maiores e navegação móvel familiar. Voltar fecha elementos compatíveis da interface, não páginas de qualquer aplicativo."
+diff --git a/po/pt_BR/plasma_applet_org.kde.plasma.mobile.taskpanel.po b/po/pt_BR/plasma_applet_org.kde.plasma.mobile.taskpanel.po
+--- a/po/pt_BR/plasma_applet_org.kde.plasma.mobile.taskpanel.po
++++ b/po/pt_BR/plasma_applet_org.kde.plasma.mobile.taskpanel.po
+@@ -16,6 +16,18 @@
+ "Content-Transfer-Encoding: 8bit\n"
+ "Plural-Forms: nplurals=2; plural=(n > 1);\n"
+ "X-Generator: Lokalize 26.04.3\n"
++
++msgctxt "@action:button"
++msgid "Back"
++msgstr "Voltar"
++
++msgctxt "@action:button"
++msgid "Back unavailable in this app"
++msgstr "Voltar indisponível neste aplicativo"
++
++msgctxt "@action:button"
++msgid "Recent apps"
++msgstr "Aplicativos recentes"
+ 
+ #: qml/NavigationPanelComponent.qml:77
+ #, kde-format
+diff --git a/po/pt_BR/plasma_org.kde.plasma.private.mobileshell.po b/po/pt_BR/plasma_org.kde.plasma.private.mobileshell.po
+--- a/po/pt_BR/plasma_org.kde.plasma.private.mobileshell.po
++++ b/po/pt_BR/plasma_org.kde.plasma.private.mobileshell.po
+@@ -406,3 +406,21 @@
+ 
+ #~ msgid "Search…"
+ #~ msgstr "Pesquisar…"
++
++msgctxt "@action:button"
++msgid "Home"
++msgstr "Início"
++
++msgctxt "@action:button"
++msgid "Task switcher"
++msgstr "Seletor de tarefas"
++
++msgctxt "@action:button"
++msgid "Return to selected app"
++msgstr "Voltar ao aplicativo selecionado"
++
++msgid "Press and hold for recent apps"
++msgstr "Mantenha pressionado para ver os aplicativos recentes"
++
++msgid "Press and hold for Home"
++msgstr "Mantenha pressionado para ir ao Início"

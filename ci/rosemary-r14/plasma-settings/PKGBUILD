@@ -1,0 +1,63 @@
+# Rosemary Settings review candidate. Not official Arch package.
+pkgname=plasma-settings
+pkgver=26.12.0
+pkgrel=1.5
+pkgdesc='Touch-friendly Plasma Settings with Rosemary mobile presentation'
+arch=(aarch64)
+url='https://invent.kde.org/plasma-mobile/plasma-settings'
+license=(GPL-2.0-or-later)
+depends=(glibc hicolor-icon-theme kcmutils kconfig kcoreaddons kcrash kdbusaddons ki18n kirigami kirigami-addons kitemmodels kitemviews kservice libstdc++ qqc2-desktop-style qt6-base qt6-declarative)
+makedepends=(base-devel cmake extra-cmake-modules ninja)
+checkdepends=(dbus)
+options=('!debug')
+source=('plasma-settings-26.12.0.tar.xz' 'plasma-settings-26.12.0.tar.xz.sig' '0001-review.patch' '0002-review.patch' '0003-review.patch' '0004-review.patch' '0005-review.patch' '0006-review.patch' '0007-review.patch' '0008-review.patch' '0009-review.patch' '0010-review.patch' '0011-review.patch' '0012-review.patch')
+sha256sums=('af36de926caf9e5ac15c24cee9fe90bc02af982620b118db3e549e9adeeb69ed' 'c3c0de3512728da4c1d8196cb9cf0f7f581a57cf5c414431adaf2f9e316fb043' '04c22a730d294b1d358c10f617e580157c3fa74f4599c9c72bb0d5df7e6de95b' '40039f1fe506abd9cc8270a30eab4ddf9a3745ed51cee4a95ff3b277b7ab51f6' 'bd4101e4b5936bcf1f295926a419f3fdbbbd67fcb190a04f91de2c8954f6a23e' 'aa74a7e1cce338f40d12b0b3d9bd90b1a11bd73668bd1b33b5481af5e537a30f' 'd4b6251986e4704120070318859221b7fa59bf8e1c62f526d8b2d43f1c8d46d3' '1b6c7dc1992e823ccd31b2c4802ef925c787d62ba5274d3167793ce1a349b3c5' 'ef856bef3d2ff5aaaa18115ab32d3231e4ce361e361512e6d69c39144d747913' '757051e9b69275bdfdd57c1b1082f9b1ba59ade3afc3db87602645806f0c8ba3' '89f1607c153caae5c1bd9c8ae51155c1c8d4376a529ee77bca8278ea2805124a' 'bb2cfaf96f48bcac4c10c537728e3f567a53064da53fa6fe718951c2f98daf05' '167e68d2a0ebe40602772feb8c597a5a5e10792df8218f887cc98876539ef480' '075c21ba992bc21735be3131e6a15670d6b3445fbb71de0f1f597fe0ee48876b')
+validpgpkeys=('D81C0CB38EB725EF6691C385BB463350D6EF31EF')
+source+=('0013-review.patch' '0014-review.patch')
+sha256sums+=('9046c570503b076925f485491a827228e3155d7bf98774885be1f7162d9c204e' '17dc87b16d1a1ee1461778a237cd4371ccf95694dfd172aa368e7b202a338d6d')
+
+prepare() {
+  [[ "${ROSEMARY_ARM64_BUILDER_ADMITTED:-}" = yes && "$(uname -m)" = aarch64 && -f /.dockerenv ]] || return 1
+  cd "$srcdir/plasma-settings-$pkgver"
+  python "$startdir/../verify_source_patchset.py" "$PWD" "$startdir/PATCHED-SOURCE-MANIFEST.json" before
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0001-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0002-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0003-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0004-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0005-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0006-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0007-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0008-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0009-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0010-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0011-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0012-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0013-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0014-review.patch"
+  python "$startdir/../verify_source_patchset.py" "$PWD" "$startdir/PATCHED-SOURCE-MANIFEST.json" after
+}
+
+build() {
+    cmake -S "$srcdir/plasma-settings-$pkgver" -B "$srcdir/build" -G Ninja \
+        -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=None -DBUILD_TESTING=ON \
+        -DKDE_INSTALL_LIBDIR=lib -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
+    cmake --build "$srcdir/build" --parallel 2
+}
+
+check() {
+    local smoke="$srcdir/rosemary-settings-ctest.log"
+    if ! dbus-run-session -- env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+        QML_DISABLE_DISK_CACHE=1 ctest --test-dir "$srcdir/build" -V -R '^smoketest$' --no-tests=error > "$smoke" 2>&1; then
+        cat "$smoke"
+        return 1
+    fi
+    cat "$smoke"
+    if grep -E 'TypeError:|ReferenceError:|[Tt]ype .+ unavailable|module ".+" is not installed|failed to load component' "$smoke"; then
+        return 1
+    fi
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+}
+

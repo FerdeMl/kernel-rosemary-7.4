@@ -1,0 +1,248 @@
+--- a/src/backend.cpp
++++ b/src/backend.cpp
+@@ -20,7 +20,7 @@
+  data=f.read(cap+1);return f.error()==QFileDevice::NoError&&data.size()<=cap&&!data.isEmpty();
+ }
+ bool valid(const QByteArray &data){QJsonParseError err;auto j=QJsonDocument::fromJson(data,&err);
+- return data.size()<=cap&&err.error==QJsonParseError::NoError&&j.isObject()&&j.object().value("version").toInt()==1;}
++ return data.size()<=cap&&err.error==QJsonParseError::NoError&&j.isObject()&&(j.object().value("version").toInt()==1||j.object().value("version").toInt()==2);}
+ }
+ Backend::Backend(bool demoMode,QObject*parent):QObject(parent),m_demo(demoMode),m_dir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)){}
+ QStringList Backend::languages() const{
+--- a/ui/Library.js
++++ b/ui/Library.js
+@@ -27,5 +27,13 @@
+ function supportedInput(route){return ["arm64","i386","amd64","win32","win64"].includes(route)}
+ function validPrefs(rows,map){if(!map||typeof map!=="object"||Array.isArray(map)||Object.keys(map).length>128)return false;return Object.keys(map).every(function(id){var r=rows.find(function(x){return x.id===id}),p=map[id];if(!r||!p||!["auto","balanced","power-saver","performance"].includes(p.energy))return false;return (r.route==="winarm64"?p.runtime==="auto":Runtime.canSelect(r.route,p.runtime))&&Hud.valid(p.hud,r.route==="android")})}
+ function defaults(route){return {runtime:"auto",energy:"auto",hud:Hud.preset("simple",route==="android")}}
+-function snapshot(rows,prefs,lib,assign,demo){if(!rowsOk(rows,demo)||!validPrefs(rows,prefs))return null;var controls=Controls.encode(lib,assign);if(controls===null)return null;var keys=Object.keys(assign);if(!keys.every(function(k){return rows.some(function(r){return supportedInput(r.route)&&k===r.id+"|"+r.route})}))return null;return JSON.stringify({version:1,rows:rows,prefs:prefs,controls:controls})}
+-function restore(text,demo){try{var d=JSON.parse(text);if(d.version!==1)return null;var ctr=Controls.decode(d.controls);return ctr&&snapshot(d.rows,d.prefs,ctr.library,ctr.assignments,demo)!==null?{rows:d.rows,prefs:d.prefs,library:ctr.library,assignments:ctr.assignments}:null}catch(e){return null}}
++// V2 global defaults are route-scoped preferences only; existing titles retain their overrides.
++function globalDefaults(){var out={};routes.forEach(function(r){out[r]=defaults(r)});return out}
++function validGlobalPrefs(map){if(!map||typeof map!=="object"||Array.isArray(map)||Object.keys(map).length!==routes.length)return false;
++ return Object.keys(map).every(function(r){var p=map[r];return routes.includes(r)&&p&&typeof p==="object"&&Object.keys(p).length===3&&["auto","balanced","power-saver","performance"].includes(p.energy)&&(r==="winarm64"?p.runtime==="auto":Runtime.canSelect(r,p.runtime))&&Hud.valid(p.hud,r==="android")})}
++function snapshot(rows,prefs,lib,assign,demo,globalPrefs){if(!rowsOk(rows,demo)||!validPrefs(rows,prefs))return null;var controls=Controls.encode(lib,assign);if(controls===null)return null;var keys=Object.keys(assign);if(!keys.every(function(k){return rows.some(function(r){return supportedInput(r.route)&&k===r.id+"|"+r.route})}))return null;
++ if(globalPrefs===undefined)return JSON.stringify({version:1,rows:rows,prefs:prefs,controls:controls});
++ if(!validGlobalPrefs(globalPrefs))return null;return JSON.stringify({version:2,rows:rows,prefs:prefs,controls:controls,globalPrefs:globalPrefs})}
++function restore(text,demo){try{var d=JSON.parse(text);if(d.version!==1&&d.version!==2)return null;
++ var g=d.version===1?globalDefaults():d.globalPrefs;if(!validGlobalPrefs(g))return null;var ctr=Controls.decode(d.controls);
++ return ctr&&snapshot(d.rows,d.prefs,ctr.library,ctr.assignments,demo,g)!==null?{rows:d.rows,prefs:d.prefs,library:ctr.library,assignments:ctr.assignments,globalPrefs:g}:null}catch(e){return null}}
+--- a/ui/Main.qml
++++ b/ui/Main.qml
+@@ -17,17 +17,21 @@
+  property bool writable:false
+  property var rows:[]
+  property var prefs:({})
++ property var globalPrefs:Lib.globalDefaults()
++ property string settingsRoute:"arm64"
+  property var controlLibrary:Controls.seeds()
+  property var assignments:({})
+  property string currentId:""
+  readonly property var currentGame:rows.find(function(r){return r.id===currentId})||null
+  readonly property string route:currentGame?currentGame.route:""
+- readonly property bool androidRoute:route==="android"
++ readonly property bool globalSection:["settings","globalRuntime","globalHud","catalog"].includes(section)
++ readonly property string preferenceRoute:globalSection?settingsRoute:route
++ readonly property bool androidRoute:preferenceRoute==="android"
+  readonly property bool inputRoute:Lib.supportedInput(route)
+- readonly property var pref:currentGame?(prefs[currentId]||Lib.defaults(route)):Lib.defaults("arm64")
++ readonly property var pref:globalSection?(globalPrefs[settingsRoute]||Lib.defaults(settingsRoute)):currentGame?(prefs[currentId]||globalPrefs[route]||Lib.defaults(route)):Lib.defaults("arm64")
+  readonly property var hudPrefs:pref.hud
+  readonly property var selectedSlots:!inputRoute?({}):(assignments[currentId+"|"+route]||Controls.defaults(currentGame.example&&currentGame.title==="SuperTuxKart"))
+- readonly property var runtimeView:currentGame?Runtime.view(route,pref.runtime):null
++ readonly property var runtimeView:(currentGame||globalSection)?Runtime.view(preferenceRoute,pref.runtime):null
+  property string section:"library"
+  property string category:"all"
+  property string searchText:""
+@@ -38,23 +42,25 @@
+  function t(pt,en){return uiLocale==="pt"?pt:en}
+  function tr(k){return L.t(k,uiLocale)}
+  function msg(pt,en){notice=t(pt,en);msgTimer.restart()}
+- function persist(r,p,c,a){if(!writable){msg("Biblioteca somente para leitura.","Library is read-only.");return false}
+-   var text=Lib.snapshot(r,p,c,a,isDemo);if(text===null){msg("A alteração não pôde ser validada.","This change could not be validated.");return false}
++ function persist(r,p,c,a,g){if(!writable){msg("Biblioteca somente para leitura.","Library is read-only.");return false}
++   if(g===undefined)g=globalPrefs;var text=Lib.snapshot(r,p,c,a,isDemo,g);if(text===null){msg("A alteração não pôde ser validada.","This change could not be validated.");return false}
+    var res=gameBridge.writeState(text);if(!res.ok){msg(res.code==="changed"?"A biblioteca foi alterada em outra janela. Reabra antes de salvar.":"Não foi possível salvar. Nada foi substituído.",res.code==="changed"?"Another window changed this library. Reopen it before saving.":"Cannot save. Nothing was replaced.");return false}
+-   rows=r;prefs=p;controlLibrary=c;assignments=a;return true
++   rows=r;prefs=p;controlLibrary=c;assignments=a;globalPrefs=g;return true
+  }
+- function updatePref(changes){if(!currentGame)return false;var next=Object.assign({},prefs);next[currentId]=Object.assign({},pref,changes);return persist(rows,next,controlLibrary,assignments)}
++ function updatePref(changes){if(globalSection){var g=Object.assign({},globalPrefs);g[settingsRoute]=Object.assign({},pref,changes);return Lib.validGlobalPrefs(g)&&persist(rows,prefs,controlLibrary,assignments,g)}if(!currentGame)return false;var next=Object.assign({},prefs);next[currentId]=Object.assign({},pref,changes);return persist(rows,next,controlLibrary,assignments)}
+  function updateHud(p){return Hud.valid(p,androidRoute)&&updatePref({hud:p})}
+- function setRuntime(id){return Runtime.canSelect(route,id)&&updatePref({runtime:id})}
++ function setRuntime(id){return Runtime.canSelect(preferenceRoute,id)&&updatePref({runtime:id})}
+  function assignControl(style,id){if(!inputRoute)return false;var p=Controls.select(controlLibrary,selectedSlots,style,id);if(!p)return false;var next=Object.assign({},assignments);next[currentId+"|"+route]=p;return persist(rows,prefs,controlLibrary,next)}
+  function editControl(style){if(!inputRoute)return;var p=Controls.get(controlLibrary,selectedSlots[style]);if(!p)return;editingStyle=style;draft=Controls.clone(p);draftName=((p.name||L.label(p,uiLocale))+" · "+tr("copy")).slice(0,48).trim();editError="";section="editor"}
+  function saveDraft(){var copy=Controls.saveCopy(controlLibrary,draft,draftName.trim());if(!copy){editError=tr("invalid");return false}
+   var slots=Controls.select(copy.library,selectedSlots,editingStyle,copy.profile.id);if(!slots)return false;var next=Object.assign({},assignments);next[currentId+"|"+route]=slots;
+   if(!persist(rows,prefs,copy.library,next))return false;draft=null;section="profiles";return true}
+  function cancelDraft(){draft=null;section="profiles"}
+- function closeProfiles(){draft=null;section="details"}
+- function goBack(){if(section==="editor"){cancelDraft();return}if(["profiles","runtime","hud"].includes(section)){closeProfiles();return}section="library";currentId="";observed=null;chosenFile=""}
++ function closeProfiles(){draft=null;section=globalSection?"settings":"details"}
++ function goBack(){if(["globalRuntime","globalHud"].includes(section)){section="settings";return}if(["settings","catalog"].includes(section)){section="library";return}if(section==="editor"){cancelDraft();return}if(["profiles","runtime","hud"].includes(section)){closeProfiles();return}section="library";currentId="";observed=null;chosenFile=""}
+  function showGame(id){if(!rows.some(function(x){return x.id===id}))return;currentId=id;section="details"}
++ function openSettings(){currentId="";section="settings"}
++ function openCatalog(){currentId="";section="catalog"}
+  function openImport(){observed=null;chosenFile="";importTitle="";section="import"}
+  function inspectChosen(url){chosenFile=url;observed=gameBridge.inspect(url);importTitle=observed.ok?String(observed.fileName).replace(/\.(exe|apk|bin)$/i,"").slice(0,96):""}
+  function confirmImport(){if(!observed||!observed.ok||!Lib.safeTitle(importTitle.trim())||!writable)return false;
+@@ -63,17 +69,19 @@
+   var r={id:m.id,title:importTitle.trim(),route:m.route,source:m.source,example:false};if(!persist(rows.concat([r]),prefs,controlLibrary,assignments))return false;showGame(r.id);observed=null;chosenFile="";return true}
+  function restore(){var d=gameBridge.readState();if(!d.ok){msg("Arquivo local ilegível; gravação bloqueada.","Unreadable local file; writes blocked.");return}if(!d.text){rows=isDemo?Lib.examples():[];writable=true;return}
+   var old=Lib.restore(d.text,isDemo);if(!old){msg("Dados incompatíveis; a biblioteca foi preservada.","Incompatible data; your library was preserved.");return}
+-  rows=old.rows;prefs=old.prefs;controlLibrary=old.library;assignments=old.assignments;writable=true}
++  rows=old.rows;prefs=old.prefs;controlLibrary=old.library;assignments=old.assignments;globalPrefs=old.globalPrefs;writable=true}
+  Component.onCompleted:restore()
+  Shortcut{sequence:"Escape";enabled:app.section!=="library"&&!picker.visible;onActivated:app.goBack()}
+  FileDialog{id:picker;objectName:"nativeFilePicker";title:app.t("Escolher jogo","Choose a game");fileMode:FileDialog.OpenFile;onAccepted:app.inspectChosen(selectedFile)}
+  Item{anchors.fill:parent;anchors.margins:app.section==="editor"?3:(app.width<600?14:26)
+-  Loader{anchors.fill:parent;sourceComponent:({library:homeComp,details:detailComp,import:importComp,profiles:profilesComp,hud:hudComp,runtime:runtimeComp,editor:editorComp})[app.section]||homeComp}
++  Loader{anchors.fill:parent;sourceComponent:({library:homeComp,details:detailComp,import:importComp,profiles:profilesComp,hud:hudComp,runtime:runtimeComp,globalRuntime:runtimeComp,globalHud:hudComp,settings:settingsComp,catalog:catalogComp,editor:editorComp})[app.section]||homeComp}
+  }
+  Component{id:homeComp;Collection{host:app}}
+  Component{id:detailComp;Details{host:app}}
+  Component{id:importComp;ImportPage{host:app;onChoose:picker.open()}}
+  Component{id:runtimeComp;RuntimePage{host:app}}
++ Component{id:settingsComp;GlobalSettingsPage{host:app}}
++ Component{id:catalogComp;TestCatalogPage{host:app}}
+  Component{id:profilesComp;Old.ProfilePanel{surfaceItem:app}}
+  Component{id:editorComp;Old.VisualEditor{surfaceItem:app}}
+  Component{id:hudComp;Old.TelemetryPanel{surfaceItem:app}}
+--- a/ui/Collection.qml
++++ b/ui/Collection.qml
+@@ -19,6 +19,10 @@
+   RowLayout{Layout.fillWidth:true;spacing:8
+    Text{Layout.fillWidth:true;text:page.t("Biblioteca","Library");font.pixelSize:page.compact?34:42;font.weight:Font.DemiBold;color:"#eef4ed";elide:Text.ElideRight}
+    Action{objectName:"addButton";text:page.t("+  Adicionar","+  Add game");filled:true;enabled:page.host.writable;onClicked:page.host.openImport()}
++  }
++  RowLayout{Layout.fillWidth:true;spacing:8
++   Action{objectName:"globalSettingsButton";Layout.fillWidth:true;text:page.t("Configurações","Settings");onClicked:page.host.openSettings()}
++   Action{objectName:"testCatalogButton";Layout.fillWidth:true;text:page.t("Catálogo de testes","Test catalogue");onClicked:page.host.openCatalog()}
+   }
+   C.TextField{id:search;objectName:"searchField";Layout.fillWidth:true;Layout.preferredHeight:43;leftPadding:15;rightPadding:12;font.pixelSize:14;color:"#f3f5ef";placeholderTextColor:"#9eada3";selectByMouse:true;placeholderText:page.t("Buscar por nome, sistema ou arquitetura","Search by name, system or architecture");text:page.host.searchText;onTextEdited:page.host.searchText=text
+    background:Rectangle{radius:10;color:"#19251f";border.color:search.activeFocus?"#a9e8ad":"#334139"}
+--- a/ui/RuntimePage.qml
++++ b/ui/RuntimePage.qml
+@@ -12,7 +12,7 @@
+   Action{text:p.t("‹  Voltar","‹  Back");flatTone:true;onClicked:p.host.goBack()}
+   C.ScrollView{id:sc;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;contentWidth:availableWidth
+    ColumnLayout{width:sc.availableWidth;spacing:12
+-    Text{text:p.t("AMBIENTE DO JOGO","GAME ENVIRONMENT");font.pixelSize:11;font.letterSpacing:1.4;color:"#b3dfbb"}
++    Text{text:p.host.globalSection?p.t("PADRÃO DO SISTEMA","SYSTEM DEFAULT"):p.t("AMBIENTE DO JOGO","GAME ENVIRONMENT");font.pixelSize:11;font.letterSpacing:1.4;color:"#b3dfbb"}
+     Text{Layout.fillWidth:true;text:p.t("Versões e compatibilidade","Versions and compatibility");font.pixelSize:p.width<550?27:36;font.weight:Font.DemiBold;color:"#f0f4ec";wrapMode:Text.Wrap}
+     Text{Layout.fillWidth:true;wrapMode:Text.Wrap;font.pixelSize:14;color:"#b9c7bb";text:p.v?p.t("Escolha a versão preferida. A escolha não instala nem ativa o ambiente.","Choose your preferred version. Selecting it does not install or activate a runtime."):p.t("Formato identificado, mas esta arquitetura ainda não tem rota configurada.","Format recognized; no runtime route has been configured for this architecture.")}
+     Repeater{model:p.v?p.v.options:[];delegate:Rectangle{
+--- /dev/null
++++ b/ui/GlobalSettingsPage.qml
+@@ -0,0 +1,24 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++import QtQuick
++import QtQuick.Controls as C
++import QtQuick.Layouts
++import "Library.js" as Lib
++Item {
++ id:page; required property var host
++ function t(p,e){return host.t(p,e)}
++ ColumnLayout { anchors.fill:parent; spacing:12
++  Action { text:page.t("< Biblioteca","< Library"); flatTone:true; onClicked:page.host.goBack() }
++  C.ScrollView { id:sc; Layout.fillWidth:true; Layout.fillHeight:true; clip:true; contentWidth:availableWidth
++   ColumnLayout { width:sc.availableWidth; spacing:12
++    Text { text:page.t("Configurações globais","Global settings"); font.pixelSize:30; color:"#f0f4ec"; wrapMode:Text.Wrap }
++    Text { Layout.fillWidth:true; color:"#b9c7bb"; wrapMode:Text.Wrap; text:page.t("Padrão por arquitetura. Jogos já personalizados mantêm suas preferências. Nenhuma opção instala ou executa componentes.","Defaults by architecture. Customized games retain their preferences. No option installs or executes components.") }
++    C.ComboBox { id:arch; objectName:"globalArchitecture"; Layout.fillWidth:true; model:Lib.routes.map(r=>Lib.platform(r)+" / "+Lib.tag(r)); currentIndex:Lib.routes.indexOf(page.host.settingsRoute); onActivated:i=>page.host.settingsRoute=Lib.routes[i] }
++    Action { objectName:"globalRuntime"; Layout.fillWidth:true; text:page.t("Proton, Wine e FEX / versões","Proton, Wine and FEX / versions"); onClicked:page.host.section="globalRuntime" }
++    Action { objectName:"globalHud"; Layout.fillWidth:true; text:page.host.androidRoute?page.t("Métricas Android / sistema","Android / host metrics"):page.t("Configurar MangoHud","Configure MangoHud"); onClicked:page.host.section="globalHud" }
++    Text { text:page.t("Energia solicitada","Requested power profile"); color:"#dce9dd"; font.pixelSize:14 }
++    C.ComboBox { objectName:"globalEnergy"; Layout.fillWidth:true; enabled:page.host.writable; model:[page.t("Usar o sistema","Use system"),page.t("Equilibrado","Balanced"),page.t("Economia","Power saver"),page.t("Desempenho","Performance")]; currentIndex:Math.max(0,["auto","balanced","power-saver","performance"].indexOf(page.host.pref.energy)); onActivated:i=>page.host.updatePref({energy:["auto","balanced","power-saver","performance"][i]}) }
++    Text { Layout.fillWidth:true; color:"#b6c7b9"; wrapMode:Text.Wrap; text:page.t("Versões ativas, instalação e atualização permanecem bloqueadas até validação independente. Preferências não alteram o dispositivo automaticamente.","Active versions, installation and updates remain blocked until independent validation. Preferences do not automatically change the device.") }
++   }
++  }
++ }
++}
+--- /dev/null
++++ b/ui/TestCatalogData.js
+@@ -0,0 +1,54 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// Official public release metadata; not an install or runtime claim.
++var rows=[
++  {
++    "route": "android",
++    "platform": "Android APK (all architectures, inspect ARM64 entry)",
++    "officialAsset": "SuperTuxKart-1.5.apk",
++    "version": "1.5",
++    "bytes": 183727403,
++    "digest": "sha256:e1f2f49152abfb8f3ed0ced47981e84096758bff9758563aa3b917111a2a3cbd",
++    "origin": "https://github.com/supertuxkart/stk-code/releases/download/1.5/SuperTuxKart-1.5.apk",
++    "historicalNativeMedia": false
++  },
++  {
++    "route": "arm64",
++    "platform": "Linux ARM64 native",
++    "officialAsset": "SuperTuxKart-1.5-linux-arm64.tar.gz",
++    "version": "1.5",
++    "bytes": 734267951,
++    "digest": "sha256:961b4b691b44547cdcada7ba39dad1561a6e7e766c90b22ca2df1fa18aa2e477",
++    "origin": "https://github.com/supertuxkart/stk-code/releases/download/1.5/SuperTuxKart-1.5-linux-arm64.tar.gz",
++    "historicalNativeMedia": true
++  },
++  {
++    "route": "i386",
++    "platform": "Linux x86 (i386)",
++    "officialAsset": "SuperTuxKart-1.5-linux-x86.tar.gz",
++    "version": "1.5",
++    "bytes": 735512814,
++    "digest": "sha256:b13e7b8e7455ed66b8a82f29d7f7ce4f05df7a533ae9f45c91d7d0bea32a38eb",
++    "origin": "https://github.com/supertuxkart/stk-code/releases/download/1.5/SuperTuxKart-1.5-linux-x86.tar.gz",
++    "historicalNativeMedia": false
++  },
++  {
++    "route": "amd64",
++    "platform": "Linux x64 (x86_64)",
++    "officialAsset": "SuperTuxKart-1.5-linux-x86_64.tar.gz",
++    "version": "1.5",
++    "bytes": 735211939,
++    "digest": "sha256:57090b6c2163eb691f20104ae9712204acbb4e8341059dee0a5ff5315efc401b",
++    "origin": "https://github.com/supertuxkart/stk-code/releases/download/1.5/SuperTuxKart-1.5-linux-x86_64.tar.gz",
++    "historicalNativeMedia": false
++  },
++  {
++    "route": "win64",
++    "platform": "Windows x64",
++    "officialAsset": "SuperTuxKart-1.5-installer-x86_64.exe",
++    "version": "1.5",
++    "bytes": 723247478,
++    "digest": "sha256:a1260ebb73dd9da13ec3e37f526f29e494b3b66c00c05fd70767b30a4497d95e",
++    "origin": "https://github.com/supertuxkart/stk-code/releases/download/1.5/SuperTuxKart-1.5-installer-x86_64.exe",
++    "historicalNativeMedia": false
++  }
++]
+--- /dev/null
++++ b/ui/TestCatalogPage.qml
+@@ -0,0 +1,26 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++import QtQuick
++import QtQuick.Controls as C
++import QtQuick.Layouts
++import "TestCatalogData.js" as Catalogue
++Item {
++ id:page; required property var host
++ function t(p,e){return host.t(p,e)}
++ ColumnLayout{anchors.fill:parent;spacing:12
++  Action{text:page.t("< Biblioteca","< Library");flatTone:true;onClicked:page.host.goBack()}
++  Text{Layout.fillWidth:true;text:page.t("SuperTuxKart 1.5 – catálogo de testes","SuperTuxKart 1.5 – test catalogue");font.pixelSize:25;color:"#f0f4ec";wrapMode:Text.Wrap}
++  Text{Layout.fillWidth:true;text:page.t("Referências oficiais; nenhuma instalação, arquitetura ou execução é inferida pela lista.","Official references; no installation, architecture or execution is inferred from this list.");color:"#b9c7bb";wrapMode:Text.Wrap}
++  C.ScrollView{id:sc;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;contentWidth:availableWidth
++   ColumnLayout{width:sc.availableWidth;spacing:8
++    Repeater{model:Catalogue.rows;delegate:Rectangle{required property var modelData;Layout.fillWidth:true;implicitHeight:content.implicitHeight+20;radius:10;color:"#1b2720"
++     ColumnLayout{id:content;anchors.left:parent.left;anchors.right:parent.right;anchors.margins:10;anchors.verticalCenter:parent.verticalCenter;spacing:4
++      Text{Layout.fillWidth:true;text:modelData.platform;color:"#edf3ea";wrapMode:Text.Wrap;font.pixelSize:15;font.bold:true}
++      Text{Layout.fillWidth:true;text:modelData.officialAsset+" · "+Math.round(modelData.bytes/1048576)+" MiB";color:"#b8c9bb";wrapMode:Text.Wrap;font.pixelSize:12;textFormat:Text.PlainText}
++      Text{Layout.fillWidth:true;text:modelData.historicalNativeMedia?page.t("Mídia nativa anteriormente conferida; estado ativo não verificado.","Native media previously verified; live state not verified."):page.t("Referência oficial; instalação e execução pendentes.","Official reference; installation and execution pending.");color:"#b8c9bb";wrapMode:Text.Wrap;font.pixelSize:12}
++      Action{Layout.fillWidth:true;text:page.t("Configurar padrão desta arquitetura","Configure this architecture default");onClicked:{page.host.settingsRoute=modelData.route;page.host.section="settings"}}
++     }
++    }}
++   }
++  }
++ }
++}

@@ -1,0 +1,16 @@
+--- a/src/qml/Main.qml
++++ b/src/qml/Main.qml
+@@ -70,9 +70,10 @@
+             return 0;
+         }
+         // Do not discard a KCM's unapplied changes via the global shell route.
+-        if (loadedKCMPage && pageStack.currentItem === loadedKCMPage
+-            && loadedKCMPage.kcm && !loadedKCMPage.kcm.supportsInstantApply
+-            && loadedKCMPage.kcm.needsSave) {
++        const shownPage = pageStack.currentItem;
++        const shownModule = loadedKCMPage && shownPage && shownPage.kcm === loadedKCMPage.kcm
++            ? loadedKCMPage.kcm : null;
++        if (shownModule && !shownModule.supportsInstantApply && shownModule.needsSave) {
+             console.info("ROSEMARY_BACK settings: unapplied");
+             return 0;
+         }

@@ -1,0 +1,88 @@
+{
+  "changed": {
+    "kcms/kcm_connections/kcm.cpp": {
+      "preimage": "c9b4e6d7d0b4b5c464bce3e27c6e0722f07302ace5f5d47ba0b1e33fdfd7a860",
+      "patchedSourceSha256": "5c0188571ce8bb73312dbe07fdd55308b959a8cc37bc7ce9e3b37ad237254b65"
+    },
+    "kcms/kcm_hotspot/ui/main.qml": {
+      "preimage": "66922ea10c83f6efcc27e5fbabd00f0c3f95a6763eeb47996442318f946637e3",
+      "patchedSourceSha256": "7bd37deef3e5485a30074598c96bc7a71763af13cfe2ef8ae6a54430daeda809"
+    },
+    "kcms/kcm_wifi_mobile/ui/ConnectionInfo.qml": {
+      "preimage": "76aecf7e77585a81d52f48fc97bcf87ff56e91faab407b2645371608459c961d",
+      "patchedSourceSha256": "75ac7773af58294f563c04750bc0024ff981544f45fb89227d8a8adc18ef7021"
+    },
+    "kcms/kcm_wifi_mobile/ui/MorePage.qml": {
+      "preimage": "f55aa5a3ed7b827e81272a579ddba2b745efe0a2082d4627df71b9a608fff514",
+      "patchedSourceSha256": "4783a8e31c0b7761991601414e4ff4b8c69243b25c860c819ae87eeed7c6fe8d"
+    },
+    "kcms/kcm_wifi_mobile/ui/NetworkSettings.qml": {
+      "preimage": "2a6b66b36eeb24d3c56b0762478cd9f904b22f69fa2c19f0c70078f4dead00d7",
+      "patchedSourceSha256": "f29842cf077e0e5cbab8969a608b2d1314271a70b5545d864b558a7589ce7103"
+    },
+    "kcms/kcm_wifi_mobile/ui/main.qml": {
+      "preimage": "000d8034d37f2d5490341da3ddf295bf8cc2b7c6758a35fa4fd4d9f610ea2a98",
+      "patchedSourceSha256": "196ca155b22beb9013859a519a4322f7c8e362fd253b9b3779b117185ad370c7"
+    },
+    "kcms/kcm_wifi_mobile/wifisettings.cpp": {
+      "preimage": "22909b336d8058db8bd0cb7de58bce20b7949811a23f74cd4f477ba00581dde2",
+      "patchedSourceSha256": "6a5f81f7cd0cb0bd9da4500eb65527f4d54b3e3ed7e68b65bcf6db975c9a14a4"
+    },
+    "kcms/kcm_wifi_mobile/wifisettings.h": {
+      "preimage": "586efd4d98311312b70f0a9f463d9899e572a9e1bea2656089c443c1dc2836ed",
+      "patchedSourceSha256": "c53a991591485b83bb97db88e0c7d40ed58717c0e04b520d03b0a7eba430c283"
+    },
+    "libs/editor/CMakeLists.txt": {
+      "preimage": "f60c64c564467c4fefed76cf4cd674d3dd9298908206b7b129f182684c6ff86b",
+      "patchedSourceSha256": "25e66565f6765bf97e75e70d99c0da922639eb929034edd4d6c0ebfb60dfb8ec"
+    },
+    "libs/editor/vpnuiplugin.cpp": {
+      "preimage": "bdf8fb2a247c567a9f382efbb3c91800e188502421cb7213ba01331821e40e3d",
+      "patchedSourceSha256": "079d5fe76a2ef4c1cf5e1ae08be630c46dc63cddbe42a7bdd62944042f581c7c"
+    },
+    "libs/editor/vpnuiplugin.h": {
+      "preimage": "f63801660a57155001e9b23e4dd774e5d00c55c6f84a75600ed2761988387785",
+      "patchedSourceSha256": "f1cde62e3ee62054add58a5ea065286d76baffabecba4368a94a1f321515ab0e"
+    },
+    "libs/handler.cpp": {
+      "preimage": "f7b92c911333bdf0905ad929b8a1ea80fa095c940f8309dca9db83efae2b268e",
+      "patchedSourceSha256": "f18e386af545ab9871cf95f5f035658c622f79424b1a8090049fed2501105ec6"
+    },
+    "libs/handler.h": {
+      "preimage": "2d47bdea4b851d39907063a5cee23595f9f83ce724601ab8fa07d9ebadf64346",
+      "patchedSourceSha256": "6639d704ad08ca91143e4fd7e6d0a2e0a845092f2dbd4b0a0010ca76fde209fe"
+    },
+    "libs/models/creatableconnectionsmodel.cpp": {
+      "preimage": "07998cc8d692ab183ae417fa3f7aa2af409db22f68159b8c51fd834066848ee7",
+      "patchedSourceSha256": "9f6b3827e1a50d9d6e5cec193aad952412d2c74e42e0487a69b950bf667399bb"
+    },
+    "libs/models/mobileproxymodel.cpp": {
+      "preimage": "9703db87b29d7ccadd54f85c108d63178e1df9394391896f6a5203d634068ff6",
+      "patchedSourceSha256": "560a3f09f44188c7599209e1fa5091b90efd1d41b681ddf693e44397bd5d65ed"
+    },
+    "libs/models/mobileproxymodel.h": {
+      "preimage": "731ef86ad2bd6ca4d509db3f5ca7b4ba89e3bf98de43f3d4b6806df84f63214a",
+      "patchedSourceSha256": "ded5f9e95b98e3fb7e6b88553b032920f6f6239e4a8b0b0aae4a71aa3c3f8cfc"
+    },
+    "libs/models/networkmodel.cpp": {
+      "preimage": "2b6fa665944729e8cde9f20063ff7eefd82c4e65f2674ec1e4463c2b687a6a2f",
+      "patchedSourceSha256": "ad0f1b43fa34e55d287f82c8c82401378878bb0151e23303b5fdd0e46bd62fe7"
+    },
+    "libs/qml/ConnectionItemDelegate.qml": {
+      "preimage": "d0e7862aa2ab6b593eab2938a4d8e8c3b25da783761ad8a4494c6de18f72b552",
+      "patchedSourceSha256": "62a3102546fe449a8fe3428db128df6694b82904d836e06d2bc4c8529a6eb8c0"
+    },
+    "po/pt_BR/kcm_mobile_hotspot.po": {
+      "preimage": "307b3c7bb22d0618db538512fecc9e9e896ba26a72811d75c10bcf27bf25bd9a",
+      "patchedSourceSha256": "73d2783633cc687ec2ee9c79bb38fe92a77cef8e344e6e28c58c99eb64ab66cc"
+    },
+    "po/pt_BR/kcm_mobile_wifi.po": {
+      "preimage": "b9fc261d6e9aa28ccf5a3209b582843f2355a90283aefc9763350c42094b0af4",
+      "patchedSourceSha256": "c5cb888e3886caff1051af15777dab14a0927787f1fc75ddab2d3fc18e08d92b"
+    },
+    "po/pt_BR/plasmanetworkmanagement-libs.po": {
+      "preimage": "c6628d5fa8a41a92527f2d736c3045bcd60157c33a296f349261d505c78dc1d3",
+      "patchedSourceSha256": "d2eee2d424a90656ae9e636d04c573cf9654eb1ee317b32a73efda769d011abe"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "kcms/colors/CMakeLists.txt": "2e210249b68b56c0c937e630257f66115a7e4f291d2aca0b3a014940cf1f4ff0",
+  "kcms/colors/plasma-apply-colorscheme.cpp": "0ef5ccef867e8f4eb2975bb9177a3bb17a36136ed27d4f47d938a5946b8e5e04",
+  "kcms/colors/colorsapplicator.cpp": "85dd157b2c60f4050e4e1f7e1b71ce28c9b0035661e16855599c5c27d05e7e4c",
+  "kcms/colors/colorsapplicator.h": "0a84d1ae9b7cd2600d2c0c8277652bc63153d123f6055eaf80c62fb680bfa459",
+  "kcms/colors/colorsmodel.cpp": "9b76dec8cb2211c5b99bb8760fa0b88cfd2d044a12f182b51cd5b713aefd94ce",
+  "kcms/colors/colorsmodel.h": "8fd7f2e77059a074e17a7dfade4fc8feb7f49201accaa1584aa0ba02ff8484f2",
+  "kcms/colors/accentColorService/accentColorService.cpp": "1a3955f345f97382eeb55561a01f6265d50675913c8887b8e6fb4267049909ac",
+  "kcms/colors/accentColorService/accentColorService.h": "3590c1b6e010c263f3fdf3ef200d3a2e4f6cf71ac51d54c97109dc16652b16a1",
+  "kcms/colors/accentColorService/accentColorService.json": "0b51191ebe1df1f44e9de84499fcc9408f9a59d64b075e18d9b006674cf54653",
+  "kcms/colors/colorssettings.kcfg": "754a0d0d02733caac7c55615039e2ee22eabfa123f6197944a390b5bbfd444c7",
+  "kcms/colors/colorssettings.kcfgc": "4a2d59f5c6b216fc71048f5c5fcd84bb015135419362cfd7293c96b6bbbcf8ad",
+  "kcms/kcms-common.cpp": "5f9a6c1adf45db050308a2e16c398411be9a199aeceb1c5707634e9ee01a8c92",
+  "kcms/kcms-common_p.h": "26bfa9d9864d61fafaa1c2a3d5921eeb5ac99a76b474ffa98c9c31ac419b9317"
+}

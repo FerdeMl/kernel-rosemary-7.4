@@ -1,0 +1,247 @@
+diff --git a/containments/homescreens/folio/qml/AppDrawer.qml b/containments/homescreens/folio/qml/AppDrawer.qml
+--- a/containments/homescreens/folio/qml/AppDrawer.qml
++++ b/containments/homescreens/folio/qml/AppDrawer.qml
+@@ -10,12 +10,17 @@
+ import org.kde.kirigami as Kirigami
+ 
+ import org.kde.plasma.private.mobileshell as MobileShell
++import org.kde.plasma.private.mobileshell.shellsettingsplugin as ShellSettings
+ import plasma.applet.org.kde.plasma.mobile.homescreen.folio as Folio
+ 
+ import 'private'
+ 
+ Item {
+     id: root
++    readonly property bool familiarStyle: ShellSettings.Settings.familiarMobileUxEnabled && !ShellSettings.Settings.convergenceModeEnabled
++    readonly property bool retainDrawerLayers: folio.HomeScreenState.appDrawerOpenProgress > 0
++                                               || folio.HomeScreenState.isDraggingDelegate
++                                               || (!!homeScreen && homeScreen.dropAnimationRunning)
+     required property Folio.HomeScreen folio
+ 
+     property var homeScreen
+@@ -172,7 +177,7 @@
+                 }
+             }
+ 
+-            layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
++            layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software && (!root.familiarStyle || root.retainDrawerLayers)
+             layer.effect: OpacityMask {
+                 invert: true
+ 
+@@ -238,6 +243,7 @@
+             clip: true
+ 
+             layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
++                           && (!root.familiarStyle || categoryAppGridItem.opened || categoryAppGridItem.animationProgress > 0 || categoryAppGridItem.keepVisibleForDrag)
+             layer.effect: OpacityMask {
+                 maskSource: Rectangle {
+                     id: categoryAppGridMask
+diff --git a/containments/homescreens/folio/qml/AppDrawerAppGrid.qml b/containments/homescreens/folio/qml/AppDrawerAppGrid.qml
+--- a/containments/homescreens/folio/qml/AppDrawerAppGrid.qml
++++ b/containments/homescreens/folio/qml/AppDrawerAppGrid.qml
+@@ -19,12 +19,20 @@
+     // Keep the existing drawer, search model and delegates across a layout switch.
+     readonly property bool desktopLayout: ShellSettings.Settings.convergenceModeEnabled
+                                           && effectiveContentWidth >= Kirigami.Units.gridUnit * 24
++    function familiarColumnCount(availableWidth, homeColumns, iconSize, gridUnit, wide) {
++        const minimumCell = Math.max(1, iconSize + gridUnit * 1.25, gridUnit * 3.5);
++        const fit = Math.max(1, Math.floor(Math.max(0, availableWidth) / minimumCell));
++        const preferred = Math.max(1, Math.min(8, Math.round(homeColumns)));
++        return Math.max(1, Math.min(8, fit, wide ? fit : preferred));
++    }
+     readonly property int columns: desktopLayout
+                                    ? Math.max(1, Math.min(8, Math.floor(effectiveContentWidth / (Kirigami.Units.gridUnit * 5))))
+-                                   : baseColumns
++                                   : familiarStyle ? familiarColumnCount(effectiveContentWidth, folio.FolioSettings.homeScreenColumns,
++                                                        folio.FolioSettings.delegateIconSize, Kirigami.Units.gridUnit, width > height)
++                                                   : baseColumns
+ 
+     Accessible.name: desktopLayout ? i18n("Desktop application grid") : i18n("Mobile application grid")
+-    cellWidth: Math.floor(effectiveContentWidth / columns)
++    cellWidth: familiarStyle ? Math.max(1, Math.floor(effectiveContentWidth / columns)) : Math.floor(effectiveContentWidth / columns)
+     cellHeight: Math.max(folio.FolioSettings.delegateIconSize + folio.HomeScreenState.pageDelegateLabelHeight + Kirigami.Units.gridUnit * 2,
+                          cellWidth * (desktopLayout ? 0.55 : 0.75))
+ 
+@@ -35,7 +43,9 @@
+ 
+     topMargin: containerTopMargin + Kirigami.Units.largeSpacing - __appDelegateTopMargin
+     bottomMargin: containerBottomMargin
+-    leftMargin: Screen.height > Screen.width ? __portraitHorizontalMargin : horizontalMargin
++    // Keep icon cells usable even on narrow windows or large accessibility fonts.
++    leftMargin: familiarStyle ? Math.max(0, Math.min(Kirigami.Units.gridUnit, Math.floor(width / 12)))
++                              : (Screen.height > Screen.width ? __portraitHorizontalMargin : horizontalMargin)
+     rightMargin: leftMargin
+ 
+     // keyboard navigation for moving to the page on the right
+diff --git a/containments/homescreens/folio/qml/AppDrawerHeader.qml b/containments/homescreens/folio/qml/AppDrawerHeader.qml
+--- a/containments/homescreens/folio/qml/AppDrawerHeader.qml
++++ b/containments/homescreens/folio/qml/AppDrawerHeader.qml
+@@ -9,6 +9,7 @@
+ import Qt5Compat.GraphicalEffects
+ 
+ import org.kde.kirigami as Kirigami
++import org.kde.plasma.private.mobileshell.shellsettingsplugin as ShellSettings
+ 
+ import org.kde.plasma.components 3.0 as PlasmaComponents
+ import plasma.applet.org.kde.plasma.mobile.homescreen.folio as Folio
+@@ -16,6 +17,7 @@
+ 
+ ColumnLayout {
+     id: root
++    readonly property bool familiarStyle: ShellSettings.Settings.familiarMobileUxEnabled && !ShellSettings.Settings.convergenceModeEnabled
+     property Folio.HomeScreen folio
+ 
+     property alias currentCategoryIndex: tabBar.currentIndex
+@@ -72,7 +74,7 @@
+     RowLayout {
+         Layout.fillWidth: true
+         Layout.topMargin: Kirigami.Units.largeSpacing
+-        Layout.margins: Kirigami.Units.gridUnit + Kirigami.Units.largeSpacing
++        Layout.margins: root.familiarStyle ? Kirigami.Units.gridUnit : Kirigami.Units.gridUnit + Kirigami.Units.largeSpacing
+         Layout.bottomMargin: Kirigami.Units.smallSpacing * 0.5
+         Layout.alignment: Qt.AlignHCenter
+ 
+@@ -82,10 +84,13 @@
+             Layout.alignment: Qt.AlignHCenter
+ 
+             background: Rectangle {
+-                radius: Kirigami.Units.cornerRadius
++                radius: root.familiarStyle ? height / 2 : Kirigami.Units.cornerRadius
+                 color: Qt.rgba(255, 255, 255, (searchField.hovered || searchField.focus) ? 0.2 : 0.15)
+ 
+-                Behavior on color { ColorAnimation {} }
++                Behavior on color {
++                    enabled: !root.familiarStyle || ShellSettings.Settings.animationsEnabled
++                    ColorAnimation {}
++                }
+             }
+ 
+             Kirigami.Theme.inherit: false
+@@ -95,12 +100,13 @@
+             bottomPadding: Kirigami.Units.largeSpacing + Kirigami.Units.smallSpacing
+             Layout.fillWidth: true
+ 
+-            horizontalAlignment: QQC2.TextField.AlignHCenter
++            horizontalAlignment: root.familiarStyle ? QQC2.TextField.AlignLeft : QQC2.TextField.AlignHCenter
+             placeholderText: i18nc("@info:placeholder", "Search applications…")
++            Accessible.name: placeholderText
+             placeholderTextColor: Qt.rgba(255, 255, 255, 0.8)
+             color: 'white'
+ 
+-            font.weight: Font.Bold
++            font.weight: root.familiarStyle ? Font.Normal : Font.Bold
+ 
+             // when searching, we switch to the "All Apps" page since we are not filtering any other pages
+             onEditingFinished: {
+diff --git a/containments/homescreens/folio/qml/FolioHomeScreen.qml b/containments/homescreens/folio/qml/FolioHomeScreen.qml
+--- a/containments/homescreens/folio/qml/FolioHomeScreen.qml
++++ b/containments/homescreens/folio/qml/FolioHomeScreen.qml
+@@ -12,6 +12,7 @@
+ import org.kde.plasma.plasmoid 2.0
+ import org.kde.plasma.components 3.0 as PC3
+ import org.kde.plasma.private.mobileshell as MobileShell
++import org.kde.plasma.private.mobileshell.shellsettingsplugin as ShellSettings
+ import plasma.applet.org.kde.plasma.mobile.homescreen.folio as Folio
+ 
+ import "./delegate"
+@@ -19,6 +20,7 @@
+ 
+ Item {
+     id: root
++    readonly property bool familiarStyle: ShellSettings.Settings.familiarMobileUxEnabled && !ShellSettings.Settings.convergenceModeEnabled
+     property Folio.HomeScreen folio
+     property MobileShell.MaskManager maskManager
+     property Folio.HomeScreenState homeScreenState: folio.HomeScreenState
+@@ -322,6 +324,7 @@
+ 
+                 Rectangle {
+                     id: favouritesBarScrim
++                    radius: root.familiarStyle ? Math.max(0, Math.min(width, height) * 0.30) : 0
+                     color: Qt.rgba(255, 255, 255, 0.2)
+ 
+                     Component.onCompleted: maskManager.assignToMask(this)
+@@ -330,16 +333,17 @@
+                     opacity: 1 - folio.HomeScreenState.settingsOpenProgress
+                     visible: folio.FolioSettings.showFavouritesBarBackground
+ 
+-                    anchors.top: folio.HomeScreenState.favouritesBarLocation === Folio.HomeScreenState.Bottom ? favouritesBar.top : parent.top
+-                    anchors.bottom: parent.bottom
+-                    anchors.left: folio.HomeScreenState.favouritesBarLocation === Folio.HomeScreenState.Right ? favouritesBar.left : parent.left
+-                    anchors.right: folio.HomeScreenState.favouritesBarLocation === Folio.HomeScreenState.Left ? favouritesBar.right : parent.right
++                    // Shape only: the native favorites bar and its drop geometry remain unchanged.
++                    anchors.top: root.familiarStyle ? favouritesBar.top : (folio.HomeScreenState.favouritesBarLocation === Folio.HomeScreenState.Bottom ? favouritesBar.top : parent.top)
++                    anchors.bottom: root.familiarStyle ? favouritesBar.bottom : parent.bottom
++                    anchors.left: root.familiarStyle ? favouritesBar.left : (folio.HomeScreenState.favouritesBarLocation === Folio.HomeScreenState.Right ? favouritesBar.left : parent.left)
++                    anchors.right: root.familiarStyle ? favouritesBar.right : (folio.HomeScreenState.favouritesBarLocation === Folio.HomeScreenState.Left ? favouritesBar.right : parent.right)
+ 
+                     // because of the scale animation, we need to extend the panel out a bit
+-                    anchors.topMargin: folio.HomeScreenState.favouritesBarLocation === Folio.HomeScreenState.Bottom ? 0 : -Kirigami.Units.gridUnit * 5
+-                    anchors.bottomMargin: -Kirigami.Units.gridUnit * 5
+-                    anchors.leftMargin: folio.HomeScreenState.favouritesBarLocation === Folio.HomeScreenState.Right ? 0 : -Kirigami.Units.gridUnit * 5
+-                    anchors.rightMargin: folio.HomeScreenState.favouritesBarLocation === Folio.HomeScreenState.Left ? 0 : -Kirigami.Units.gridUnit * 5
++                    anchors.topMargin: root.familiarStyle ? Kirigami.Units.smallSpacing : (folio.HomeScreenState.favouritesBarLocation === Folio.HomeScreenState.Bottom ? 0 : -Kirigami.Units.gridUnit * 5)
++                    anchors.bottomMargin: root.familiarStyle ? Kirigami.Units.smallSpacing : -Kirigami.Units.gridUnit * 5
++                    anchors.leftMargin: root.familiarStyle ? Kirigami.Units.smallSpacing : (folio.HomeScreenState.favouritesBarLocation === Folio.HomeScreenState.Right ? 0 : -Kirigami.Units.gridUnit * 5)
++                    anchors.rightMargin: root.familiarStyle ? Kirigami.Units.smallSpacing : (folio.HomeScreenState.favouritesBarLocation === Folio.HomeScreenState.Left ? 0 : -Kirigami.Units.gridUnit * 5)
+                 }
+ 
+                 FavouritesBar {
+diff --git a/containments/homescreens/folio/qml/private/AbstractAppDrawerGrid.qml b/containments/homescreens/folio/qml/private/AbstractAppDrawerGrid.qml
+--- a/containments/homescreens/folio/qml/private/AbstractAppDrawerGrid.qml
++++ b/containments/homescreens/folio/qml/private/AbstractAppDrawerGrid.qml
+@@ -10,11 +10,13 @@
+ import org.kde.kirigami as Kirigami
+ 
+ import org.kde.plasma.private.mobileshell as MobileShell
++import org.kde.plasma.private.mobileshell.shellsettingsplugin as ShellSettings
+ import org.kde.plasma.private.mobileshell.state as MobileShellState
+ import plasma.applet.org.kde.plasma.mobile.homescreen.folio as Folio
+ 
+ MobileShell.GridView {
+     id: root
++    readonly property bool familiarStyle: ShellSettings.Settings.familiarMobileUxEnabled && !ShellSettings.Settings.convergenceModeEnabled
+ 
+     property Folio.HomeScreen folio
+     property var homeScreen
+@@ -29,10 +31,18 @@
+     property real containerTopMargin: 0
+     property real containerBottomMargin: 0
+ 
+-    cacheBuffer: cellHeight * 20
++    // Preserve native delegates and drag lifetime; reduce only eager off-screen cache.
++    readonly property bool drawerOpeningOrOpen: folio.HomeScreenState.appDrawerOpenProgress > 0
++    readonly property bool dragRetainsBuffer: folio.HomeScreenState.isDraggingDelegate || (!!homeScreen && homeScreen.dropAnimationRunning)
++
++    function familiarCacheRows(open, active, dragging) {
++        return dragging ? 20 : (open ? (active ? 2 : 1) : 0);
++    }
++
++    cacheBuffer: familiarStyle ? Math.max(0, Math.ceil(cellHeight * familiarCacheRows(drawerOpeningOrOpen, isCurrentlyActivePage, dragRetainsBuffer))) : cellHeight * 20
+     reuseItems: true
+-    // with software rendering, this would render the grid off-screen on every frame
+-    layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
++    // Retain the existing mask/render path during open/drag; release the parked drawer's layer.
++    layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software && (!familiarStyle || drawerOpeningOrOpen || dragRetainsBuffer)
+     keyNavigationEnabled: true
+     highlightMoveDuration: 0
+     highlightRangeMode: MobileShell.GridView.ApplyRange
+diff --git a/containments/homescreens/folio/windowlistener.cpp b/containments/homescreens/folio/windowlistener.cpp
+--- a/containments/homescreens/folio/windowlistener.cpp
++++ b/containments/homescreens/folio/windowlistener.cpp
+@@ -53,8 +53,14 @@
+     m_windows[storageId].push_back(window);
+ 
+     // listen for window close
+-    connect(window, &KWayland::Client::PlasmaWindow::unmapped, this, [this, storageId]() {
+-        m_windows.remove(storageId);
++    connect(window, &KWayland::Client::PlasmaWindow::unmapped, this, [this, storageId, window]() {
++        auto it = m_windows.find(storageId);
++        if (it == m_windows.end() || it.value().removeAll(window) == 0) {
++            return;
++        }
++        if (it.value().isEmpty()) {
++            m_windows.erase(it);
++        }
+         Q_EMIT windowChanged(storageId);
+     });
+ 

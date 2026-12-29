@@ -1,0 +1,57 @@
+diff --git a/components/mobileshell/qml/dataproviders/BatteryInfo.qml b/components/mobileshell/qml/dataproviders/BatteryInfo.qml
+index 97c01c8..f5c791a 100644
+--- a/components/mobileshell/qml/dataproviders/BatteryInfo.qml
++++ b/components/mobileshell/qml/dataproviders/BatteryInfo.qml
+@@ -21,5 +21,10 @@ Item {
+     property bool isVisible: batteryControl.hasInternalBatteries
+     property int percent: batteryControl.percent
+     property bool pluggedIn: batteryControl.pluggedIn
++    // The backend sets percent=0 and pluggedIn=true when no cumulative
++    // battery is present. Never mistake those defaults for telemetry.
++    readonly property bool hasDetectedBattery: batteryControl.hasInternalBatteries && batteryControl.hasCumulative
++    readonly property bool hasValidPercentage: hasDetectedBattery && Number.isInteger(percent) && percent >= 0 && percent <= 100
++    readonly property bool isCharging: hasValidPercentage && batteryControl.state === BatteryControlModel.Charging
+     property alias batteries: batteryControl
+ }
+diff --git a/po/pt_BR/plasma_org.kde.plasma.quicksetting.battery.po b/po/pt_BR/plasma_org.kde.plasma.quicksetting.battery.po
+index 173b39a..f7e77b3 100644
+--- a/po/pt_BR/plasma_org.kde.plasma.quicksetting.battery.po
++++ b/po/pt_BR/plasma_org.kde.plasma.quicksetting.battery.po
+@@ -26,3 +26,13 @@ msgstr "Bateria"
+ #, kde-format
+ msgid "%1%"
+ msgstr "%1%"
++
++#: contents/ui/main.qml
++#, kde-format
++msgid "No battery detected"
++msgstr "Sem bateria detectada"
++
++#: contents/ui/main.qml
++#, kde-format
++msgid "Unavailable"
++msgstr "Indisponível"
+diff --git a/quicksettings/battery/contents/ui/main.qml b/quicksettings/battery/contents/ui/main.qml
+index c6540b0..7872a9e 100644
+--- a/quicksettings/battery/contents/ui/main.qml
++++ b/quicksettings/battery/contents/ui/main.qml
+@@ -8,8 +8,17 @@ import org.kde.plasma.private.mobileshell as MobileShell
+ 
+ QS.QuickSetting {
+     text: i18n("Battery")
+-    status: i18n("%1%", MobileShell.BatteryInfo.percent)
+-    icon: "battery-full" + (MobileShell.BatteryInfo.pluggedIn ? "-charging" : "")
++    status: !MobileShell.BatteryInfo.hasDetectedBattery ? i18n("No battery detected")
++        : !MobileShell.BatteryInfo.hasValidPercentage ? i18n("Unavailable")
++        : i18n("%1%", MobileShell.BatteryInfo.percent)
++    icon: {
++        // Missing data gets a neutral missing-battery glyph, not an empty
++        // or charging icon. A valid reported zero is still rendered as zero.
++        if (!MobileShell.BatteryInfo.hasValidPercentage) return "battery-missing";
++        const bucket = Math.round(MobileShell.BatteryInfo.percent / 10) * 10;
++        const level = ("000" + bucket).slice(-3);
++        return "battery-" + level + (MobileShell.BatteryInfo.isCharging ? "-charging" : "");
++    }
+     enabled: false
+     settingsCommand: "plasma-open-settings kcm_mobile_power"
+ }

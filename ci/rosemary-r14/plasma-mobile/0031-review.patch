@@ -1,0 +1,243 @@
+diff --git a/kcms/time/timesettings.cpp b/kcms/time/timesettings.cpp
+--- a/kcms/time/timesettings.cpp
++++ b/kcms/time/timesettings.cpp
+@@ -19,6 +19,8 @@
+ 
+ #include <QDBusConnection>
+ #include <QDBusMessage>
++#include <QDBusPendingCallWatcher>
++#include <QDBusPendingReply>
+ #include <QStandardItemModel>
+ #include <QTimer>
+ #include <QVariant>
+@@ -54,13 +56,13 @@
+     qmlRegisterAnonymousType<TimeZoneModel>("org.kde.timesettings", 1);
+     qmlRegisterAnonymousType<TimeZoneFilterProxy>("org.kde.timesettings", 1);
+ 
+-    m_useNtp = m_timedateIface->nTP();
+     // Opening Settings must not rewrite locale preferences or broadcast clock changes.
+     m_timeFormat = m_localeSettings.readEntry("TimeFormat", QStringLiteral(FORMAT24H));
+     m_currentTime = QTime::currentTime();
+     m_currentDate = QDate::currentDate();
+     m_currentTimeText = QLocale().toString(m_currentTime, m_timeFormat);
+     initTimeZones();
++    refreshNtpStatus();
+ 
+     qDebug() << "TimeSettings module loaded.";
+ }
+@@ -133,12 +135,70 @@
+     return m_useNtp;
+ }
+ 
++QString TimeSettings::ntpStatus() const
++{
++    if (m_ntpBusy) {
++        return i18nc("mobile NTP status", "Checking time synchronization…");
++    }
++    if (!m_ntpKnown) {
++        return i18nc("mobile NTP status", "Time synchronization status is unavailable.");
++    }
++    if (!m_canNtp) {
++        return i18nc("mobile NTP status", "No automatic time synchronization service is available.");
++    }
++    if (!m_useNtp) {
++        return i18nc("mobile NTP status", "Automatic time is off.");
++    }
++    return m_ntpSynchronized ? i18nc("mobile NTP status", "Clock synchronized.")
++                             : i18nc("mobile NTP status", "Automatic time is on; waiting for synchronization.");
++}
++
++void TimeSettings::refreshNtpStatus()
++{
++    if (m_ntpBusy) {
++        return;
++    }
++    m_ntpBusy = true;
++    Q_EMIT ntpStatusChanged();
++    // Read-only, bounded, asynchronous; no network request or locale write here.
++    auto message = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.timedate1"),
++                                                  QStringLiteral("/org/freedesktop/timedate1"),
++                                                  QStringLiteral("org.freedesktop.DBus.Properties"),
++                                                  QStringLiteral("GetAll"));
++    message << QStringLiteral("org.freedesktop.timedate1");
++    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message, 3500), this);
++    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
++        const QDBusPendingReply<QVariantMap> reply = *call;
++        const QVariantMap properties = reply.isError() ? QVariantMap{} : reply.value();
++        const auto can = properties.value(QStringLiteral("CanNTP"));
++        const auto active = properties.value(QStringLiteral("NTP"));
++        const auto synced = properties.value(QStringLiteral("NTPSynchronized"));
++        m_ntpKnown = !reply.isError() && can.typeId() == QMetaType::Bool && active.typeId() == QMetaType::Bool
++            && synced.typeId() == QMetaType::Bool;
++        if (m_ntpKnown) {
++            m_canNtp = can.toBool();
++            m_useNtp = active.toBool();
++            m_ntpSynchronized = synced.toBool();
++        } else {
++            m_canNtp = false;
++            m_ntpSynchronized = false;
++        }
++        m_ntpBusy = false;
++        Q_EMIT useNtpChanged(); // also restore toggle after denied edit
++        Q_EMIT ntpStatusChanged();
++        call->deleteLater();
++    });
++}
++
+ void TimeSettings::setUseNtp(bool ntp)
+ {
+     clearError();
+-    if (m_useNtp == ntp) {
+-        return;
+-    }
++    if (!m_ntpKnown || !m_canNtp || m_ntpBusy || m_useNtp == ntp) {
++        Q_EMIT useNtpChanged();
++        return;
++    }
++    m_ntpBusy = true;
++    Q_EMIT ntpStatusChanged();
+ 
+     auto reply = m_timedateIface->SetNTP(ntp, true);
+     auto r = reply;
+@@ -149,15 +209,15 @@
+             qWarning() << "Failed to enable NTP" << r.error().name() << r.error().message();
+         }
+ 
+-        m_useNtp = m_timedateIface->nTP();
+-        Q_EMIT useNtpChanged();
++        m_ntpBusy = false;
++        refreshNtpStatus();
+     });
+ }
+ 
+ void TimeSettings::saveTime()
+ {
+     clearError();
+-    if (useNtp()) {
++    if (!m_ntpKnown || m_ntpBusy || useNtp()) {
+         return;
+     }
+ 
+diff --git a/kcms/time/timesettings.h b/kcms/time/timesettings.h
+--- a/kcms/time/timesettings.h
++++ b/kcms/time/timesettings.h
+@@ -49,6 +49,10 @@
+     Q_PROPERTY(QTime currentTime READ currentTime WRITE setCurrentTime NOTIFY currentTimeChanged)
+     Q_PROPERTY(QDate currentDate READ currentDate WRITE setCurrentDate NOTIFY currentDateChanged)
+     Q_PROPERTY(bool useNtp READ useNtp WRITE setUseNtp NOTIFY useNtpChanged)
++    Q_PROPERTY(bool ntpKnown READ ntpKnown NOTIFY ntpStatusChanged)
++    Q_PROPERTY(bool ntpAvailable READ ntpAvailable NOTIFY ntpStatusChanged)
++    Q_PROPERTY(bool ntpBusy READ ntpBusy NOTIFY ntpStatusChanged)
++    Q_PROPERTY(QString ntpStatus READ ntpStatus NOTIFY ntpStatusChanged)
+     Q_PROPERTY(QString currentTimeText READ currentTimeText NOTIFY currentTimeTextChanged)
+     Q_PROPERTY(QString errorString READ errorString NOTIFY errorStringChanged)
+ 
+@@ -63,6 +67,10 @@
+     void setCurrentDate(const QDate &date);
+ 
+     bool useNtp() const;
++    bool ntpKnown() const { return m_ntpKnown; }
++    bool ntpAvailable() const { return m_ntpKnown && m_canNtp; }
++    bool ntpBusy() const { return m_ntpBusy; }
++    QString ntpStatus() const;
+     void setUseNtp(bool ntp);
+ 
+     QString timeFormat();
+@@ -80,6 +88,7 @@
+     void setTwentyFour(bool t);
+     void timeout();
+     void refreshPreview();
++    void refreshNtpStatus();
+     void clearError();
+     void saveTime();
+     void notify();
+@@ -95,6 +104,7 @@
+     void timeZonesChanged();
+     void timeZonesModelChanged();
+     void useNtpChanged();
++    void ntpStatusChanged();
+     void errorStringChanged();
+ 
+ protected:
+@@ -109,6 +119,10 @@
+     QTime m_currentTime;
+     QDate m_currentDate;
+     bool m_useNtp;
++    bool m_ntpKnown = false;
++    bool m_canNtp = false;
++    bool m_ntpBusy = false;
++    bool m_ntpSynchronized = false;
+     QString m_errorString;
+ 
+     void initTimeZones();
+diff --git a/kcms/time/ui/main.qml b/kcms/time/ui/main.qml
+--- a/kcms/time/ui/main.qml
++++ b/kcms/time/ui/main.qml
+@@ -77,7 +77,8 @@
+             FormCard.FormSwitchDelegate {
+                 id: ntpCheckBox
+                 text: i18n("Automatic Time Synchronization")
+-                description: i18n("Whether to set the time automatically.")
++                description: kcm.ntpStatus
++                enabled: kcm.ntpKnown && kcm.ntpAvailable && !kcm.ntpBusy
+                 checked: kcm.useNtp
+                 onToggled: kcm.useNtp = checked
+             }
+@@ -86,7 +87,7 @@
+ 
+             FormCard.FormButtonDelegate {
+                 id: timeSelect
+-                enabled: !ntpCheckBox.checked
++                enabled: kcm.ntpKnown && !kcm.ntpBusy && !ntpCheckBox.checked
+                 icon.name: "clock"
+                 text: i18n("System Time")
+                 description: Qt.formatTime(kcm.currentTime, kcm.twentyFour ? 'hh:mm' : 'hh:mm ap')
+@@ -100,7 +101,7 @@
+                 text: i18n("System Date")
+                 description: kcm.currentDate.toLocaleDateString(Qt.locale(), Locale.LongFormat)
+                 icon.name: "view-calendar"
+-                enabled: !ntpCheckBox.checked
++                enabled: kcm.ntpKnown && !kcm.ntpBusy && !ntpCheckBox.checked
+                 onClicked: {
+                     const component = Qt.createComponent("org.kde.kirigamiaddons.dateandtime", "DatePopup");
+                     const dialog = component.createObject(timeModule.Controls.Overlay.overlay, {
+@@ -126,7 +127,7 @@
+             interval: 30000
+             repeat: true
+             running: timeModule.visible && !timeModule.dateDialogOpen && !timePickerDialog.visible && !timeZonePickerDialog.visible
+-            onTriggered: kcm.refreshPreview()
++            onTriggered: { kcm.refreshPreview(); kcm.refreshNtpStatus(); }
+         },
+         Kirigami.Dialog {
+             id: timeZonePickerDialog
+diff --git a/po/pt_BR/kcm_mobile_time.po b/po/pt_BR/kcm_mobile_time.po
+--- a/po/pt_BR/kcm_mobile_time.po
++++ b/po/pt_BR/kcm_mobile_time.po
+@@ -3063,3 +3063,27 @@
+ msgctxt "mobile time setting section"
+ msgid "Current date and time"
+ msgstr "Data e hora atuais"
++
++msgctxt "mobile NTP status"
++msgid "Checking time synchronization…"
++msgstr "Verificando a sincronização da hora…"
++
++msgctxt "mobile NTP status"
++msgid "Time synchronization status is unavailable."
++msgstr "Estado da sincronização da hora indisponível."
++
++msgctxt "mobile NTP status"
++msgid "No automatic time synchronization service is available."
++msgstr "Nenhum serviço de sincronização automática da hora disponível."
++
++msgctxt "mobile NTP status"
++msgid "Automatic time is off."
++msgstr "Hora automática desativada."
++
++msgctxt "mobile NTP status"
++msgid "Clock synchronized."
++msgstr "Relógio sincronizado."
++
++msgctxt "mobile NTP status"
++msgid "Automatic time is on; waiting for synchronization."
++msgstr "Hora automática ativada; aguardando sincronização."

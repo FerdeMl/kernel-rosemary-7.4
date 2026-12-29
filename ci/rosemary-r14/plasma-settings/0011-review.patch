@@ -1,0 +1,158 @@
+diff --git a/po/pt_BR/mobile.plasmasettings.po b/po/pt_BR/mobile.plasmasettings.po
+index 42f5b11..4aed0d2 100644
+--- a/po/pt_BR/mobile.plasmasettings.po
++++ b/po/pt_BR/mobile.plasmasettings.po
+@@ -479,3 +479,27 @@ msgstr "Nenhuma rede visível detectada por este adaptador."
+ msgctxt "mobile wifi devices"
+ msgid "Refresh list"
+ msgstr "Atualizar lista"
++
++msgctxt "mobile connection providers"
++msgid "More connection settings"
++msgstr "Mais configurações de conexão"
++
++msgctxt "mobile connection providers"
++msgid "VPN and DNS: the advanced KDE connection editor is available. VPN types depend on installed providers."
++msgstr "VPN e DNS: o editor avançado do KDE está disponível. Os tipos de VPN dependem dos provedores instalados."
++
++msgctxt "mobile connection providers"
++msgid "The advanced VPN and DNS editor is not available."
++msgstr "O editor avançado de VPN e DNS não está disponível."
++
++msgctxt "mobile connection providers"
++msgid "Open VPN and DNS editor"
++msgstr "Abrir editor de VPN e DNS"
++
++msgctxt "mobile connection providers"
++msgid "The connection editor could not start."
++msgstr "Não foi possível abrir o editor de conexões."
++
++msgctxt "mobile connection providers"
++msgid "Casting and printers: this mobile panel has no configured provider for these features."
++msgstr "Espelhamento de tela e impressoras: este painel móvel não tem provedor configurado para esses recursos."
+diff --git a/src/qml/SidebarSubCategoryPage.qml b/src/qml/SidebarSubCategoryPage.qml
+index 1fb2aca..272997f 100644
+--- a/src/qml/SidebarSubCategoryPage.qml
++++ b/src/qml/SidebarSubCategoryPage.qml
+@@ -35,6 +35,20 @@ Kirigami.ScrollablePage {
+         position: QQC2.ToolBar.Header
+         background: Rectangle { color: root.pageColor }
+ 
++        QQC2.ToolButton {
++            id: advancedButton
++            visible: SettingsApp.subCategoryModel.groupKey === "network"
++            anchors.right: parent.right
++            anchors.verticalCenter: parent.verticalCenter
++            implicitWidth: Material.minimumTarget
++            implicitHeight: Material.minimumTarget
++            icon.name: "view-more-symbolic"
++            display: QQC2.AbstractButton.IconOnly
++            text: i18nc("mobile connection providers", "More connection settings")
++            Accessible.name: text
++            onClicked: providerDialog.open()
++        }
++
+         QQC2.ToolButton {
+             id: backButton
+             implicitHeight: Math.max(Material.minimumTarget, applicationWindow().pageHeaderTextHeight)
+@@ -42,7 +56,7 @@ Kirigami.ScrollablePage {
+             anchors.left: parent.left
+             anchors.top: parent.top
+             anchors.bottom: parent.bottom
+-            anchors.right: parent.right
++            anchors.right: advancedButton.visible ? advancedButton.left : parent.right
+ 
+             padding: 0
+ 
+@@ -71,6 +85,41 @@ Kirigami.ScrollablePage {
+         }
+     }
+ 
++    Kirigami.Dialog {
++        id: providerDialog
++        title: i18nc("mobile connection providers", "More connection settings")
++        preferredWidth: Kirigami.Units.gridUnit * 21
++        standardButtons: QQC2.Dialog.Close
++        property bool provider: false
++        property bool failed: false
++        onOpened: { provider=SettingsApp.advancedConnectionEditorAvailable(); failed=false; }
++        ColumnLayout {
++            QQC2.Label {
++                Layout.fillWidth: true
++                wrapMode: Text.WordWrap
++                text: providerDialog.provider ? i18nc("mobile connection providers", "VPN and DNS: the advanced KDE connection editor is available. VPN types depend on installed providers.")
++                    : i18nc("mobile connection providers", "The advanced VPN and DNS editor is not available.")
++            }
++            QQC2.Button {
++                Layout.fillWidth: true
++                visible: providerDialog.provider
++                text: i18nc("mobile connection providers", "Open VPN and DNS editor")
++                onClicked: providerDialog.failed = !SettingsApp.openAdvancedConnectionEditor()
++            }
++            QQC2.Label {
++                Layout.fillWidth: true
++                wrapMode: Text.WordWrap
++                visible: providerDialog.failed
++                text: i18nc("mobile connection providers", "The connection editor could not start.")
++            }
++            QQC2.Label {
++                Layout.fillWidth: true
++                wrapMode: Text.WordWrap
++                text: i18nc("mobile connection providers", "Casting and printers: this mobile panel has no configured provider for these features.")
++            }
++        }
++    }
++
+     // Bind active index of listview
+     Binding {
+         target: listView
+diff --git a/src/settingsapp.cpp b/src/settingsapp.cpp
+index eb1bbdc..85aecdd 100644
+--- a/src/settingsapp.cpp
++++ b/src/settingsapp.cpp
+@@ -9,6 +9,10 @@
+ #include "settingsapp.h"
+ 
+ #include <QDebug>
++#include <QFileInfo>
++#include <QProcess>
++#include <KAuthorized>
++#include <KPluginMetaData>
+ #include <QDBusConnection>
+ #include <QDBusConnectionInterface>
+ #include <QDBusReply>
+@@ -29,6 +33,21 @@ SettingsApp::SettingsApp(QObject *parent)
+ {
+ }
+ 
++bool SettingsApp::advancedConnectionEditorAvailable() const
++{
++    // Only this fixed, installed distribution executable and fixed KCM are eligible.
++    const QString id=QStringLiteral("kcm_networkmanagement");
++    const QFileInfo app(QStringLiteral("/usr/bin/kcmshell6"));
++    return app.isFile() && app.isExecutable() && KAuthorized::authorizeControlModule(id)
++        && KPluginMetaData::findPluginById(QStringLiteral("plasma/kcms/systemsettings_qwidgets"), id).isValid();
++}
++
++bool SettingsApp::openAdvancedConnectionEditor() const
++{
++    if (!advancedConnectionEditorAvailable()) return false;
++    return QProcess::startDetached(QStringLiteral("/usr/bin/kcmshell6"), QStringList{QStringLiteral("kcm_networkmanagement")});
++}
++
+ void SettingsApp::init(QCommandLineParser &parser, QString startModule, bool singleModule)
+ {
+     m_parser = &parser;
+diff --git a/src/settingsapp.h b/src/settingsapp.h
+index 96dc24d..7956261 100644
+--- a/src/settingsapp.h
++++ b/src/settingsapp.h
+@@ -63,6 +63,8 @@ public Q_SLOTS:
+ public:
+ 
+     void loadModuleById(QString id);
++    Q_INVOKABLE bool advancedConnectionEditorAvailable() const;
++    Q_INVOKABLE bool openAdvancedConnectionEditor() const;
+     Q_INVOKABLE bool selectGroup(const QModelIndex &index);
+     Q_INVOKABLE void loadModule(const QModelIndex &activeModule, const QStringList &args = QStringList());
+ 

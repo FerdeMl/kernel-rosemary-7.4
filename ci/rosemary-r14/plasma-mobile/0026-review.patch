@@ -1,0 +1,149 @@
+diff --git a/components/mobileshell/qml/statusbar/StatusBar.qml b/components/mobileshell/qml/statusbar/StatusBar.qml
+--- a/components/mobileshell/qml/statusbar/StatusBar.qml
++++ b/components/mobileshell/qml/statusbar/StatusBar.qml
+@@ -65,9 +65,16 @@
+      */
+     property bool showTime: true
+ 
+-    readonly property real textPixelSize: Math.round(11 * ShellSettings.Settings.statusBarScaleFactor)
+-    readonly property real smallerTextPixelSize: Math.round(9 * ShellSettings.Settings.statusBarScaleFactor)
+-    readonly property real elementSpacing: familiarStyle ? Math.max(1, Math.round(Kirigami.Units.smallSpacing * 0.5)) : Math.round(Kirigami.Units.smallSpacing * 1.5)
++    // Typography follows the row that actually exists, not a handset pixel density.
++    readonly property real textPixelSize: familiarStyle
++        ? Math.max(1, Math.min(Math.round(13 * ShellSettings.Settings.statusBarScaleFactor), Math.floor(mainRow.rowHeight * 0.82)))
++        : Math.round(11 * ShellSettings.Settings.statusBarScaleFactor)
++    readonly property real smallerTextPixelSize: familiarStyle
++        ? Math.max(1, Math.min(Math.round(11 * ShellSettings.Settings.statusBarScaleFactor), textPixelSize))
++        : Math.round(9 * ShellSettings.Settings.statusBarScaleFactor)
++    readonly property real elementSpacing: familiarStyle
++        ? Math.max(1, Math.round(Kirigami.Units.smallSpacing * (width >= Kirigami.Units.gridUnit * 20 ? 1 : 0.5)))
++        : Math.round(Kirigami.Units.smallSpacing * 1.5)
+ 
+     Clock {
+         id: clockSource
+diff --git a/containments/homescreens/folio/qml/FolioHomeScreen.qml b/containments/homescreens/folio/qml/FolioHomeScreen.qml
+--- a/containments/homescreens/folio/qml/FolioHomeScreen.qml
++++ b/containments/homescreens/folio/qml/FolioHomeScreen.qml
+@@ -328,8 +328,12 @@
+ 
+                 Rectangle {
+                     id: favouritesBarScrim
+-                    radius: root.familiarStyle ? Math.max(0, Math.min(width, height) * 0.30) : 0
+-                    color: Qt.rgba(255, 255, 255, 0.2)
++                    radius: root.familiarStyle ? Math.min(Math.min(width, height) / 2, Kirigami.Units.gridUnit * 1.35) : 0
++                    // A tonal favorites shelf. The wallpaper remains untouched outside it.
++                    readonly property color shelfTone: Kirigami.Theme.backgroundColor
++                    color: root.familiarStyle ? Qt.rgba(shelfTone.r, shelfTone.g, shelfTone.b, 0.94) : Qt.rgba(255, 255, 255, 0.2)
++                    border.width: root.familiarStyle ? 1 : 0
++                    border.color: Kirigami.Theme.alternateBackgroundColor
+ 
+                     Component.onCompleted: maskManager.assignToMask(this)
+ 
+diff --git a/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcher.qml b/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcher.qml
+--- a/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcher.qml
++++ b/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcher.qml
+@@ -683,10 +683,24 @@
+             }
+         }
+ 
++        // A local empty-state card; never tint windows or replace their previews.
++        Rectangle {
++            anchors.centerIn: placeholder
++            width: Math.max(0, Math.min(container.width, placeholder.width + Kirigami.Units.gridUnit * 2))
++            height: Math.max(0, Math.min(container.height, placeholder.implicitHeight + Kirigami.Units.gridUnit * 2))
++            radius: Math.min(height / 2, Kirigami.Units.gridUnit * 1.35)
++            visible: root.familiarStyle && placeholder.opacity > 0
++            opacity: placeholder.opacity
++            color: Kirigami.Theme.backgroundColor
++            border.width: 1
++            border.color: Kirigami.Theme.alternateBackgroundColor
++        }
++
+         // placeholder message
+         ColumnLayout {
+             id: placeholder
+-            spacing: Kirigami.Units.gridUnit
++            width: root.familiarStyle ? Math.max(1, Math.min(container.width * 0.72, Kirigami.Units.gridUnit * 18)) : implicitWidth
++            spacing: root.familiarStyle ? Kirigami.Units.largeSpacing : Kirigami.Units.gridUnit
+ 
+             opacity: {
+                 let baseOpacity = ((root.tasksCount === 0 && !root.taskSwitcherHelpers.currentlyBeingClosed) ? 0.9 : 0);
+@@ -702,14 +716,14 @@
+                 implicitWidth: Kirigami.Units.iconSizes.large
+                 implicitHeight: Kirigami.Units.iconSizes.large
+                 source: "edit-none-symbolic"
+-                color: "white"
++                color: root.familiarStyle ? Kirigami.Theme.textColor : "white"
+             }
+ 
+             Kirigami.Heading {
+                 Layout.fillWidth: true
+                 Layout.maximumWidth: root.width * 0.75
+                 Layout.alignment: Qt.AlignHCenter
+-                color: "white"
++                color: root.familiarStyle ? Kirigami.Theme.textColor : "white"
+                 level: 3
+                 wrapMode: Text.Wrap
+                 horizontalAlignment: Text.AlignHCenter
+diff --git a/components/mobileshell/qml/actiondrawer/private/QuickSettingsFullDelegate.qml b/components/mobileshell/qml/actiondrawer/private/QuickSettingsFullDelegate.qml
+--- a/components/mobileshell/qml/actiondrawer/private/QuickSettingsFullDelegate.qml
++++ b/components/mobileshell/qml/actiondrawer/private/QuickSettingsFullDelegate.qml
+@@ -22,7 +22,9 @@
+     required property bool animationsEnabled
+     readonly property bool horizontalTile: familiarStyle && width >= Kirigami.Units.gridUnit * 8
+ 
+-    padding: root.familiarStyle ? Kirigami.Units.smallSpacing : Kirigami.Units.smallSpacing * 2
++    padding: root.familiarStyle
++        ? Math.max(1, Math.min(Kirigami.Units.smallSpacing * 2, Math.round(height * 0.10)))
++        : Kirigami.Units.smallSpacing * 2
+     iconItem: icon
+ 
+     // scale animation on press
+@@ -99,7 +101,7 @@
+                 elideWhenStatic: root.familiarStyle
+                 Layout.fillWidth: true
+                 inputText: root.text
+-                font.pointSize: Kirigami.Theme.defaultFont.pointSize * (root.familiarStyle ? 0.9 : 0.75) // use theme font
++                font.pointSize: Kirigami.Theme.defaultFont.pointSize * (root.familiarStyle ? (root.horizontalTile ? 1.0 : 0.9) : 0.75)
+                 font.weight: root.familiarStyle ? Font.DemiBold : Font.Bold
+             }
+ 
+@@ -107,7 +109,8 @@
+                 scrollingEnabled: root.animationsEnabled && !root.familiarStyle
+                 elideWhenStatic: root.familiarStyle
+                 inputText: root.statusText
+-                opacity: root.familiarStyle ? 0.85 : 0.6
++                visible: !root.familiarStyle || !!root.statusText
++                opacity: root.familiarStyle ? 1 : 0.6
+ 
+                 Layout.fillWidth: true
+                 font.pointSize: Kirigami.Theme.defaultFont.pointSize * (root.familiarStyle ? 0.8 : 0.75)
+diff --git a/components/mobileshell/qml/navigationpanel/NavigationPanelButton.qml b/components/mobileshell/qml/navigationpanel/NavigationPanelButton.qml
+--- a/components/mobileshell/qml/navigationpanel/NavigationPanelButton.qml
++++ b/components/mobileshell/qml/navigationpanel/NavigationPanelButton.qml
+@@ -14,6 +14,7 @@
+ import org.kde.kquickcontrolsaddons 2.0
+ 
+ import org.kde.plasma.private.mobileshell as MobileShell
++import org.kde.plasma.private.mobileshell.shellsettingsplugin as ShellSettings
+ 
+ Controls.AbstractButton {
+     id: button
+@@ -28,6 +29,17 @@
+     }
+ 
+     onPressed: haptics.buttonVibrate()
++
++    // Visible keyboard focus only; the native action, hit rectangle and haptic remain.
++    Rectangle {
++        anchors.fill: parent
++        anchors.margins: Math.min(button.width * 0.10, Kirigami.Units.smallSpacing)
++        radius: height / 2
++        visible: button.visualFocus && ShellSettings.Settings.familiarMobileUxEnabled && !ShellSettings.Settings.convergenceModeEnabled
++        color: "transparent"
++        border.width: 2
++        border.color: button.Kirigami.Theme.highlightColor
++    }
+ 
+     Rectangle {
+         id: rect

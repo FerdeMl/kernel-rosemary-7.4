@@ -1,0 +1,9 @@
+{
+  "plasma-workspace": "plasma-workspace-6.8.4-1.1-aarch64.pkg.tar.xz",
+  "plasma-nm": "plasma-nm-6.8.4-1.1-aarch64.pkg.tar.xz",
+  "plasma-mobile": "plasma-mobile-6.8.4-1.7-aarch64.pkg.tar.xz",
+  "plasma-settings": "plasma-settings-26.12.0-1.5-aarch64.pkg.tar.xz",
+  "plasma-login-manager": "plasma-login-manager-6.8.4-1.3-aarch64.pkg.tar.xz",
+  "kclock": "kclock-26.12.0-1.3-aarch64.pkg.tar.xz",
+  "rosemary-games": "rosemary-games-1.0-2-aarch64.pkg.tar.xz"
+}

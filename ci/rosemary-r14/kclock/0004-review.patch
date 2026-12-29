@@ -1,0 +1,15 @@
+--- a/src/kclock/qml/Main.qml
++++ b/src/kclock/qml/Main.qml
+@@ -116,8 +116,11 @@
+         if (pageStack.currentIndex > 0) {
+             if (page.objectName === "Timer" || page.objectName === "Settings"
+                 || page.rosemaryReadOnlyBack === true) {
++                // PageRow.goBack() returns void; an app may handle/veto the request.
++                // Acknowledging actual backwards movement is not permission to pop again.
++                const previousIndex = pageStack.currentIndex;
+                 pageStack.goBack();
+-                return 1;
++                return pageStack.currentIndex < previousIndex ? 1 : 0;
+             }
+             console.info("ROSEMARY_BACK clock: unrecognized-subpage");
+             return 0;

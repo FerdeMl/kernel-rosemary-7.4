@@ -1,0 +1,384 @@
+{
+  "plasma-mobile": {
+    "tar": "plasma-mobile-6.8.4.tar.xz",
+    "patches": [
+      [
+        "0001-review.patch",
+        "03b50b305902f82e8d6f2aaab934c3fe63c859db234e23a9b22fd36e10de5e95"
+      ],
+      [
+        "0002-review.patch",
+        "ea10aed8c6fe10b635d9e1607e841356ef5d45b3b29aac325b2bea154da8874a"
+      ],
+      [
+        "0003-review.patch",
+        "138d18b450f94de15dcd4b96fbc9ac93c7a5bf440153e80426ae274c6d48ac83"
+      ],
+      [
+        "0004-review.patch",
+        "bddaeb33d2997ef3e2cc06f660dd253471c4214ab5b1282ad9370c171b671b3a"
+      ],
+      [
+        "0005-review.patch",
+        "78b452b906ef31e2263562f7b019ef68001af1dd7c580e640af3b19c154747d0"
+      ],
+      [
+        "0006-review.patch",
+        "b6b2eacd7cd1aaf03dba0fb80b6ff1d1f14bf4279fddd25df73853c1b115bd03"
+      ],
+      [
+        "0007-review.patch",
+        "ef65b58c0f450a2b9f372a8b04a0afc10ba9af7c87cf0d5f435f4e7d46cc8872"
+      ],
+      [
+        "0008-review.patch",
+        "6952e16aa07f6a768fdfc2b7a1401703ed41edd604e5c5c9d86563b42ccf74ac"
+      ],
+      [
+        "0009-review.patch",
+        "090b753261769269961ebb31b4e52c5f0d76e654dfca56aa32353071a271e9d6"
+      ],
+      [
+        "0010-review.patch",
+        "96b1958846217179d82aa173e6cc575a36f566e6f92b0a5a4ea72d3183300468"
+      ],
+      [
+        "0011-review.patch",
+        "b1d28e52a055b4014086bbced11fdf0e0485cceaff5963a4eec1711f1fc3d097"
+      ],
+      [
+        "0012-review.patch",
+        "e1ce4ce9ed46d43d540ad8ed7caafc4793fe2e4dd5e6a1c50f270b3361591fd7"
+      ],
+      [
+        "0013-review.patch",
+        "8b80a092cd7a1773cf22592dd8000670bdf58cd406e9d7c0da739710cec00159"
+      ],
+      [
+        "0014-review.patch",
+        "50e0bcea6cc5732f3f716f3c80cd2660ee1483aa3436e042d4d775ae02dad394"
+      ],
+      [
+        "0015-review.patch",
+        "c5b3adfdfe26adc8e4bcddc7d9e244d0b85c36cb1d5923b9e5305b35d6c1861a"
+      ],
+      [
+        "0016-review.patch",
+        "8192fbcda0749f0e9ec6b53a9cb12fa5590ee87c72d779f9422ec9aac1066ca0"
+      ],
+      [
+        "0017-review.patch",
+        "f9c58fc34f9ccb8c28ddd7b0f9c2778599a42a29b7cbe58380eb04431ad0197d"
+      ],
+      [
+        "0018-review.patch",
+        "f06023f37a6e9dc8c7ee583303891f790a3d26a1066bfa4dc9a612d30c70622a"
+      ],
+      [
+        "0019-review.patch",
+        "b4e26d71cbc116648354f0cb2a075aacae533f6c21d509d1d69804a77d070cf8"
+      ],
+      [
+        "0020-review.patch",
+        "d8229b73d74abdac9af3ae61ffe3517bc672a6bc65099da7f84ee193d41a72a8"
+      ],
+      [
+        "0021-review.patch",
+        "c8dfcdec23b5f8e60dd25148f5ef1e7115327f44a7b7b4b366ba8ec7a0d1fd7a"
+      ],
+      [
+        "0022-review.patch",
+        "3d961545b724cddbffea59653bad63d055198aa436031f221f00a55433e69812"
+      ],
+      [
+        "0023-review.patch",
+        "a3523a4abda10d6fb4197186ec2110a02564116249dbde391e51d1a80cd6fbee"
+      ],
+      [
+        "0024-review.patch",
+        "7c6867a31205933a41929ea0ca6b0f2eb5299b64dd2cd31fa04b3a11e609a4f4"
+      ],
+      [
+        "0025-review.patch",
+        "1c5dba6822df64d7ce3d0b84d23afe377dfeabd7863cb1aa011ad26596495365"
+      ],
+      [
+        "0026-review.patch",
+        "dce4823ded35fa5fe03865104e62a8c0cebc1e0bca5332448fc25ff361429b06"
+      ],
+      [
+        "0027-review.patch",
+        "e67be32d65ac68e74d65cd47ac9af40aee2a2bcdeab404b45442017856a2d188"
+      ],
+      [
+        "0028-review.patch",
+        "6d13abebd4a4e0eb9a0006c4725259d7fc1e0c6140b51f83a6a28c53fa999b9d"
+      ],
+      [
+        "0029-review.patch",
+        "b1cbdefa59156783f3aa2b034e320c09bf1238079e0669415ddab60dfbabb35f"
+      ],
+      [
+        "0030-review.patch",
+        "5ead798f44318ca202140a72d07909f28a5bd4a1e7e3831a2d843631e6089da4"
+      ],
+      [
+        "0031-review.patch",
+        "cc69a1d69429933b33edd2fd589ee4bdab3ff17ed88cc9495fe56afdbcf304a3"
+      ]
+    ],
+    "changed": 67,
+    "archive_receipt": {
+      "file": "plasma-mobile-6.8.4.tar.xz",
+      "sha256": "80f0b0f0d5d38c26a4898f9df3d2def9b439b7ff98d639ea21dcadd323e41067",
+      "signature_sha256": "a22960800139f8650c546ff902d1b00ec40e470e87482a3826d1df515bd89f9a",
+      "primary": "58743C0A93487794BC44ECE873C3D7758E7A544A",
+      "issuer": "FCAB0BE4409158D0DA74C07B9F027EB21F7D0A18"
+    }
+  },
+  "plasma-login-manager": {
+    "tar": "plasma-login-manager-6.8.4.tar.xz",
+    "patches": [
+      [
+        "0001-review.patch",
+        "c91739dcdd0fec5bd7d1d60ff03c54710fbcaa49d3240ad6b6c619ca482450f4"
+      ],
+      [
+        "0002-review.patch",
+        "42445a5af152e18947cfd0ab0fc095e2628c576470e402cb6dbcdff427a4f869"
+      ],
+      [
+        "0003-review.patch",
+        "957fffb661787cef66460f4d344ca72371af6b67f7bda6a58707092caf48f049"
+      ],
+      [
+        "0004-review.patch",
+        "ccefba0574102c1e91940bbfc6f3879b5d9ee35ebbef237ed7b5ab2ff701c6c8"
+      ],
+      [
+        "0005-review.patch",
+        "81b2c11e83b321c341fe718a65a61aeb9d5e3f0ee7715ec0d8122a29a643e058"
+      ],
+      [
+        "0006-review.patch",
+        "97316f6404caafadeaf367194a66db0e9b87f03b1df7b6e4a68732606d06de6c"
+      ],
+      [
+        "0007-review.patch",
+        "1d3a725f90302e522dfb92416d1f6715bea297c6ff5533173f587a52a3c09515"
+      ],
+      [
+        "0008-review.patch",
+        "6ca83631c8a4241dc28c7ce5c6976b71460e5de8e3bebb4e49ad16113befa607"
+      ]
+    ],
+    "changed": 8,
+    "archive_receipt": {
+      "file": "plasma-login-manager-6.8.4.tar.xz",
+      "sha256": "992ccbe561d4128250a0ebb6305688c0a8132829a1e7a86da7fd684249da04b3",
+      "signature_sha256": "de8b1c7a4e38fb4f6af58ac8448938f2781770e2f5e7d93ad7c1070f23b13e7d",
+      "primary": "58743C0A93487794BC44ECE873C3D7758E7A544A",
+      "issuer": "FCAB0BE4409158D0DA74C07B9F027EB21F7D0A18"
+    },
+    "context_free_insertion": {
+      "after_patch": "0001-review.patch",
+      "contract": "CMAKE-INSERTIONS.json",
+      "contract_sha256": "02342643c7f4073a36f11f0b1949ee3d8c7d2dfc251946b7cd74d603561d12f4",
+      "tool_sha256": "adf9f969c1f579abc9173ec80ebf419bb9e7848f6e803c58b0f808141e31f6a2"
+    }
+  },
+  "plasma-settings": {
+    "tar": "plasma-settings-26.12.0.tar.xz",
+    "patches": [
+      [
+        "0001-review.patch",
+        "04c22a730d294b1d358c10f617e580157c3fa74f4599c9c72bb0d5df7e6de95b"
+      ],
+      [
+        "0002-review.patch",
+        "40039f1fe506abd9cc8270a30eab4ddf9a3745ed51cee4a95ff3b277b7ab51f6"
+      ],
+      [
+        "0003-review.patch",
+        "bd4101e4b5936bcf1f295926a419f3fdbbbd67fcb190a04f91de2c8954f6a23e"
+      ],
+      [
+        "0004-review.patch",
+        "aa74a7e1cce338f40d12b0b3d9bd90b1a11bd73668bd1b33b5481af5e537a30f"
+      ],
+      [
+        "0005-review.patch",
+        "d4b6251986e4704120070318859221b7fa59bf8e1c62f526d8b2d43f1c8d46d3"
+      ],
+      [
+        "0006-review.patch",
+        "1b6c7dc1992e823ccd31b2c4802ef925c787d62ba5274d3167793ce1a349b3c5"
+      ],
+      [
+        "0007-review.patch",
+        "ef856bef3d2ff5aaaa18115ab32d3231e4ce361e361512e6d69c39144d747913"
+      ],
+      [
+        "0008-review.patch",
+        "757051e9b69275bdfdd57c1b1082f9b1ba59ade3afc3db87602645806f0c8ba3"
+      ],
+      [
+        "0009-review.patch",
+        "89f1607c153caae5c1bd9c8ae51155c1c8d4376a529ee77bca8278ea2805124a"
+      ],
+      [
+        "0010-review.patch",
+        "bb2cfaf96f48bcac4c10c537728e3f567a53064da53fa6fe718951c2f98daf05"
+      ],
+      [
+        "0011-review.patch",
+        "167e68d2a0ebe40602772feb8c597a5a5e10792df8218f887cc98876539ef480"
+      ],
+      [
+        "0012-review.patch",
+        "075c21ba992bc21735be3131e6a15670d6b3445fbb71de0f1f597fe0ee48876b"
+      ],
+      [
+        "0013-review.patch",
+        "9046c570503b076925f485491a827228e3155d7bf98774885be1f7162d9c204e"
+      ],
+      [
+        "0014-review.patch",
+        "17dc87b16d1a1ee1461778a237cd4371ccf95694dfd172aa368e7b202a338d6d"
+      ]
+    ],
+    "changed": 27,
+    "archive_receipt": {
+      "file": "plasma-settings-26.12.0.tar.xz",
+      "sha256": "af36de926caf9e5ac15c24cee9fe90bc02af982620b118db3e549e9adeeb69ed",
+      "signature_sha256": "c3c0de3512728da4c1d8196cb9cf0f7f581a57cf5c414431adaf2f9e316fb043",
+      "primary": "D81C0CB38EB725EF6691C385BB463350D6EF31EF",
+      "issuer": "D81C0CB38EB725EF6691C385BB463350D6EF31EF"
+    }
+  },
+  "plasma-nm": {
+    "tar": "plasma-nm-6.8.4.tar.xz",
+    "patches": [
+      [
+        "0001-review.patch",
+        "46d695c7eacf2d779887dd3d7c103081c6313bf86820a4ac6eb99cbc336b4bc9"
+      ],
+      [
+        "0002-review.patch",
+        "3e162c23d80196e1598015654ef257b930164d9a2de2ab1612fdb67bbef663f9"
+      ],
+      [
+        "0003-review.patch",
+        "29f45e531243a765981995f5b1baa966f49227fa6162635d8ae206f71465ec5e"
+      ]
+    ],
+    "changed": 21,
+    "archive_receipt": {
+      "file": "plasma-nm-6.8.4.tar.xz",
+      "sha256": "74111ea898fa1fc5f72c895f22a261d1c8c2a4990ba6b4991be7458258570ced",
+      "signature_sha256": "02c3913c7ce90b3a710a503768e49417b1f5288dfa0f0d630e7aabd2f6c6b9d4",
+      "primary": "58743C0A93487794BC44ECE873C3D7758E7A544A",
+      "issuer": "FCAB0BE4409158D0DA74C07B9F027EB21F7D0A18"
+    },
+    "context_free_insertion": {
+      "after_patch": "0003-review.patch",
+      "contract": "CMAKE-INSERTIONS.json",
+      "contract_sha256": "2691698699dbb053f9555be76ae699c03dd6faf7c53445cb1b8139c7ffed7a68",
+      "tool_sha256": "adf9f969c1f579abc9173ec80ebf419bb9e7848f6e803c58b0f808141e31f6a2"
+    }
+  },
+  "kclock": {
+    "tar": "kclock-26.12.0.tar.xz",
+    "patches": [
+      [
+        "0001-review.patch",
+        "daf8d4e3b606f3362b9f38ac16919b3887ec1bf2a9c2a9ffe0272528e1186f23"
+      ],
+      [
+        "0002-review.patch",
+        "5cdbe99d2aa4c0113668190eab64db63e72ee6199de1d76c757336c4dbdd3f83"
+      ],
+      [
+        "0003-review.patch",
+        "4f3ffce688c37cc3a6a7eafcf67ec325a5595449707feb37183a0ee838d9c187"
+      ],
+      [
+        "0004-review.patch",
+        "bf44854312af86f0bd09e0e2f518764bdeb29dbf0335a9f05b2e92ede057b2a8"
+      ]
+    ],
+    "changed": 3,
+    "archive_receipt": {
+      "file": "kclock-26.12.0.tar.xz",
+      "sha256": "b46fc77a9dda69aa41086ecd79d3a7f25daba110a20d73f124384a66c2084c78",
+      "signature_sha256": "b65e93c2450b46e1e03edb0de3b6dc67e9efb79b7f348960d7bb62ef93e3edd5",
+      "primary": "D81C0CB38EB725EF6691C385BB463350D6EF31EF",
+      "issuer": "D81C0CB38EB725EF6691C385BB463350D6EF31EF"
+    }
+  },
+  "plasma-workspace": {
+    "tar": "plasma-workspace-6.8.4.tar.xz",
+    "patches": [
+      [
+        "0001-review.patch",
+        "2ce145091ee913220b28c57e87b002b9048577eb29bc9c606b320c39d6a89e85"
+      ]
+    ],
+    "changed": 1,
+    "archive_receipt": {
+      "file": "plasma-workspace-6.8.4.tar.xz",
+      "sha256": "3e2038802b7317ffdd11d43282e92447dd8586bb564561b95e3273879d27f918",
+      "signature_sha256": "4391c3e61cacfa95ee1b48e50bf8b1acd65b5100f7f5e15707cca1015a9199e8",
+      "primary": "58743C0A93487794BC44ECE873C3D7758E7A544A",
+      "issuer": "FCAB0BE4409158D0DA74C07B9F027EB21F7D0A18"
+    }
+  },
+  "rosemary-games": {
+    "tar": "launcher-R8.tar.gz",
+    "patches": [
+      [
+        "0001-review.patch",
+        "6db786768204f36704549dd884830270fe7d2567429ddbe62993e17f12005684"
+      ],
+      [
+        "0002-review.patch",
+        "6712927551e5cc62d119a81ddee6147b95ed1db2f8f040e69897b395418bcf12"
+      ],
+      [
+        "0003-review.patch",
+        "264bb26aab158097f50700e52ceecd91b6c79ae02f00532cb889d9d6d66c654c"
+      ],
+      [
+        "0004-review.patch",
+        "5cd40d0012d1ad1a4a78d92ec99b26908e5ec999e8b8bbf5e90eb9026f365b29"
+      ],
+      [
+        "0005-review.patch",
+        "16aa11764a7124ea31fcf08a7c06502e9690b80b30baec4987b0eebf4dfa778a"
+      ],
+      [
+        "0006-review.patch",
+        "bcd0cec626b7718b5703770386ca9f9cd47ecd3d846243af02d93f4a7ba2bac6"
+      ],
+      [
+        "0007-review.patch",
+        "80fede61677a226bbcb6c13d832e2f57fcae0f664c9d51a0be494af6e7af2a75"
+      ],
+      [
+        "0008-review.patch",
+        "29a415ca5475686caf1abab479035281a28ea68af5b62870a58a90a23098b951"
+      ],
+      [
+        "0009-review.patch",
+        "613ed038f1111fa624a24545b8db6ec1a7696d13774e9f98859ca78bbb2f721a"
+      ],
+      [
+        "0010-review.patch",
+        "862eb1f4879606b97e0c8550b6d2f94fb8cbb7ee89a4e0988b135e68e32ac571"
+      ]
+    ],
+    "archive_sha256": "782b92872b8c01a5b84311ccdbac4b41b6730af6c378934c07ee0b075059aa5e",
+    "source_root": "R8",
+    "changed": 34
+  }
+}

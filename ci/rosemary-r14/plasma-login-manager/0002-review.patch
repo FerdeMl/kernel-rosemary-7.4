@@ -1,0 +1,157 @@
+--- a/src/frontend/greeter/qml/RosemaryLockCover.qml
++++ b/src/frontend/greeter/qml/RosemaryLockCover.qml
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: LGPL-2.0-or-later
+ // Passive presentation only. Never accepts, stores, submits or validates credentials.
+ import QtQuick
++import org.kde.kirigami as Kirigami
+ import "CoverLogic.js" as CoverLogic
+ 
+ Item {
+@@ -22,21 +23,27 @@
+     readonly property int batteryPercent: CoverLogic.batteryPercent(statusModel)
+     readonly property bool batteryKnown: batteryPercent >= 0
+     readonly property string networkKind: statusModel === null ? "" : (statusModel.networkKind || "")
+-    readonly property string networkLabel: {
+-        switch(networkKind) {
+-        case "wifi": return qsTr("Wi-Fi")
+-        case "mobile": return qsTr("Mobile data")
+-        case "wired": return qsTr("Wired network")
+-        case "offline": return qsTr("Offline")
+-        default: return ""
+-        }
+-    }
++    // The current provider reports connection class, not measured signal strength.
++    // A small question badge marks unknown strength instead of inventing bars.
++    readonly property bool disconnected: networkKind === "offline"
++    readonly property bool wifiConnected: networkKind === "wifi"
++    readonly property bool mobileConnected: networkKind === "mobile"
++    readonly property bool wiredConnected: networkKind === "wired"
++    readonly property string connectionGlyph: wiredConnected ? "network-wired-symbolic"
++        : disconnected ? "network-wireless-disconnected-symbolic" : "network-wireless"
++    readonly property string connectionDescription: wiredConnected ? qsTr("Wired connection")
++        : disconnected ? qsTr("No active network connection")
++        : wifiConnected ? qsTr("Wi-Fi connected; signal strength unavailable")
++        : qsTr("Wi-Fi status unavailable")
++    readonly property string mobileDescription: mobileConnected
++        ? qsTr("Mobile data connected; signal strength unavailable") : qsTr("Mobile signal unavailable")
+ 
+-    // Preserve the real wallpaper. Contrast layer is decorative and very cheap.
++    // Show the actual wallpaper unmodified until native sign-in is revealed.
++    // Solid fallback is used only when the caller explicitly has no wallpaper.
+     Rectangle {
+         anchors.fill: parent
+         color: cover.base
+-        opacity: cover.preserveWallpaper ? 0.53 : 1
++        opacity: cover.preserveWallpaper ? 0 : 1
+     }
+     Timer {
+         running: cover.visible
+@@ -45,20 +52,39 @@
+         triggeredOnStart: true
+         onTriggered: cover.now = new Date()
+     }
+-    // The top row discloses only current connection class and actual battery status, not private SSID/IP.
++    // Read-only status glyphs, no network names, addresses, or synthetic levels.
+     Row {
+         anchors.top: parent.top
+         anchors.topMargin: Math.max(14, cover.height * 0.028)
+         anchors.right: parent.right
+         anchors.rightMargin: cover.gutter
+         spacing: 12
+-        visible: cover.networkLabel !== "" || cover.batteryKnown
+-        Text {
+-            text: cover.networkLabel
+-            visible: text !== ""
+-            color: cover.ink
+-            font.pixelSize: 14
+-            Accessible.name: text
++        Item {
++            width: 22; height: 22
++            Accessible.name: cover.connectionDescription
++            Kirigami.Icon { anchors.fill: parent; source: cover.connectionGlyph }
++            Text {
++                visible: !cover.disconnected && !cover.wiredConnected
++                anchors.right: parent.right; anchors.bottom: parent.bottom
++                text: "?"; color: cover.ink; font.pixelSize: 12; font.bold: true
++                style: Text.Outline; styleColor: "#90000000"
++            }
++        }
++        Item {
++            width: 22; height: 22
++            Accessible.name: cover.mobileDescription
++            Kirigami.Icon { anchors.fill: parent; source: "network-mobile-0-symbolic" }
++            Text {
++                anchors.right: parent.right; anchors.bottom: parent.bottom
++                text: "?"; color: cover.ink; font.pixelSize: 12; font.bold: true
++                style: Text.Outline; styleColor: "#90000000"
++            }
++        }
++        Kirigami.Icon {
++            visible: !cover.batteryKnown
++            width: 22; height: 22
++            source: "battery-missing-symbolic"
++            Accessible.name: qsTr("Battery unavailable")
+         }
+         Row {
+             visible: cover.batteryKnown
+@@ -67,6 +93,7 @@
+                 text: cover.batteryKnown ? cover.batteryPercent + "%" : ""
+                 color: cover.ink
+                 font.pixelSize: 14
++                style: Text.Outline; styleColor: "#90000000"
+             }
+             Rectangle {
+                 anchors.verticalCenter: parent.verticalCenter
+@@ -100,6 +127,7 @@
+             font.weight: Font.DemiBold
+             fontSizeMode: Text.Fit
+             minimumPixelSize: 34
++            style: Text.Outline; styleColor: "#90000000"
+         }
+         Text {
+             anchors.horizontalCenter: parent.horizontalCenter
+@@ -108,7 +136,8 @@
+             text: cover.now.toLocaleDateString(Qt.locale(), Locale.LongFormat)
+             font.pixelSize: Math.min(20, Math.max(15, cover.width * 0.041))
+             wrapMode: Text.WordWrap
+-            color: cover.muted
++            color: cover.ink
++            style: Text.Outline; styleColor: "#90000000"
+         }
+     }
+     // Accept the gesture only to reveal KDE's existing authentication controls.
+@@ -128,20 +157,4 @@
+             armed = false
+         }
+     }
+-    Rectangle {
+-        anchors.horizontalCenter: parent.horizontalCenter
+-        anchors.bottom: parent.bottom
+-        anchors.bottomMargin: Math.max(20, cover.height * 0.055)
+-        width: Math.min(340, cover.width - 2 * cover.gutter)
+-        height: 64
+-        radius: 28
+-        color: "#20363d"
+-        opacity: 0.92
+-        Column {
+-            spacing: 5
+-            anchors.centerIn: parent
+-            Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 30; height: 3; radius: 2; color: cover.accent }
+-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Swipe up or tap to continue"); color: cover.ink; font.pixelSize: 15 }
+-        }
+-    }
+ }
+--- a/src/frontend/greeter/qml/CoverLogic.js
++++ b/src/frontend/greeter/qml/CoverLogic.js
+@@ -6,8 +6,8 @@
+         return false
+     const dx = Math.abs(x1 - x0)
+     const dy = y0 - y1
+-    // Swipe up, or a genuine tap as accessibility/fallback. Never a downward swipe.
+-    return (dy >= 56 && dx <= 120) || (Math.abs(dy) <= 12 && dx <= 12)
++    // Pointer/touch only reveals on upward swipe. Accessible action and keyboard remain in QML.
++    return dy >= 56 && dx <= Math.min(120, dy)
+ }
+ function batteryPercent(status) {
+     if (!status || status.batteryPresent !== true || typeof status.batteryPercent !== "number" ||

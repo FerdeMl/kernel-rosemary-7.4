@@ -1,0 +1,13 @@
+--- a/src/frontend/greeter/qml/Main.qml
++++ b/src/frontend/greeter/qml/Main.qml
+@@ -87,7 +87,9 @@
+             id: clockShadow
+             anchors.fill: clock
+             source: clock
+-            visible: !softwareRendering && clock.visible
++            // The portrait auth clock has a transformed size; the stock shadow source
++            // is unscaled and otherwise briefly duplicates the clock during the fade.
++            visible: !softwareRendering && clock.visible && !root.rosemaryPortraitCover
+             radius: 7
+             verticalOffset: 0.8
+             samples: 15

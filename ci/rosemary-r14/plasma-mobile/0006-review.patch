@@ -1,0 +1,514 @@
+diff --git a/components/mobileshell/qml/actiondrawer/private/QuickSettingsFullDelegate.qml b/components/mobileshell/qml/actiondrawer/private/QuickSettingsFullDelegate.qml
+--- a/components/mobileshell/qml/actiondrawer/private/QuickSettingsFullDelegate.qml
++++ b/components/mobileshell/qml/actiondrawer/private/QuickSettingsFullDelegate.qml
+@@ -22,15 +22,16 @@
+     required property bool animationsEnabled
+     readonly property bool horizontalTile: familiarStyle && width >= Kirigami.Units.gridUnit * 8
+ 
+-    padding: Kirigami.Units.smallSpacing * 2
++    padding: root.familiarStyle ? Kirigami.Units.smallSpacing : Kirigami.Units.smallSpacing * 2
+     iconItem: icon
+ 
+     // scale animation on press
+-    zoomScale: (ShellSettings.Settings.animationsEnabled && mouseArea.pressed) ? 0.9 : 1
++    zoomScale: (ShellSettings.Settings.animationsEnabled && mouseArea.pressed) ? (root.familiarStyle ? 0.97 : 0.9) : 1
+ 
+     background: Item {
+-        // very simple shadow for performance
++        // Keep stock shadow only outside familiar style.
+         Rectangle {
++            visible: !root.familiarStyle
+             anchors.top: parent.top
+             anchors.topMargin: 1
+             anchors.left: parent.left
+@@ -46,7 +47,7 @@
+             anchors.fill: parent
+             radius: root.familiarStyle ? Math.min(height / 2, Kirigami.Units.gridUnit * 1.5) : Kirigami.Units.cornerRadius
+             border.pixelAligned: false
+-            border.width: 1
++            border.width: root.familiarStyle && root.enabled ? 0 : 1
+             border.color: root.enabled ? root.enabledButtonBorderColor : root.disabledButtonBorderColor
+             color: {
+                 if (root.enabled) {
+@@ -86,7 +87,7 @@
+ 
+         ColumnLayout {
+             id: column
+-            spacing: Kirigami.Units.smallSpacing
++            spacing: root.familiarStyle ? Math.max(1, Kirigami.Units.smallSpacing / 2) : Kirigami.Units.smallSpacing
+             anchors.right: parent.right
+             anchors.left: root.horizontalTile ? icon.right : parent.left
+             anchors.leftMargin: root.horizontalTile ? Kirigami.Units.smallSpacing * 2 : 0
+@@ -94,17 +95,19 @@
+             anchors.verticalCenter: root.horizontalTile ? parent.verticalCenter : undefined
+ 
+             MobileShell.MarqueeLabel {
+-                scrollingEnabled: root.animationsEnabled
++                scrollingEnabled: root.animationsEnabled && !root.familiarStyle
++                elideWhenStatic: root.familiarStyle
+                 Layout.fillWidth: true
+                 inputText: root.text
+                 font.pointSize: Kirigami.Theme.defaultFont.pointSize * (root.familiarStyle ? 0.9 : 0.75) // use theme font
+-                font.weight: Font.Bold
++                font.weight: root.familiarStyle ? Font.DemiBold : Font.Bold
+             }
+ 
+             MobileShell.MarqueeLabel {
+-                scrollingEnabled: root.animationsEnabled
++                scrollingEnabled: root.animationsEnabled && !root.familiarStyle
++                elideWhenStatic: root.familiarStyle
+                 inputText: root.statusText
+-                opacity: 0.6
++                opacity: root.familiarStyle ? 0.85 : 0.6
+ 
+                 Layout.fillWidth: true
+                 font.pointSize: Kirigami.Theme.defaultFont.pointSize * (root.familiarStyle ? 0.8 : 0.75)
+diff --git a/components/mobileshell/qml/actiondrawer/private/QuickSettingsMinimizedDelegate.qml b/components/mobileshell/qml/actiondrawer/private/QuickSettingsMinimizedDelegate.qml
+--- a/components/mobileshell/qml/actiondrawer/private/QuickSettingsMinimizedDelegate.qml
++++ b/components/mobileshell/qml/actiondrawer/private/QuickSettingsMinimizedDelegate.qml
+@@ -22,11 +22,12 @@
+     iconItem: icon
+ 
+     // scale animation on press
+-    zoomScale: (ShellSettings.Settings.animationsEnabled && mouseArea.pressed) ? 0.9 : 1
++    zoomScale: (ShellSettings.Settings.animationsEnabled && mouseArea.pressed) ? (root.familiarStyle ? 0.97 : 0.9) : 1
+ 
+     background: Item {
+-        // very simple shadow for performance
++        // Keep stock shadow only outside familiar style.
+         Rectangle {
++            visible: !root.familiarStyle
+             anchors.top: parent.top
+             anchors.topMargin: 1
+             anchors.left: parent.left
+@@ -42,7 +43,7 @@
+             anchors.fill: parent
+             radius: root.familiarStyle ? Math.min(height / 2, Kirigami.Units.gridUnit * 1.5) : Kirigami.Units.cornerRadius
+             border.pixelAligned: false
+-            border.width: 1
++            border.width: root.familiarStyle && root.enabled ? 0 : 1
+             border.color: root.enabled ? root.enabledButtonBorderColor : root.disabledButtonBorderColor
+             color: {
+                 if (root.enabled) {
+diff --git a/components/mobileshell/qml/components/MarqueeLabel.qml b/components/mobileshell/qml/components/MarqueeLabel.qml
+--- a/components/mobileshell/qml/components/MarqueeLabel.qml
++++ b/components/mobileshell/qml/components/MarqueeLabel.qml
+@@ -24,6 +24,8 @@
+     property font font
+     property var textFormat: Text.RichText
+     property bool scrollingEnabled: true
++    property bool elideWhenStatic: false
++    readonly property bool staticElide: elideWhenStatic && !scrollingEnabled
+     // properties for the marquee label scroll speed and wait duration
+     readonly property real scrollSpeed: 0.025
+     readonly property int waitDuration: 2000
+@@ -63,10 +65,13 @@
+             PlasmaComponents.Label {
+                 id: label
+                 font: root.font
+-                textFormat: root.textFormat
++                textFormat: root.staticElide ? Text.PlainText : root.textFormat
+                 text: filteredText
++                elide: root.staticElide ? Text.ElideRight : Text.ElideNone
+ 
+                 Layout.alignment: Qt.AlignLeft
++                Layout.fillWidth: root.staticElide
++                Layout.maximumWidth: root.staticElide ? root.width : Number.POSITIVE_INFINITY
+ 
+                 TextMetrics {
+                     id: txtMeter
+@@ -99,10 +104,10 @@
+     }
+ 
+     // without the mask (software renderer), at least keep the text inside the label
+-    clip: root.charactersOverflowing && GraphicsInfo.api === GraphicsInfo.Software
++    clip: root.staticElide || (root.charactersOverflowing && GraphicsInfo.api === GraphicsInfo.Software)
+ 
+     // gradient mask to smoothly fade the ends of the label when it is scrolling
+-    layer.enabled: root.charactersOverflowing && GraphicsInfo.api !== GraphicsInfo.Software
++    layer.enabled: !root.staticElide && root.charactersOverflowing && GraphicsInfo.api !== GraphicsInfo.Software
+     layer.effect: OpacityMask {
+         maskSource: Rectangle {
+             id: mask
+diff --git a/components/mobileshell/qml/statusbar/StatusBar.qml b/components/mobileshell/qml/statusbar/StatusBar.qml
+--- a/components/mobileshell/qml/statusbar/StatusBar.qml
++++ b/components/mobileshell/qml/statusbar/StatusBar.qml
+@@ -25,6 +25,25 @@
+ 
+ Item {
+     id: root
++    readonly property bool familiarStyle: ShellSettings.Settings.familiarMobileUxEnabled && !ShellSettings.Settings.convergenceModeEnabled
++
++    // Explicit compact order, ignoring non-visible indicators. Stock order remains unchanged.
++    function indicatorColumn(key, compact, flags) {
++        const order = compact ? ["bluetooth", "volume", "signal", "internet", "battery"]
++                              : ["signal", "bluetooth", "internet", "volume", "battery"];
++        let col = 0;
++        for (const name of order) {
++            if (name === key) return col;
++            if (flags[name]) ++col;
++        }
++        return col;
++    }
++    function columnFor(key) {
++        return indicatorColumn(key, familiarStyle, {
++            signal: !!signalIndicator && signalIndicator.visible, bluetooth: !!bluetoothIndicator && bluetoothIndicator.visible,
++            internet: !!internetIndicatorItem && internetIndicatorItem.visible, volume: !!volumeIndicator && volumeIndicator.visible, battery: !!batteryIndicator && batteryIndicator.visible
++        });
++    }
+ 
+     /**
+      * Whether to show a drop shadow under the status bar.
+@@ -48,7 +67,7 @@
+ 
+     readonly property real textPixelSize: Math.round(11 * ShellSettings.Settings.statusBarScaleFactor)
+     readonly property real smallerTextPixelSize: Math.round(9 * ShellSettings.Settings.statusBarScaleFactor)
+-    readonly property real elementSpacing: Math.round(Kirigami.Units.smallSpacing * 1.5)
++    readonly property real elementSpacing: familiarStyle ? Math.max(1, Math.round(Kirigami.Units.smallSpacing * 0.5)) : Math.round(Kirigami.Units.smallSpacing * 1.5)
+ 
+     Clock {
+         id: clockSource
+@@ -74,8 +93,8 @@
+     Controls.Control {
+         id: control
+         z: 1
+-        topPadding: Kirigami.Units.smallSpacing
+-        bottomPadding: Kirigami.Units.smallSpacing
++        topPadding: root.familiarStyle ? Math.max(1, Math.round(Kirigami.Units.smallSpacing * 0.5)) : Kirigami.Units.smallSpacing
++        bottomPadding: topPadding
+         rightPadding: Kirigami.Units.smallSpacing * 3 + panelSettings.statusBarLeftPadding
+         leftPadding: Kirigami.Units.smallSpacing * 3 + panelSettings.statusBarRightPadding
+ 
+@@ -90,7 +109,10 @@
+ 
+             RowLayout {
+                 id: mainRow
+-                readonly property real rowHeight: MobileShell.Constants.defaultTopPanelHeight - Kirigami.Units.smallSpacing * 2
++                // Enlarge the actual indicator row, not the shell/statusbar height.
++                readonly property real rowHeight: root.familiarStyle
++                    ? Math.max(1, MobileShell.Constants.defaultTopPanelHeight - control.topPadding - control.bottomPadding)
++                    : MobileShell.Constants.defaultTopPanelHeight - Kirigami.Units.smallSpacing * 2
+ 
+                 Layout.fillWidth: true
+                 Layout.alignment: Qt.AlignVCenter
+@@ -109,6 +131,7 @@
+                 MobileShell.SignalStrengthIndicator {
+                     Layout.fillHeight: true
+                     showLabel: true
++                    compactStyle: root.familiarStyle
+                     visible: !root.showTime
+                     textPixelSize: root.textPixelSize
+                 }
+@@ -120,38 +143,63 @@
+ 
+                 // system indicators
+                 // using Layout.fillHeight here seems to cause polish loops, instead just define the height of the row
+-                RowLayout {
++                GridLayout {
+                     id: indicators
++                    rows: 1
++                    columns: 5
+                     Layout.leftMargin: Kirigami.Units.smallSpacing // applets have different spacing needs
+                     Layout.maximumHeight: mainRow.rowHeight
+ 
+-                    spacing: root.elementSpacing
++                    columnSpacing: root.elementSpacing
++                    rowSpacing: 0
++                    Layout.alignment: Qt.AlignVCenter
+ 
+                     MobileShell.SignalStrengthIndicator {
++                        id: signalIndicator
+                         showLabel: false
+-                        visible: root.showTime
++                        compactStyle: root.familiarStyle
++                        visible: root.showTime && (!root.familiarStyle || showSignalIcon)
++                        Layout.row: 0
++                        Layout.column: root.columnFor("signal")
++                        Layout.alignment: Qt.AlignVCenter
+                         internetIndicator: internetIndicatorItem
+                         implicitHeight: mainRow.rowHeight
+                         Layout.preferredWidth: height
+                     }
+                     MobileShell.BluetoothIndicator {
++                        id: bluetoothIndicator
++                        Layout.row: 0
++                        Layout.column: root.columnFor("bluetooth")
++                        Layout.alignment: Qt.AlignVCenter
+                         implicitHeight: mainRow.rowHeight
+                         Layout.preferredWidth: height
+                     }
+                     MobileShell.InternetIndicator {
+                         id: internetIndicatorItem
++                        Layout.row: 0
++                        Layout.column: root.columnFor("internet")
++                        Layout.alignment: Qt.AlignVCenter
+                         implicitHeight: mainRow.rowHeight
+                         Layout.preferredWidth: height
+                     }
+                     MobileShell.VolumeIndicator {
++                        id: volumeIndicator
++                        Layout.row: 0
++                        Layout.column: root.columnFor("volume")
++                        Layout.alignment: Qt.AlignVCenter
+                         implicitHeight: mainRow.rowHeight
+                         Layout.preferredWidth: height
+                     }
+                     MobileShell.BatteryIndicator {
++                        id: batteryIndicator
++                        compactStyle: root.familiarStyle
++                        Layout.row: 0
++                        Layout.column: root.columnFor("battery")
++                        Layout.alignment: Qt.AlignVCenter
+                         spacing: root.elementSpacing
+                         textPixelSize: root.textPixelSize
+                         implicitHeight: mainRow.rowHeight
+-                        Layout.preferredWidth: height
++                        Layout.preferredWidth: root.familiarStyle ? Math.max(height, implicitWidth) : height
+                     }
+                 }
+             }
+diff --git a/components/mobileshell/qml/statusbar/indicators/BatteryIndicator.qml b/components/mobileshell/qml/statusbar/indicators/BatteryIndicator.qml
+--- a/components/mobileshell/qml/statusbar/indicators/BatteryIndicator.qml
++++ b/components/mobileshell/qml/statusbar/indicators/BatteryIndicator.qml
+@@ -19,6 +19,14 @@
+ import org.kde.plasma.private.battery // needed for charging state
+ 
+ RowLayout {
++    id: root
++    property bool compactStyle: false
++    function validReportedPercent(p, present) {
++        return present && typeof p === "number" && Number.isFinite(p) && Number.isInteger(p) && p >= 0 && p <= 100;
++    }
++    function canUseCompact(rowHeight, fontSize) {
++        return Number.isFinite(rowHeight) && Number.isFinite(fontSize) && rowHeight >= Math.max(12, fontSize + 2);
++    }
+     property real textPixelSize: Kirigami.Units.gridUnit * 0.6
+ 
+     visible: MobileShell.BatteryInfo.isVisible
+@@ -43,35 +51,96 @@
+             filterString: "Battery" // only show internal batteries
+         }
+ 
+-        delegate: RowLayout {
++        delegate: Loader {
+             id: batteryBase
++            height: batteryRepeater.height
++            width: item ? item.implicitWidth : height
++            readonly property var reportedPercent: Percent
++            // In this model PluggedIn is Solid::Battery::isPresent, not AC connection.
++            readonly property bool present: PluggedIn === true
++            readonly property bool valid: root.validReportedPercent(reportedPercent, present)
++            readonly property bool charging: ChargeState === BatteryControlModel.Charging
++            readonly property string accessibleLabel: !valid ? i18n("Battery level unavailable")
++                : charging ? i18n("Reported battery level: %1%, charging", reportedPercent)
++                : ChargeState === BatteryControlModel.FullyCharged ? i18n("Reported battery level: %1%, fully charged", reportedPercent)
++                : i18n("Reported battery level: %1%", reportedPercent)
++            sourceComponent: root.compactStyle && valid && ShellSettings.Settings.showBatteryPercentage
++                             && root.canUseCompact(height, root.textPixelSize) ? numberInside : nativeIcon
++            Accessible.role: Accessible.StaticText
++            Accessible.name: accessibleLabel
+ 
+-            Layout.fillHeight: false
+-            Layout.alignment: Qt.AlignVCenter
+-
+-            height: batteryRepeater.height
+-
+-            PW.BatteryIcon {
+-                id: battery
+-
+-                Layout.alignment: Qt.AlignVCenter
+-                Layout.fillHeight: true
+-                width: batteryLabel.height
+-
+-                hasBattery: PluggedIn
+-                percent: Percent
+-                pluggedIn: ChargeState === BatteryControlModel.Charging
++            // One visual branch per battery; no duplicated battery model or timer.
++            Component {
++                id: nativeIcon
++                RowLayout {
++                    PW.BatteryIcon {
++                        Layout.alignment: Qt.AlignVCenter
++                        Layout.preferredWidth: batteryBase.height
++                        Layout.preferredHeight: batteryBase.height
++                        hasBattery: batteryBase.valid
++                        percent: batteryBase.valid ? batteryBase.reportedPercent : 0
++                        pluggedIn: batteryBase.present && batteryBase.charging
++                        Accessible.ignored: true
++                    }
++                    PlasmaComponents.Label {
++                        text: batteryBase.valid ? i18n("%1%", batteryBase.reportedPercent) : ""
++                        Layout.alignment: Qt.AlignVCenter
++                        Layout.fillHeight: true
++                        color: Kirigami.Theme.textColor
++                        visible: ShellSettings.Settings.showBatteryPercentage && batteryBase.valid
++                        font.pixelSize: root.textPixelSize
++                        Accessible.ignored: true
++                    }
++                }
+             }
+-
+-            PlasmaComponents.Label {
+-                id: batteryLabel
+-                text: i18n("%1%", Percent)
+-                Layout.alignment: Qt.AlignVCenter
+-                Layout.fillHeight: true
+-
+-                color: Kirigami.Theme.textColor
+-                visible: ShellSettings.Settings.showBatteryPercentage
+-                font.pixelSize: textPixelSize
++            Component {
++                id: numberInside
++                Item {
++                    id: compact
++                    implicitHeight: batteryBase.height
++                    implicitWidth: bodyWidth + terminalWidth
++                    readonly property real padding: Math.max(2, Math.round(height * 0.12))
++                    readonly property real terminalWidth: Math.max(2, Math.round(height * 0.14))
++                    readonly property real bodyWidth: Math.max(height * 1.7, levelText.implicitWidth + padding * 2)
++                    Rectangle {
++                        id: body
++                        anchors.left: parent.left
++                        anchors.verticalCenter: parent.verticalCenter
++                        width: compact.bodyWidth
++                        height: Math.max(1, Math.round(parent.height * 0.85))
++                        radius: height * 0.32
++                        color: "transparent"
++                        border.width: Math.max(1, Math.round(height / 14))
++                        border.color: Kirigami.Theme.textColor
++                        Rectangle {
++                            // Subtle fill from the unmodified reported percent.
++                            x: body.border.width
++                            anchors.verticalCenter: parent.verticalCenter
++                            width: Math.max(0, (body.width - 2 * body.border.width) * batteryBase.reportedPercent / 100)
++                            height: Math.max(0, body.height - 2 * body.border.width)
++                            radius: Math.min(width, height) / 2
++                            color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.16)
++                        }
++                        Text {
++                            id: levelText
++                            anchors.centerIn: parent
++                            text: i18n("%1%", batteryBase.reportedPercent) + (batteryBase.charging ? " +" : "")
++                            color: Kirigami.Theme.textColor
++                            font.family: Kirigami.Theme.defaultFont.family
++                            font.pixelSize: Math.max(1, Math.min(root.textPixelSize, body.height - 2))
++                            font.weight: Font.DemiBold
++                            Accessible.ignored: true
++                        }
++                    }
++                    Rectangle {
++                        anchors.left: body.right
++                        anchors.verticalCenter: body.verticalCenter
++                        width: compact.terminalWidth
++                        height: Math.max(1, Math.round(body.height * 0.38))
++                        radius: Math.min(width, height) / 2
++                        color: Kirigami.Theme.textColor
++                    }
++                }
+             }
+         }
+     }
+diff --git a/components/mobileshell/qml/statusbar/indicators/InternetIndicator.qml b/components/mobileshell/qml/statusbar/indicators/InternetIndicator.qml
+--- a/components/mobileshell/qml/statusbar/indicators/InternetIndicator.qml
++++ b/components/mobileshell/qml/statusbar/indicators/InternetIndicator.qml
+@@ -17,6 +17,12 @@
+ 
+     readonly property string icon: wirelessStatus.hotspotSSID.length !== 0 ? "network-wireless-hotspot" : connectionIconProvider.connectionIcon
+     readonly property bool indicatorRunning: connectionIconProvider.connecting
++    Accessible.role: Accessible.StaticText
++    Accessible.name: indicatorRunning ? i18n("Connecting to network")
++                      : wirelessStatus.hotspotSSID.length !== 0 ? i18n("Wi-Fi hotspot")
++                      : icon.startsWith("network-wireless") ? i18n("Wi-Fi status")
++                      : icon.startsWith("network-mobile") ? i18n("Mobile data status")
++                      : i18n("Network connection")
+ 
+     readonly property var wirelessStatus: PlasmaNM.WirelessStatus {
+         id: wirelessStatus
+diff --git a/components/mobileshell/qml/statusbar/indicators/SignalStrengthIndicator.qml b/components/mobileshell/qml/statusbar/indicators/SignalStrengthIndicator.qml
+--- a/components/mobileshell/qml/statusbar/indicators/SignalStrengthIndicator.qml
++++ b/components/mobileshell/qml/statusbar/indicators/SignalStrengthIndicator.qml
+@@ -14,35 +14,41 @@
+ import org.kde.plasma.private.mobileshell as MobileShell
+ 
+ Item {
++    id: root
+     property InternetIndicator internetIndicator
++    property bool compactStyle: false
+ 
+     // check if the internet indicator icon is a mobile data related one
+-    readonly property bool isInternetIndicatorMobileData: internetIndicator && internetIndicator.icon && internetIndicator.icon.startsWith('network-mobile-')
++    readonly property bool isInternetIndicatorMobileData: !!internetIndicator && !!internetIndicator.icon && internetIndicator.icon.startsWith('network-mobile-')
++    readonly property bool hotspotActive: !!internetIndicator && !!internetIndicator.wirelessStatus && internetIndicator.wirelessStatus.hotspotSSID.length !== 0
++    readonly property bool showSignalIcon: (!isInternetIndicatorMobileData || hotspotActive) && MobileShell.SignalStrengthInfo.showIndicator
+ 
+     property bool showLabel: true
+     property real textPixelSize: Kirigami.Units.gridUnit * 0.6
+ 
+-    width: strengthIcon.width + label.width
+-    Layout.minimumWidth: strengthIcon.width + label.width
++    width: strengthIcon.width + label.width + (compactStyle && label.visible && showSignalIcon ? Kirigami.Units.smallSpacing : 0)
++    Layout.minimumWidth: strengthIcon.width + label.width + (compactStyle && label.visible && showSignalIcon ? Kirigami.Units.smallSpacing : 0)
+ 
+     Kirigami.Icon {
+         id: strengthIcon
+         anchors.left: parent.left
+         anchors.verticalCenter: parent.verticalCenter
+-        width: height
++        width: root.compactStyle && !root.showSignalIcon ? 0 : height
+         height: parent.height
+ 
+         source: MobileShell.SignalStrengthInfo.icon
+ 
+         // don't show mobile indicator icon if the networkmanager one is already showing
+-        visible: (!isInternetIndicatorMobileData || wirelessStatus.hotspotSSID.length !== 0) && MobileShell.SignalStrengthInfo.showIndicator
++        visible: root.showSignalIcon
++        Accessible.name: i18n("Mobile network signal")
++        Accessible.description: MobileShell.SignalStrengthInfo.label
+     }
+ 
+     PlasmaComponents.Label {
+         id: label
+         visible: showLabel
+         width: visible ? implicitWidth : 0
+-        anchors.leftMargin: Kirigami.Units.smallSpacing
++        anchors.leftMargin: root.compactStyle && !root.showSignalIcon ? 0 : Kirigami.Units.smallSpacing
+         anchors.left: strengthIcon.right
+         anchors.verticalCenter: parent.verticalCenter
+ 
+diff --git a/po/pt_BR/plasma_org.kde.plasma.private.mobileshell.po b/po/pt_BR/plasma_org.kde.plasma.private.mobileshell.po
+--- a/po/pt_BR/plasma_org.kde.plasma.private.mobileshell.po
++++ b/po/pt_BR/plasma_org.kde.plasma.private.mobileshell.po
+@@ -424,3 +424,33 @@
+ 
+ msgid "Press and hold for Home"
+ msgstr "Mantenha pressionado para ir ao Início"
++
++msgid "Battery level unavailable"
++msgstr "Nível da bateria indisponível"
++
++msgid "Reported battery level: %1%, charging"
++msgstr "Nível informado da bateria: %1%, carregando"
++
++msgid "Reported battery level: %1%, fully charged"
++msgstr "Nível informado da bateria: %1%, totalmente carregada"
++
++msgid "Reported battery level: %1%"
++msgstr "Nível informado da bateria: %1%"
++
++msgid "Mobile network signal"
++msgstr "Sinal da rede móvel"
++
++msgid "Connecting to network"
++msgstr "Conectando à rede"
++
++msgid "Wi-Fi hotspot"
++msgstr "Ponto de acesso Wi-Fi"
++
++msgid "Wi-Fi status"
++msgstr "Estado do Wi-Fi"
++
++msgid "Mobile data status"
++msgstr "Estado dos dados móveis"
++
++msgid "Network connection"
++msgstr "Conexão de rede"

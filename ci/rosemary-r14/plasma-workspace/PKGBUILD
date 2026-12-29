@@ -1,0 +1,46 @@
+pkgname=plasma-workspace
+pkgver=6.8.4
+pkgrel=1.1
+arch=(aarch64)
+options=(!strip !debug docs emptydirs libtool staticlibs !zipman !purge)
+pkgdesc='KDE Plasma Workspace'
+url='https://kde.org/plasma-desktop/'
+# Keep the upstream stock package label and accurately annotate the modified LGPL-2.0-only source member.
+license=('LGPL-2.0-or-later' 'LGPL-2.0-only')
+groups=('plasma')
+depends=('accountsservice' 'appstream-qt' 'dbus' 'fontconfig' 'freetype2' 'glibc' 'icu' 'kactivitymanagerd' 'karchive' 'kauth' 'kbookmarks' 'kcmutils' 'kcolorscheme' 'kcompletion' 'kconfig' 'kconfigwidgets' 'kcoreaddons' 'kcrash' 'kde-cli-tools' 'kdeclarative' 'kded' 'kdbusaddons' 'kglobalaccel' 'kguiaddons' 'kholidays' 'ki18n' 'kiconthemes' 'kidletime' 'kio' 'kio-extras' 'kio-fuse' 'kirigami' 'kirigami-addons' 'kitemmodels' 'kjobwidgets' 'knewstuff' 'knighttime' 'knotifications' 'kpackage' 'kparts' 'kpipewire' 'krunner' 'kquickcharts' 'kscreenlocker' 'kservice' 'kstatusnotifieritem' 'ksvg' 'ksystemstats' 'ktexteditor' 'ktextwidgets' 'kuserfeedback' 'kwallet' 'kwayland' 'kwidgetsaddons' 'kwin' 'kwindowsystem' 'kxmlgui' 'layer-shell-qt' 'libcanberra' 'libice' 'libgcc' 'libkexiv2' 'libksysguard' 'libplasma' 'libqalculate' 'libsm' 'libstdc++' 'libx11' 'libxau' 'libxcb' 'libxcrypt' 'libxft' 'libxtst' 'milou' 'ocean-sound-theme' 'plasma-activities' 'plasma-activities-stats' 'prison' 'qt6-5compat' 'qt6-base' 'qt6-declarative' 'qt6-location' 'qt6-positioning' 'qt6-svg' 'qt6-tools' 'qt6-virtualkeyboard' 'sh' 'solid' 'systemd-libs' 'union' 'wayland' 'xcb-util' 'xcb-util-cursor' 'xcb-util-image' 'xcb-util-wm' 'xorg-xmessage' 'xorg-xrdb' 'xorg-xwayland' 'zlib' 'plasma-integration')
+optdepends=('appmenu-gtk-module: global menu support for some GTK3 applications' 'baloo: Baloo search runner' 'discover: manage applications installation from the launcher' 'kdepim-addons: displaying PIM events in the calendar' 'kwayland-integration: Wayland integration for Qt5 applications' 'networkmanager-qt: IP based geolocation' 'plasma-workspace-wallpapers: additional wallpapers' 'plasma5-integration: use Plasma settings in Qt5 applications' 'xdg-desktop-portal-gtk: sync font settings to Flatpak apps')
+conflicts=('plasma-wayland-session' 'plasma-x11-session')
+source=('plasma-workspace-6.8.4.tar.xz' 'plasma-workspace-6.8.4.tar.xz.sig' '0001-review.patch' 'plasma-workspace-6.8.4-1-aarch64.pkg.tar.xz' 'plasma-workspace-6.8.4-1-aarch64.pkg.tar.xz.sig')
+sha256sums=('3e2038802b7317ffdd11d43282e92447dd8586bb564561b95e3273879d27f918' '4391c3e61cacfa95ee1b48e50bf8b1acd65b5100f7f5e15707cca1015a9199e8' '2ce145091ee913220b28c57e87b002b9048577eb29bc9c606b320c39d6a89e85' '8eb21c4c4b6eda5988c7cc5a156b65a356d4615af964ad2f9c3bfce22bf66e09' 'f444956027efe8a20332ffc239f839174b448ec748638c9e9aa80c0bbd9cbb39')
+
+validpgpkeys=('58743C0A93487794BC44ECE873C3D7758E7A544A' '68B3537F39A313B3E574D06777193F152BDBE6A6')
+noextract=('plasma-workspace-6.8.4-1-aarch64.pkg.tar.xz')
+source+=('stage_workspace_cli.py' 'workspace-cli-members.json' 'WorkspaceCliTop.cmake')
+sha256sums+=('ab852c8975ebb83c15ea25163f054a5a7bede1b2acb1563153cbe206cdcc6839' 'cdf7106595e4076b15c65f228cd7940c883eca3279a2043c13317fe9e54fa614' 'd097974f59933e69b4116faf602d9a79203cabf674463a2e0019eadeff808ada')
+
+source+=('LGPL-2.0-only.txt')
+sha256sums+=('e2eb0591a1bd9f9d49bb8c0dbbdae232b6ee9e1b2f5584617b0f2d6072464afe')
+
+prepare() {
+  [[ "${ROSEMARY_ARM64_BUILDER_ADMITTED:-}" = yes && "$(uname -m)" = aarch64 && -f /.dockerenv ]] || return 1
+  cd "$srcdir/plasma-workspace-$pkgver"
+  python "$startdir/../verify_source_patchset.py" "$PWD" "$startdir/PATCHED-SOURCE-MANIFEST.json" before
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0001-review.patch"
+  python "$startdir/../verify_source_patchset.py" "$PWD" "$startdir/PATCHED-SOURCE-MANIFEST.json" after
+  python "$srcdir/stage_workspace_cli.py" "$PWD" "$srcdir/cli-source" "$srcdir/workspace-cli-members.json" "$srcdir/WorkspaceCliTop.cmake" "$startdir/PATCHED-SOURCE-MANIFEST.json"
+}
+build() {
+  cmake -S "$srcdir/cli-source" -B "$srcdir/build" -G Ninja -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_SKIP_INSTALL_RPATH=ON -DBUILD_TESTING=OFF
+  cmake --build "$srcdir/build" --target plasma-apply-colorscheme --parallel 2
+  mapfile -t bins < <(find "$srcdir/build" -type f -name plasma-apply-colorscheme)
+  [[ "${#bins[@]}" = 1 ]] || return 1
+  QT_QPA_PLATFORM=offscreen "${bins[0]}" --help | grep -F -- --no-transition
+}
+package() {
+  bsdtar --numeric-owner --same-permissions --xattrs --acls -xf "$srcdir/plasma-workspace-6.8.4-1-aarch64.pkg.tar.xz" -C "$pkgdir" --exclude=.PKGINFO --exclude=.BUILDINFO --exclude=.MTREE
+  mapfile -t bins < <(find "$srcdir/build" -type f -name plasma-apply-colorscheme)
+  [[ "${#bins[@]}" = 1 && -x "${bins[0]}" ]] || return 1
+  install -m0755 "${bins[0]}" "$pkgdir/usr/bin/plasma-apply-colorscheme"
+  install -Dm0644 "$srcdir/LGPL-2.0-only.txt" "$pkgdir/usr/share/licenses/plasma-workspace/LGPL-2.0-only.txt"
+}

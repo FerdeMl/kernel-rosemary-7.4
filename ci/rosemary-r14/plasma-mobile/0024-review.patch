@@ -1,0 +1,118 @@
+--- a/containments/homescreens/folio/qml/delegate/AbstractDelegate.qml
++++ b/containments/homescreens/folio/qml/delegate/AbstractDelegate.qml
+@@ -34,6 +34,7 @@
+     property alias labelOpacity: label.opacity
+ 
+     signal afterClickAnimation()
++    property bool deferActivationUntilAnimationEnds: true
+ 
+     Accessible.role: Accessible.Button
+     Accessible.name: root.accessibleName
+@@ -81,8 +82,14 @@
+             growAnim.restart();
+         }
+     }
+-    // trigger handled by press animation
+-    onClicked: clickRequested = true;
++    onClicked: {
++        if (root.deferActivationUntilAnimationEnds) {
++            root.clickRequested = true;
++        } else {
++            // Keep the existing action signal for keyboard and accessibility.
++            root.afterClickAnimation();
++        }
++    }
+ 
+     FocusScope {
+         id: delegateWrapper
+--- a/containments/homescreens/folio/qml/delegate/AppDelegate.qml
++++ b/containments/homescreens/folio/qml/delegate/AppDelegate.qml
+@@ -17,6 +17,7 @@
+     id: root
+ 
+     shadow: true
++    deferActivationUntilAnimationEnds: false
+ 
+     readonly property string applicationName: application ? application.name : ""
+ 
+@@ -32,23 +33,29 @@
+     property bool turnToFolderAnimEnabled: false
+ 
+     function launchApp() {
+-        if (!application) {
++        if (!application || !application.storageId) {
+             return;
+         }
++        const storageId = application.storageId;
+ 
+         if (application.icon !== "" && !root.application.running) {
+             MobileShellState.ShellDBusClient.openAppLaunchAnimationWithPosition(
+                 Plasmoid.screen,
+                 application.icon,
+                 application.name,
+-                application.storageId,
++                storageId,
+                 root.iconItem.Kirigami.ScenePosition.x + root.iconItem.width/2,
+                 root.iconItem.Kirigami.ScenePosition.y + root.iconItem.height/2,
+                 Math.min(root.iconItem.width, root.iconItem.height));
+         }
+ 
+         application.setMinimizedDelegate(root);
+-        MobileShell.AppLaunch.launchOrActivateApp(application.storageId);
++        const homeScreenState = folio.HomeScreenState;
++        if (homeScreenState.viewState === Folio.HomeScreenState.AppDrawerView) {
++            // Leave Home underneath the feedback window if the application is slow.
++            homeScreenState.closeAppDrawer();
++        }
++        MobileShell.AppLaunch.launchOrActivateApp(storageId);
+     }
+ 
+     onAfterClickAnimation: {
+--- a/components/mobileshell/qml/components/AppLaunch.qml
++++ b/components/mobileshell/qml/components/AppLaunch.qml
+@@ -11,29 +11,29 @@
+ QtObject {
+     id: root
+ 
++    property var launchHelper: null
++
+     /**
+      * Activates an application by storage id if it is already running, or launch the application.
+      */
+     function launchOrActivateApp(storageId) {
+ 
+-        // We don't want to import WindowPlugin initially because it has side-effects and slows down initial load.
+-        // -> only import it if we actually run the function
+-        const component = Qt.createQmlObject(`
+-            import QtQuick
+-            import org.kde.plasma.private.mobileshell as MobileShell
+-            import org.kde.plasma.private.mobileshell.windowplugin as WindowPlugin
++        if (!launchHelper) {
++            // Keep the plugin lazy, but reuse the same helper for later launches.
++            launchHelper = Qt.createQmlObject(`
++                import QtQuick
++                import org.kde.plasma.private.mobileshell as MobileShell
++                import org.kde.plasma.private.mobileshell.windowplugin as WindowPlugin
+ 
+-            QtObject {
+-                Component.onCompleted: {
+-                    const launched = WindowPlugin.WindowUtil.activateWindowByStorageId("${storageId}");
+-
+-                    if (!launched) {
+-                        MobileShell.ShellUtil.launchApp("${storageId}");
++                QtObject {
++                    function launch(storageId) {
++                        if (!WindowPlugin.WindowUtil.activateWindowByStorageId(storageId)) {
++                            MobileShell.ShellUtil.launchApp(storageId);
++                        }
+                     }
+                 }
+-            }
+-        `, root, "runSnippet");
+-
+-        component.destroy();
++            `, root, "appLaunchHelper");
++        }
++        launchHelper.launch(storageId);
+     }
+ }

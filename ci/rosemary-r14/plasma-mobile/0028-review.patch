@@ -1,0 +1,34 @@
+diff --git a/containments/homescreens/folio/qml/AppDrawerHeader.qml b/containments/homescreens/folio/qml/AppDrawerHeader.qml
+--- a/containments/homescreens/folio/qml/AppDrawerHeader.qml
++++ b/containments/homescreens/folio/qml/AppDrawerHeader.qml
+@@ -104,7 +104,7 @@
+             Layout.fillWidth: true
+ 
+             horizontalAlignment: root.familiarStyle ? QQC2.TextField.AlignLeft : QQC2.TextField.AlignHCenter
+-            placeholderText: i18nc("@info:placeholder", "Search applications…")
++            placeholderText: i18ndc("plasma_applet_org.kde.plasma.mobile.homescreen.folio", "@info:placeholder", "Search applications…")
+             Accessible.name: placeholderText
+             placeholderTextColor: root.familiarStyle ? Kirigami.Theme.textColor : Qt.rgba(255, 255, 255, 0.8)
+             color: root.familiarStyle ? Kirigami.Theme.textColor : 'white'
+diff --git a/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcher.qml b/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcher.qml
+--- a/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcher.qml
++++ b/kwin/mobiletaskswitcher/package/contents/ui/TaskSwitcher.qml
+@@ -727,7 +727,7 @@
+                 level: 3
+                 wrapMode: Text.Wrap
+                 horizontalAlignment: Text.AlignHCenter
+-                text: i18n("No applications are running.")
++                text: i18nd("plasma_applet_org.kde.plasma.mobile.taskpanel", "No applications are running.")
+             }
+         }
+ 
+diff --git a/po/pt_BR/plasma_applet_org.kde.plasma.mobile.taskpanel.po b/po/pt_BR/plasma_applet_org.kde.plasma.mobile.taskpanel.po
+--- a/po/pt_BR/plasma_applet_org.kde.plasma.mobile.taskpanel.po
++++ b/po/pt_BR/plasma_applet_org.kde.plasma.mobile.taskpanel.po
+@@ -76,3 +76,6 @@
+ 
+ msgid "Window"
+ msgstr "Janela"
++
++msgid "No applications are running."
++msgstr "Nenhum aplicativo aberto."

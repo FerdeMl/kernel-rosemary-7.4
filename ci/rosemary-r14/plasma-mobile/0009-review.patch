@@ -1,0 +1,186 @@
+--- a/components/mobileshell/components/darkmodecontrol.cpp
++++ b/components/mobileshell/components/darkmodecontrol.cpp
+@@ -22,11 +22,21 @@
+ 
+     // set property initially
+     m_darkMode = m_colorsSettings->colorScheme() == "BreezeDark";
++    m_requested = m_darkMode;
+ 
++    m_applyProcess = new QProcess(this);
++    m_applyProcess->setProcessChannelMode(QProcess::ForwardedChannels);
++    connect(m_applyProcess, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) {
++        finishApply(code == 0 && status == QProcess::NormalExit);
++    });
++    connect(m_applyProcess, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
++        if (error == QProcess::FailedToStart) {
++            finishApply(false);
++        }
++    });
+     connect(m_globalConfigWatcher.data(), &KConfigWatcher::configChanged, this, [this](const KConfigGroup &group, const QByteArrayList &) {
+         if (group.name() == GROUP_NAME) {
+-            m_darkMode = group.readEntry(GROUP_ENTRY) == "BreezeDark";
+-            Q_EMIT darkModeChanged();
++            observeScheme(group.readEntry(GROUP_ENTRY));
+         }
+     });
+ }
+@@ -36,15 +46,65 @@
+     return m_darkMode;
+ }
+ 
++void DarkModeControl::observeScheme(const QString &scheme)
++{
++    const bool actual = scheme == u"BreezeDark"_s;
++    if (m_darkMode != actual) {
++        m_darkMode = actual;
++        Q_EMIT darkModeChanged();
++    }
++    if (!m_applying && m_requested != actual) {
++        m_requested = actual;
++        Q_EMIT applyStateChanged();
++    }
++}
++
+ void DarkModeControl::setDarkMode(const bool darkMode)
+ {
+-    // use plasma-apply-colorscheme since it has logic for notifying the shell of changes
+-    if (darkMode) {
+-        QProcess::execute("plasma-apply-colorscheme", {u"BreezeDark"_s});
+-    } else {
+-        QProcess::execute("plasma-apply-colorscheme", {u"BreezeLight"_s});
++    if (m_applying) {
++        // Coalesce rapid requests: only the most recent target is kept.
++        if (m_requested != darkMode) {
++            m_requested = darkMode;
++            Q_EMIT applyStateChanged();
++        }
++        return;
+     }
++    if (m_darkMode == darkMode) {
++        return;
++    }
++    m_requested = darkMode;
++    m_failed = false;
++    m_applying = true;
++    Q_EMIT applyStateChanged();
++    startApply();
++}
+ 
+-    m_darkMode = darkMode;
+-    Q_EMIT darkModeChanged();
++void DarkModeControl::startApply()
++{
++    m_inFlight = m_requested;
++    // Keep KDE's normal notifications, without blocking the QML GUI thread.
++    m_applyProcess->start(u"/usr/bin/plasma-apply-colorscheme"_s,
++                          {m_inFlight ? u"BreezeDark"_s : u"BreezeLight"_s});
+ }
++
++void DarkModeControl::finishApply(bool success)
++{
++    if (!m_applying) {
++        return;
++    }
++    // Do not report the target color scheme as active just because a process exited.
++    auto config = m_colorsSettings->sharedConfig();
++    config->reparseConfiguration();
++    const QString actual = KConfigGroup(config, GROUP_NAME).readEntry(GROUP_ENTRY);
++    const bool applied = success && actual == (m_inFlight ? u"BreezeDark"_s : u"BreezeLight"_s);
++    observeScheme(actual);
++    if (applied && m_requested != m_darkMode) {
++        // At most one follow-up process, only for the newest requested state.
++        startApply();
++        return;
++    }
++    m_failed = !applied;
++    m_applying = false;
++    m_requested = m_darkMode;
++    Q_EMIT applyStateChanged();
++}
+--- a/components/mobileshell/components/darkmodecontrol.h
++++ b/components/mobileshell/components/darkmodecontrol.h
+@@ -8,6 +8,7 @@
+ #pragma once
+ 
+ #include <QObject>
++#include <QProcess>
+ #include <KConfigWatcher>
+ #include <qqmlintegration.h>
+ 
+@@ -19,18 +20,33 @@
+     QML_ELEMENT
+     QML_SINGLETON
+     Q_PROPERTY(bool darkMode READ darkMode WRITE setDarkMode NOTIFY darkModeChanged)
++    Q_PROPERTY(bool requestedDarkMode READ requestedDarkMode NOTIFY applyStateChanged)
++    Q_PROPERTY(bool applyingTheme READ applyingTheme NOTIFY applyStateChanged)
++    Q_PROPERTY(bool themeApplyFailed READ themeApplyFailed NOTIFY applyStateChanged)
+ 
+ public:
+     explicit DarkModeControl(QObject *parent = nullptr);
+ 
+     [[nodiscard]] bool darkMode() const;
+     void setDarkMode(const bool darkMode);
++    [[nodiscard]] bool requestedDarkMode() const { return m_requested; }
++    [[nodiscard]] bool applyingTheme() const { return m_applying; }
++    [[nodiscard]] bool themeApplyFailed() const { return m_failed; }
+ 
+ Q_SIGNALS:
+     void darkModeChanged();
++    void applyStateChanged();
+ 
+ private:
+     KConfigWatcher::Ptr m_globalConfigWatcher;
+     ColorsSettings *m_colorsSettings;
+     bool m_darkMode;
++    bool m_requested = false;
++    bool m_applying = false;
++    bool m_failed = false;
++    bool m_inFlight = false;
++    QProcess *m_applyProcess = nullptr;
++    void observeScheme(const QString &scheme);
++    void startApply();
++    void finishApply(bool success);
+ };
+--- a/initialstart/modules/prepare/package/contents/ui/main.qml
++++ b/initialstart/modules/prepare/package/contents/ui/main.qml
+@@ -135,12 +135,12 @@
+                     FormCard.FormSwitchDelegate {
+                         id: darkThemeSwitch
+                         text: i18n("Dark Theme")
+-                        checked: MobileShell.DarkModeControl.darkMode
+-                        onCheckedChanged: {
+-                            if (checked !== MobileShell.DarkModeControl.darkMode) {
+-                                MobileShell.DarkModeControl.darkMode = checked;
+-                            }
+-                        }
++                        checked: MobileShell.DarkModeControl.applyingTheme
++                            ? MobileShell.DarkModeControl.requestedDarkMode : MobileShell.DarkModeControl.darkMode
++                        enabled: !MobileShell.DarkModeControl.applyingTheme
++                        description: MobileShell.DarkModeControl.applyingTheme ? i18n("Applying theme…")
++                            : MobileShell.DarkModeControl.themeApplyFailed ? i18n("Could not apply theme") : ""
++                        onToggled: MobileShell.DarkModeControl.darkMode = checked
+                     }
+                 }
+             }
+--- a/quicksettings/darkmode/contents/ui/main.qml
++++ b/quicksettings/darkmode/contents/ui/main.qml
+@@ -8,12 +8,16 @@
+ 
+ QS.QuickSetting {
+     text: i18nc("@action:button", "Dark Mode")
+-    status: MobileShell.DarkModeControl.darkMode ? i18nc("@info:status", "On") : i18nc("@info:status", "Off")
++    status: MobileShell.DarkModeControl.applyingTheme ? i18nc("@info:status", "Applying…")
++        : MobileShell.DarkModeControl.themeApplyFailed ? i18nc("@info:status", "Could not apply")
++        : MobileShell.DarkModeControl.darkMode ? i18nc("@info:status", "On") : i18nc("@info:status", "Off")
+     icon: "lighttable"
+ 
+-    enabled: MobileShell.DarkModeControl.darkMode
++    enabled: MobileShell.DarkModeControl.applyingTheme
++        ? MobileShell.DarkModeControl.requestedDarkMode : MobileShell.DarkModeControl.darkMode
+ 
+     function toggle(): void {
+-        MobileShell.DarkModeControl.darkMode = !MobileShell.DarkModeControl.darkMode;
++        MobileShell.DarkModeControl.darkMode = !(MobileShell.DarkModeControl.applyingTheme
++            ? MobileShell.DarkModeControl.requestedDarkMode : MobileShell.DarkModeControl.darkMode);
+     }
+ }

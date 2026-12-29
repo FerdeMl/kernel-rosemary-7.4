@@ -1,0 +1,98 @@
+diff --git a/components/windowplugin/windowutil.cpp b/components/windowplugin/windowutil.cpp
+index a0200e4..f05ac5a 100644
+--- a/components/windowplugin/windowutil.cpp
++++ b/components/windowplugin/windowutil.cpp
+@@ -11,6 +11,7 @@
+ 
+ #include <QGuiApplication>
+ #include <QDBusConnection>
++#include <QDebug>
+ #include <QDBusConnectionInterface>
+ #include <QDBusReply>
+ #include <QDBusMessage>
+@@ -289,10 +290,14 @@ void WindowUtil::windowCreatedSlot(KWayland::Client::PlasmaWindow *window)
+ void WindowUtil::requestSettingsBack()
+ {
+     if (!m_windowManagement || m_settingsBackPending) {
++        qInfo() << "ROSEMARY_BACK shell: no-manager-or-pending";
+         return;
+     }
+     const auto window = m_windowManagement->activeWindow();
+-    if (!window || window != m_activeWindow || !window->pid()) return;
++    if (!window || window != m_activeWindow || !window->pid()) {
++        qInfo() << "ROSEMARY_BACK shell: missing-or-stale-focus-pid";
++        return;
++    }
+     QString capability;
+     const QString appId = window->appId();
+     if (appId == QStringLiteral("org.kde.mobile.plasmasettings")
+@@ -301,28 +306,45 @@ void WindowUtil::requestSettingsBack()
+     } else if (appId == QStringLiteral("org.kde.kclock") || appId == QStringLiteral("org.kde.kclock.desktop")) {
+         capability = QStringLiteral("org.rosemary.ClockNavigation");
+     } else {
++        qInfo() << "ROSEMARY_BACK shell: unsupported-app";
+         return;
+     }
+     const QPointer<KWayland::Client::PlasmaWindow> target(window);
+     const quint64 generation = m_windowGeneration;
+     const auto bus = QDBusConnection::sessionBus();
+     auto *busInterface = bus.interface();
+-    if (!busInterface) return;
++    if (!busInterface) {
++        qInfo() << "ROSEMARY_BACK shell: bus-unavailable";
++        return;
++    }
+     const QDBusReply<QString> owner = busInterface->serviceOwner(capability);
+-    if (!owner.isValid() || owner.value().isEmpty()) return;
++    if (!owner.isValid() || owner.value().isEmpty()) {
++        qInfo() << "ROSEMARY_BACK shell: app-capability-unavailable";
++        return;
++    }
+     const QDBusReply<uint> ownerPid = busInterface->servicePid(owner.value());
+     if (!ownerPid.isValid() || !target || ownerPid.value() != target->pid()
+-        || generation != m_windowGeneration || target != m_windowManagement->activeWindow()) return;
++        || generation != m_windowGeneration || target != m_windowManagement->activeWindow()) {
++        qInfo() << "ROSEMARY_BACK shell: pid-or-focus-refused";
++        return;
++    }
+     // Target the checked unique owner instead of a replaceable service name.
+     auto message = QDBusMessage::createMethodCall(owner.value(), QStringLiteral("/Navigation"),
+                                                   capability, QStringLiteral("Back"));
+     message.setAutoStartService(false);
+     m_settingsBackPending = true;
++    qInfo() << "ROSEMARY_BACK shell: dispatched-capability";
+     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message, 3000), this);
+     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, target, generation](QDBusPendingCallWatcher *completed) {
+         const QDBusPendingReply<int> reply = *completed;
+         m_settingsBackPending = false;
+         completed->deleteLater();
++        if (reply.isError()) {
++            qInfo() << "ROSEMARY_BACK shell: reply-error";
++        } else {
++            const int action = reply.value();
++            qInfo() << "ROSEMARY_BACK shell: reply" << (action == 1 || action == 2 ? action : 0);
++        }
+         // No retry, no arbitrary app handling, no closure; only the verified root of the same active task.
+         if (!reply.isError() && reply.value() == 2 && target && m_windowManagement
+             && generation == m_windowGeneration && target == m_windowManagement->activeWindow()
+diff --git a/containments/taskpanel/qml/NavigationPanelComponent.qml b/containments/taskpanel/qml/NavigationPanelComponent.qml
+index a99eb29..d213caa 100644
+--- a/containments/taskpanel/qml/NavigationPanelComponent.qml
++++ b/containments/taskpanel/qml/NavigationPanelComponent.qml
+@@ -85,12 +85,16 @@ MobileShell.NavigationPanel {
+ 
+     function dismissShellSurface() {
+         if (MobileShellState.ShellDBusClient.isActionDrawerOpen) {
++            console.info("ROSEMARY_BACK panel: close-quicksettings");
+             MobileShellState.ShellDBusClient.closeActionDrawer();
+         } else if (Keyboards.KWinVirtualKeyboard.visible) {
++            console.info("ROSEMARY_BACK panel: hide-keyboard");
+             Keyboards.KWinVirtualKeyboard.active = false;
+         } else if (MobileShellState.ShellDBusClient.isTaskSwitcherVisible) {
++            console.info("ROSEMARY_BACK panel: close-recents");
+             Plasmoid.triggerTaskSwitcher();
+         } else {
++            console.info("ROSEMARY_BACK panel: focused-app");
+             // Only explicit focused app capabilities are supported.
+             WindowPlugin.WindowUtil.requestSettingsBack();
+         }

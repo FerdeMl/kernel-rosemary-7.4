@@ -1,0 +1,240 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -40,7 +40,7 @@
+     VERSION_HEADER ${CMAKE_CURRENT_BINARY_DIR}/version.h
+ )
+ 
+-find_package(Qt6 ${QT_MIN_VERSION} REQUIRED NO_MODULE COMPONENTS Core Quick Test Gui Widgets QuickControls2)
++find_package(Qt6 ${QT_MIN_VERSION} REQUIRED NO_MODULE COMPONENTS Core Quick Test Gui Widgets QuickControls2 DBus)
+ find_package(KF6KirigamiAddons 1.0 REQUIRED)
+ 
+ find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -35,6 +35,7 @@
+     Qt::QuickControls2
+     Qt::Gui
+     Qt::Widgets
++    Qt::DBus
+     KF6::DBusAddons
+     KF6::KCMUtilsQuick
+     KF6::I18n
+diff --git a/src/settingsapp.h b/src/settingsapp.h
+--- a/src/settingsapp.h
++++ b/src/settingsapp.h
+@@ -14,6 +14,9 @@
+ #include <QCommandLineParser>
+ #include <QIcon>
+ #include <QObject>
++#include <QPointer>
++#include <QWindow>
++#include <QDBusMessage>
+ #include <QPersistentModelIndex>
+ 
+ #include <KDescendantsProxyModel>
+@@ -29,6 +32,7 @@
+ class SettingsApp : public QObject
+ {
+     Q_OBJECT
++    Q_CLASSINFO("D-Bus Interface", "org.rosemary.SettingsNavigation")
+     QML_ELEMENT
+     QML_SINGLETON
+ 
+@@ -52,6 +56,11 @@
+     ~SettingsApp() override;
+ 
+     void init(QCommandLineParser &parser, QString startModule, bool singleModule);
++    void registerNavigationWindow(QWindow *window);
++    // Export only this method; returns 0=not handled, 1=page popped, 2=verified root.
++public Q_SLOTS:
++    Q_SCRIPTABLE int Back(const QDBusMessage &request);
++public:
+ 
+     void loadModuleById(QString id);
+     Q_INVOKABLE void loadModule(const QModelIndex &activeModule, const QStringList &args = QStringList());
+@@ -88,6 +97,7 @@
+     void subCategoryRequested();
+ 
+ private:
++    QPointer<QWindow> m_navigationWindow;
+     void setupKDBus();
+     QCommandLineParser *m_parser;
+ 
+diff --git a/src/main.cpp b/src/main.cpp
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -141,6 +141,10 @@
+         return -1;
+     }
+ 
++    if (!parser.isSet(selfTestOption)) {
++        settingsApp->registerNavigationWindow(qobject_cast<QWindow *>(engine.rootObjects().constFirst()));
++    }
++
+     if (parser.isSet(selfTestOption)) {
+         QTimer::singleShot(std::chrono::milliseconds(250), &app, &QCoreApplication::quit);
+     }
+diff --git a/src/settingsapp.cpp b/src/settingsapp.cpp
+--- a/src/settingsapp.cpp
++++ b/src/settingsapp.cpp
+@@ -9,6 +9,11 @@
+ #include "settingsapp.h"
+ 
+ #include <QDebug>
++#include <QDBusConnection>
++#include <QDBusConnectionInterface>
++#include <QDBusReply>
++#include <QGuiApplication>
++#include <QVariant>
+ #include <QQmlContext>
+ #include <QQmlEngine>
+ 
+@@ -305,3 +310,40 @@
+ 
+     auto mi = data(index(0, 0), Qt::DisplayRole);
+ }
++
++void SettingsApp::registerNavigationWindow(QWindow *window)
++{
++    if (!window || !QGuiApplication::platformName().startsWith(QStringLiteral("wayland"))) {
++        return;
++    }
++    auto bus = QDBusConnection::sessionBus();
++    if (!bus.isConnected() || !bus.registerService(QStringLiteral("org.rosemary.SettingsNavigation"))) {
++        return;
++    }
++    if (!bus.registerObject(QStringLiteral("/Navigation"), this, QDBusConnection::ExportScriptableSlots)) {
++        bus.unregisterService(QStringLiteral("org.rosemary.SettingsNavigation"));
++        return;
++    }
++    m_navigationWindow = window;
++}
++
++int SettingsApp::Back(const QDBusMessage &request)
++{
++    // The sender identity is the session bus unique name, not a caller-provided application id.
++    const auto bus = QDBusConnection::sessionBus();
++    if (!bus.interface() || request.service().isEmpty()) {
++        return 0;
++    }
++    const QDBusReply<QString> shellOwner = bus.interface()->serviceOwner(QStringLiteral("org.kde.plasmashell"));
++    if (!shellOwner.isValid() || request.service() != shellOwner.value()
++        || !m_navigationWindow || QGuiApplication::focusWindow() != m_navigationWindow
++        || !m_navigationWindow->isActive() || QGuiApplication::modalWindow()) {
++        return 0;
++    }
++    QVariant result;
++    if (!QMetaObject::invokeMethod(m_navigationWindow, "backFromShell", Qt::DirectConnection, Q_RETURN_ARG(QVariant, result))) {
++        return 0;
++    }
++    const int action = result.toInt();
++    return action == 1 || action == 2 ? action : 0;
++}
+diff --git a/src/qml/Main.qml b/src/qml/Main.qml
+--- a/src/qml/Main.qml
++++ b/src/qml/Main.qml
+@@ -37,6 +37,17 @@
+     }
+ 
+     pageStack: PageStack {}
++
++    // Called only from the authenticated session-shell route. Respect every popup and transition.
++    function backFromShell() {
++        if (!root.active || pageStack.busy || (QQC2.Overlay.overlay && QQC2.Overlay.overlay.visible)) {
++            return 0;
++        }
++        if (pageStack.canGoBack) {
++            return pageStack.goBack() ? 1 : 0;
++        }
++        return pageStack.depth === 1 ? 2 : 0;
++    }
+ 
+     // initialize context drawer
+     contextDrawer: Kirigami.ContextDrawer {
+@@ -120,7 +131,7 @@
+         active: listViewPageLoader.active
+ 
+         sourceComponent: SidebarSubCategoryPage {
+-            onPopPage: applicationWindow().pageStack.pop()
++            onPopPage: applicationWindow().pageStack.goBack()
+         }
+     }
+ 
+diff --git a/src/qml/components/PageStack.qml b/src/qml/components/PageStack.qml
+--- a/src/qml/components/PageStack.qml
++++ b/src/qml/components/PageStack.qml
+@@ -18,6 +18,17 @@
+     readonly property var currentItem: (stackView.currentItem instanceof PageContainer) ? stackView.currentItem.page : stackView.currentItem
+     readonly property int depth: stackView.depth
+     property alias initialItem: stackView.initialItem
++    readonly property bool canGoBack: depth > 1 && !busy
++
++    function goBack() {
++        if (!canGoBack) return false;
++        const page = currentItem;
++        if (page && typeof page.popKCMSubpage === "function" && page.popKCMSubpage()) {
++            return true;
++        }
++        stackView.pop();
++        return true;
++    }
+ 
+     function clear(transition) {
+         stackView.clear(transition);
+@@ -100,11 +111,8 @@
+ 
+         Shortcut {
+             sequences: [ StandardKey.Back ]
+-            onActivated: {
+-                if (stackView.depth > 1) {
+-                    stackView.pop();
+-                }
+-            }
++            enabled: root.canGoBack
++            onActivated: root.goBack()
+         }
+ 
+         Item {
+@@ -152,7 +160,7 @@
+ 
+         ParallelAnimation {
+             id: swipeCloseAnim
+-            onFinished: stackView.popCurrentItem(StackView.Immediate)
++            onFinished: root.goBack()
+ 
+             NumberAnimation {
+                 target: stackView.currentItem
+diff --git a/src/qml/components/PageHeader.qml b/src/qml/components/PageHeader.qml
+--- a/src/qml/components/PageHeader.qml
++++ b/src/qml/components/PageHeader.qml
+@@ -41,7 +41,8 @@
+             icon.name: (LayoutMirroring.enabled ? "go-previous-symbolic-rtl" : "go-previous-symbolic")
+             text: i18n("Navigate Back")
+             display: AbstractButton.IconOnly
+-            onClicked: root.pageStack.pop()
++            enabled: root.pageStack.canGoBack
++            onClicked: root.pageStack.goBack()
+ 
+             ToolTip {
+                 visible: backButton.hovered
+diff --git a/src/qml/KCMPageContainer.qml b/src/qml/KCMPageContainer.qml
+--- a/src/qml/KCMPageContainer.qml
++++ b/src/qml/KCMPageContainer.qml
+@@ -18,6 +18,15 @@
+     id: container
+     property QtObject kcm
+     property Item internalPage
++
++    function popKCMSubpage() {
++        // KQuickConfigModule::pop emits pageRemoved; KCMContainer handles the visual pop exactly once.
++        if (kcm && internalPage !== kcm.mainUi && kcm.depth > 1) {
++            kcm.pop();
++            return true;
++        }
++        return false;
++    }
+ 
+     property bool kcmSupportsInstantApply: false
+     property bool kcmNeedsSave: false

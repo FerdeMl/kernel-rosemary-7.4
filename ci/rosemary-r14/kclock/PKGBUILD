@@ -1,0 +1,39 @@
+pkgname=kclock
+pkgver=26.12.0
+pkgrel=1.3
+arch=(aarch64)
+pkgdesc='Clock app for Plasma Mobile'
+url=https://apps.kde.org/kclock/
+license=(GPL-2.0-or-later LGPL-2.0-or-later)
+groups=(kde-applications kde-utilities)
+depends=(glibc kcmutils kconfig kcoreaddons kcrash kdbusaddons ki18n kio kirigami kirigami-addons kjobwidgets knotifications kservice kstatusnotifieritem ksvg kwindowsystem libplasma libstdc++ qqc2-desktop-style qt6-base qt6-declarative qt6-multimedia qt6-svg wayland)
+# Unchanged stock members remain intact; never re-use the stock package signature for the derivative.
+options=(!strip !debug docs emptydirs libtool staticlibs !zipman !purge)
+source=('kclock-26.12.0.tar.xz' 'kclock-26.12.0.tar.xz.sig' '0001-review.patch' '0002-review.patch' '0003-review.patch' '0004-review.patch' 'kclock-26.12.0-1-aarch64.pkg.tar.xz' 'kclock-26.12.0-1-aarch64.pkg.tar.xz.sig' 'wayland-protocols-1.50-1-any.pkg.tar.xz' 'wayland-protocols-1.50-1-any.pkg.tar.xz.sig')
+sha256sums=('b46fc77a9dda69aa41086ecd79d3a7f25daba110a20d73f124384a66c2084c78' 'b65e93c2450b46e1e03edb0de3b6dc67e9efb79b7f348960d7bb62ef93e3edd5' 'daf8d4e3b606f3362b9f38ac16919b3887ec1bf2a9c2a9ffe0272528e1186f23' '5cdbe99d2aa4c0113668190eab64db63e72ee6199de1d76c757336c4dbdd3f83' '4f3ffce688c37cc3a6a7eafcf67ec325a5595449707feb37183a0ee838d9c187' 'bf44854312af86f0bd09e0e2f518764bdeb29dbf0335a9f05b2e92ede057b2a8' 'fb5781a311d5ed635fd64dd32882ac470d9069b8642525dedbe9f294fe437286' '95f5a65246c1f3654957ff3c33eea82f423cc851ef9b57b4119dd5a739a4e21c' 'f80768571ee75bb4676d3d28acc4955942c52b891d520a2edb4467cf00d75c70' '1b6171302440efa268c82686e0c4ad4147e966a22afdcce81fec33f9877cc1e6')
+
+validpgpkeys=('D81C0CB38EB725EF6691C385BB463350D6EF31EF' '68B3537F39A313B3E574D06777193F152BDBE6A6')
+noextract=('kclock-26.12.0-1-aarch64.pkg.tar.xz' 'wayland-protocols-1.50-1-any.pkg.tar.xz')
+prepare() {
+  [[ "${ROSEMARY_ARM64_BUILDER_ADMITTED:-}" = yes && "$(uname -m)" = aarch64 && -f /.dockerenv ]] || return 1
+  cd "$srcdir/kclock-$pkgver"
+  python "$startdir/../verify_source_patchset.py" "$PWD" "$startdir/PATCHED-SOURCE-MANIFEST.json" before
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0001-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0002-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0003-review.patch"
+  patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$srcdir/0004-review.patch"
+  python "$startdir/../verify_source_patchset.py" "$PWD" "$startdir/PATCHED-SOURCE-MANIFEST.json" after
+}
+build() {
+  python "$startdir/stage_clock_protocols.py" --archive "$srcdir/wayland-protocols-1.50-1-any.pkg.tar.xz" --sig "$srcdir/wayland-protocols-1.50-1-any.pkg.tar.xz.sig" --pinned-ring "$startdir/archlinuxarm-public-keyring.gpg" --out "$srcdir/protocol-prefix"
+  export PKG_CONFIG_PATH="$srcdir/protocol-prefix/usr/share/pkgconfig"
+  cmake -S "$startdir/protocol-cmake-probe" -B "$srcdir/protocol-probe-build" -DEXPECTED_PROTOCOL_DATADIR="$srcdir/protocol-prefix/usr/share/wayland-protocols"
+  cmake -S "$srcdir/kclock-$pkgver" -B "$srcdir/build" -G Ninja -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_SKIP_INSTALL_RPATH=ON -DBUILD_TESTING=OFF -DBUILD_PLASMOID=ON -DKCLOCK_BUILD_SHELL_OVERLAY=ON
+  cmake --build "$srcdir/build" --target kclock --parallel 2
+}
+package() {
+  bsdtar --numeric-owner --same-permissions --xattrs --acls -xf "$srcdir/kclock-26.12.0-1-aarch64.pkg.tar.xz" -C "$pkgdir" --exclude=.PKGINFO --exclude=.BUILDINFO --exclude=.MTREE
+  mapfile -t bins < <(find "$srcdir/build" -type f -name kclock)
+  [[ "${#bins[@]}" = 1 && -x "${bins[0]}" ]] || return 1
+  install -m0755 "${bins[0]}" "$pkgdir/usr/bin/kclock"
+}
